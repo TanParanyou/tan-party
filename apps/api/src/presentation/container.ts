@@ -10,14 +10,18 @@ import { createContestRepository } from "../infrastructure/repositories/contest.
 import { createDrawRepository } from "../infrastructure/repositories/draw.repository.js";
 import { createEventRepository } from "../infrastructure/repositories/event.repository.js";
 import { createGuestRepository } from "../infrastructure/repositories/guest.repository.js";
-import { createPhotoStorage } from "../infrastructure/storage/photo.storage.js";
+import { createYouTube } from "../infrastructure/youtube.js";
+import { createLiveRepository } from "../infrastructure/repositories/live.repository.js";
+import type { YouTubePort } from "../application/ports/live.js";
+import { createFileStorage } from "../infrastructure/storage/photo.storage.js";
 import type { ApiBindings } from "./env.js";
 
 export type AppContainer = ReturnType<typeof createContainer>;
 
 export function createContainer(
   env: ApiBindings,
-  room: EventRoomPort = createEventRoomAdapter(env.EVENT_ROOMS)
+  room: EventRoomPort = createEventRoomAdapter(env.EVENT_ROOMS),
+  youtube: YouTubePort = createYouTube(env.YOUTUBE_API_KEY)
 ) {
   const secret = env.BETTER_AUTH_SECRET;
   if (!secret) throw new Error("BETTER_AUTH_SECRET is not configured");
@@ -26,7 +30,7 @@ export function createContainer(
   const guests = createGuestRepository(db);
   const draws = createDrawRepository(db);
   const contest = createContestRepository(db);
-  const photos = createPhotoStorage(env.PHOTOS);
+  const photos = createFileStorage(env.PHOTOS, "costumes");
   return {
     secret,
     room,
@@ -35,6 +39,11 @@ export function createContainer(
     draws,
     contest,
     photos,
+    soundFiles: createFileStorage(env.PHOTOS, "sounds"),
+    wallFiles: createFileStorage(env.PHOTOS, "wall"),
+    logoFiles: createFileStorage(env.PHOTOS, "logo"),
+    live: createLiveRepository(db),
+    youtube,
     submitEntry: new SubmitEntryUseCase(contest, photos, room),
     revealVote: new RevealVoteUseCase(contest, room),
     joinEvent: new JoinEventUseCase(guests, room),

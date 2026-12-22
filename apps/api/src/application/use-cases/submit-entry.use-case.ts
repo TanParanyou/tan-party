@@ -4,7 +4,7 @@ import {
   TooManyAttemptsError,
   ValidationError
 } from "../../domain/errors/domain-error.js";
-import type { ContestRepository, PhotoStoragePort } from "../ports/contest.js";
+import type { ContestRepository, FileStoragePort } from "../ports/contest.js";
 import type { EventRoomPort } from "../ports/event-room.port.js";
 import { detectPhotoType } from "../utils/photo-type.js";
 
@@ -13,7 +13,7 @@ const UPLOADS_PER_GUEST = 10;
 export class SubmitEntryUseCase {
   constructor(
     private readonly contest: ContestRepository,
-    private readonly photos: PhotoStoragePort,
+    private readonly photos: FileStoragePort,
     private readonly room: EventRoomPort
   ) {}
 

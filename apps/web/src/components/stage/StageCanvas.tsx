@@ -1,12 +1,17 @@
 "use client";
 
 import type { PublicEvent, RoomState } from "@tan-party/contracts";
+import { EventLogo } from "@/components/EventLogo";
+import { GameStage } from "@/components/game/GameStage";
+import { ReactionOverlay, type Floating } from "@/components/live/Reactions";
 import { QrCode } from "@/components/QrCode";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Confetti } from "./Confetti";
 import { DrawAnimation } from "./DrawAnimation";
+import { KaraokeScene } from "./KaraokeScene";
 import { VoteScene } from "./VoteScene";
+import { WallScene } from "./WallScene";
 
 interface StageCanvasProps {
   event: PublicEvent;
@@ -16,6 +21,9 @@ interface StageCanvasProps {
   joinUrl: string;
   /** Names that spin past during the draw. */
   names: string[];
+  reactions?: Floating[];
+  /** Given only by the projector, which is the one screen that plays karaoke video. */
+  onSongEnded?: (songId: string) => void;
 }
 
 /** Every size is in cqw, so the projector and the MC's small monitor show the same picture. */
@@ -30,9 +38,16 @@ export function StageCanvas(props: StageCanvasProps) {
         <Welcome {...props} />
       ) : state.scene === "vote" ? (
         <VoteScene event={event} vote={state.vote} joinUrl={props.joinUrl} />
+      ) : state.scene === "karaoke" ? (
+        <KaraokeScene event={event} karaoke={state.karaoke} joinUrl={props.joinUrl} onSongEnded={props.onSongEnded} />
+      ) : state.scene === "wall" ? (
+        <WallScene event={event} hidden={state.wallHidden} joinUrl={props.joinUrl} />
+      ) : state.scene === "game" && state.game ? (
+        <GameStage key={state.game.id} game={state.game} />
       ) : (
         <Draw {...props} />
       )}
+      {props.reactions ? <ReactionOverlay floating={props.reactions} /> : null}
     </div>
   );
 }
@@ -42,6 +57,7 @@ function Welcome({ event, checkedIn, joinUrl }: StageCanvasProps) {
   return (
     <div className="flex h-full items-center gap-[5cqw] p-[5cqw]">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-[3cqw]">
+        <EventLogo event={event} className="max-h-[10cqw] max-w-full object-contain" />
         <h2 className="line-clamp-3 font-display text-[7.5cqw] font-bold leading-[1.25] text-balance">
           {loc(event.name)}
         </h2>

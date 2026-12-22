@@ -4,7 +4,6 @@ import type {
   CreateCategoryInput,
   EntryStatus,
   MyContest,
-  PhotoType,
   UpdateCategoryInput,
   VoteCategory
 } from "@tan-party/contracts";
@@ -45,8 +44,8 @@ export interface ContestRepository {
   countVoters(eventId: string, categoryId: string): Promise<number>;
 }
 
-export interface PhotoStoragePort {
-  put(eventId: string, photoId: string, bytes: Uint8Array, type: PhotoType): Promise<void>;
+export interface FileStoragePort {
+  put(eventId: string, photoId: string, bytes: Uint8Array, type: string): Promise<void>;
   get(eventId: string, photoId: string): Promise<{ body: ReadableStream; type: string } | null>;
   remove(eventId: string, photoId: string): Promise<void>;
 }

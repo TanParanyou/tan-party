@@ -37,6 +37,7 @@ export interface EventRepository {
   findByCode(code: string): Promise<EventRecord | null>;
   listByOwner(ownerId: string): Promise<EventSummary[]>;
   update(eventId: string, patch: UpdateEventInput): Promise<void>;
+  setLogo(eventId: string, logoId: string | null): Promise<void>;
   /** Replaces the role's PIN; the new row id invalidates tokens issued for the old one. */
   replaceStaffPin(eventId: string, role: StaffRole, pinHash: string, actor: string): Promise<void>;
   findStaffByPin(eventId: string, pinHash: string): Promise<{ id: string; role: StaffRole } | null>;

@@ -15,6 +15,13 @@
       "when": 1797903198767,
       "tag": "0001_yielding_arachne",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797904267021,
+      "tag": "0002_icy_la_nuit",
+      "breakpoints": true
     }
   ]
 }

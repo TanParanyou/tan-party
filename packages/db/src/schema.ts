@@ -5,10 +5,16 @@ import type {
   CategoryStatus,
   CheckinMode,
   EntryStatus,
+  GameView,
+  Video,
   LocalizedText,
   PrizePool,
   StaffRole,
-  ThemePreset
+  ThemePreset,
+  SongStatus,
+  SoundKind,
+  WallMode,
+  WallStatus
 } from "@tan-party/contracts";
 
 /* ---------- Better Auth ---------- */
@@ -85,6 +91,8 @@ export const events = sqliteTable(
     theme: text("theme").$type<ThemePreset>().notNull(),
     checkinMode: text("checkin_mode").$type<CheckinMode>().notNull(),
     openJoin: integer("open_join", { mode: "boolean" }).notNull(),
+    wallMode: text("wall_mode").$type<WallMode>().notNull().default("PRE_APPROVE"),
+    logoId: text("logo_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },
   (table) => [index("events_owner_idx").on(table.ownerId)]
@@ -226,6 +234,111 @@ export const votes = sqliteTable(
       .references(() => contestEntries.id)
   },
   (table) => [primaryKey({ columns: [table.categoryId, table.guestId, table.entryId] })]
+);
+
+/* ---------- Sounds, karaoke, wall, games ---------- */
+
+export const sounds = sqliteTable(
+  "sounds",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind").$type<SoundKind>().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("sounds_event_idx").on(table.eventId)]
+);
+
+export const songs = sqliteTable(
+  "songs",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    guestId: text("guest_id").references(() => guests.id),
+    videoId: text("video_id").notNull(),
+    title: text("title").notNull(),
+    singer: text("singer").notNull(),
+    duet: integer("duet", { mode: "boolean" }).notNull(),
+    status: text("status").$type<SongStatus>().notNull(),
+    /** Set when the MC pushes a song to the front. */
+    bump: integer("bump").notNull().default(0),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("songs_event_status_idx").on(table.eventId, table.status)]
+);
+
+export const songVotes = sqliteTable(
+  "song_votes",
+  {
+    songId: text("song_id")
+      .notNull()
+      .references(() => songs.id, { onDelete: "cascade" }),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id)
+  },
+  (table) => [primaryKey({ columns: [table.songId, table.guestId] })]
+);
+
+/** Search results are the same for every event, so they are cached once to save YouTube quota. */
+export const youtubeCache = sqliteTable("youtube_cache", {
+  query: text("query").primaryKey(),
+  results: text("results", { mode: "json" }).$type<Video[]>().notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+});
+
+export const wallPosts = sqliteTable(
+  "wall_posts",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    guestId: text("guest_id")
+      .notNull()
+      .references(() => guests.id),
+    name: text("name").notNull(),
+    text: text("text").notNull(),
+    photoId: text("photo_id").unique(),
+    status: text("status").$type<WallStatus>().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("wall_posts_event_created_idx").on(table.eventId, table.createdAt)]
+);
+
+export const quizQuestions = sqliteTable(
+  "quiz_questions",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    question: text("question").notNull(),
+    options: text("options", { mode: "json" }).$type<string[]>().notNull(),
+    correct: integer("correct").notNull(),
+    seconds: integer("seconds").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("quiz_questions_event_idx").on(table.eventId)]
+);
+
+/** Final standings of a finished game. Live play stays in the room. */
+export const gameResults = sqliteTable(
+  "game_results",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    result: text("result", { mode: "json" }).$type<GameView>().notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("game_results_event_idx").on(table.eventId)]
 );
 
 export const auditLogs = sqliteTable(

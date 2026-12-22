@@ -1,0 +1,177 @@
+"use client";
+
+import { wallPostSchema, type WallPost } from "@tan-party/contracts";
+import { Check, EyeOff, Send, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { z } from "zod";
+import { PhotoPicker } from "@/components/contest/PhotoPicker";
+import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/Dialog";
+import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { api, useAction, useApi } from "@/lib/api";
+import { fill, useI18n } from "@/lib/i18n";
+import { livePath, wallPhotoUrl } from "@/lib/live";
+
+const listSchema = z.array(wallPostSchema);
+const GUEST_POLL_MS = 15_000;
+
+export function useWall(eventId: string, scope: "" | "/all", refetchInterval?: number) {
+  return useApi(
+    `${livePath(eventId)}/wall${scope}`,
+    listSchema,
+    refetchInterval ? { refetchInterval } : {}
+  );
+}
+
+export function PostCard({ eventId, post }: { eventId: string; post: WallPost }) {
+  const { t } = useI18n();
+  return (
+    <>
+      {post.photoId ? (
+        <img
+          src={wallPhotoUrl(eventId, post.photoId)}
+          alt={fill(t.wall.photoBy, { name: post.name })}
+          className="max-h-[1000px] min-h-0 w-full flex-1 bg-mist object-cover"
+        />
+      ) : null}
+      <div className="px-[0.8em] py-[0.5em]">
+        {post.text ? <p className="line-clamp-4 font-bold break-words">{post.text}</p> : null}
+        <p className="truncate text-[0.8em]">{post.name}</p>
+      </div>
+    </>
+  );
+}
+
+export function GuestWall({ eventId }: { eventId: string }) {
+  const { t } = useI18n();
+  const base = `${livePath(eventId)}/wall`;
+  const posts = useWall(eventId, "", GUEST_POLL_MS);
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const send = useAction(async () => {
+    if (photo) await api("POST", `${base}/photo?text=${encodeURIComponent(text.trim())}`, photo);
+    else await api("POST", base, { text });
+    setText("");
+    setPhoto(null);
+  }, [base]);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <form
+        onSubmit={(submit) => {
+          submit.preventDefault();
+          send.mutate(undefined);
+        }}
+        className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4"
+      >
+        <label className="flex flex-col gap-1.5 font-bold">
+          {t.wall.message}
+          <textarea
+            value={text}
+            maxLength={200}
+            rows={3}
+            onChange={(e) => setText(e.target.value)}
+            className="w-full rounded-[18px] border border-carbon bg-paper p-4 text-base font-medium"
+          />
+        </label>
+        <PhotoPicker photo={photo} onPick={setPhoto} />
+        <ErrorText error={send.error} />
+        <Button type="submit" variant="accent" disabled={!photo && !text.trim()} isLoading={send.isPending}>
+          <Send size={18} aria-hidden />
+          {t.wall.send}
+        </Button>
+        {send.isSuccess ? (
+          <p role="status" className="text-sm font-bold">
+            {t.wall.sent}
+          </p>
+        ) : null}
+      </form>
+      {!posts.data ? (
+        <QueryGate error={posts.error} onRetry={() => void posts.refetch()} />
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {posts.data.map((post) => (
+            <li key={post.id} className="overflow-hidden rounded-[18px] border border-carbon">
+              <PostCard eventId={eventId} post={post} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function WallPanel({ eventId, hidden }: { eventId: string; hidden: boolean }) {
+  const { t } = useI18n();
+  const base = `${livePath(eventId)}/wall`;
+  const posts = useWall(eventId, "/all");
+  const [deleting, setDeleting] = useState<WallPost | null>(null);
+  const paths = [base, `${base}/all`];
+  const panic = useAction((next: boolean) => api("POST", `${base}/panic`, { hidden: next }));
+  const review = useAction(
+    ({ id, status }: { id: string; status: "APPROVED" | "HIDDEN" }) => api("PATCH", `${base}/${id}`, { status }),
+    paths
+  );
+  const remove = useAction(async (id: string) => {
+    await api("DELETE", `${base}/${id}`);
+    setDeleting(null);
+  }, paths);
+
+  return (
+    <Panel
+      title={t.wall.title}
+      action={
+        <Button variant={hidden ? "primary" : "ember"} isLoading={panic.isPending} onClick={() => panic.mutate(!hidden)}>
+          {panic.isPending ? null : <EyeOff size={18} aria-hidden />}
+          {hidden ? t.wall.restore : t.wall.panic}
+        </Button>
+      }
+    >
+      <ErrorText error={panic.error ?? review.error} />
+      {!posts.data ? (
+        <QueryGate error={posts.error} onRetry={() => void posts.refetch()} />
+      ) : posts.data.length === 0 ? (
+        <p className="text-sm">{t.wall.empty}</p>
+      ) : (
+        <ul className="grid max-h-[70dvh] grid-cols-2 gap-3 overflow-y-auto p-0.5">
+          {/* Waiting posts first: they are what needs a decision */}
+          {[...posts.data]
+            .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"))
+            .map((post) => (
+              <li key={post.id} className="flex flex-col overflow-hidden rounded-[18px] border border-carbon">
+                <PostCard eventId={eventId} post={post} />
+                <div className="mt-auto flex flex-wrap items-center gap-2 p-2">
+                  <span className="w-full text-sm">{t.wall[post.status]}</span>
+                  {post.status !== "APPROVED" ? (
+                    <Button variant="accent" onClick={() => review.mutate({ id: post.id, status: "APPROVED" })}>
+                      <Check size={18} aria-hidden />
+                      {t.contest.approve}
+                    </Button>
+                  ) : null}
+                  {post.status !== "HIDDEN" ? (
+                    <Button onClick={() => review.mutate({ id: post.id, status: "HIDDEN" })}>
+                      {t.contest.hide}
+                    </Button>
+                  ) : null}
+                  <Button aria-label={fill(t.wall.delete, { name: post.name })} className="px-0" onClick={() => setDeleting(post)}>
+                    <Trash2 size={18} aria-hidden />
+                  </Button>
+                </div>
+              </li>
+            ))}
+        </ul>
+      )}
+      {deleting ? (
+        <ConfirmDialog
+          title={fill(t.wall.delete, { name: deleting.name })}
+          body={t.wall.deleteBody}
+          confirmLabel={t.wall.deleteConfirm}
+          isLoading={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
+    </Panel>
+  );
+}

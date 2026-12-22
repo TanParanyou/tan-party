@@ -38,6 +38,10 @@ export function createEventRepository(db: AppDatabase): EventRepository {
       }
     },
 
+    setLogo: async (eventId, logoId) => {
+      await db.update(events).set({ logoId }).where(eq(events.id, eventId));
+    },
+
     replaceStaffPin: async (eventId, role, pinHash, actor) => {
       const now = new Date();
       await db.batch([

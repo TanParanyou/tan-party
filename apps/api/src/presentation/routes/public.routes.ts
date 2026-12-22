@@ -15,7 +15,7 @@ import {
 import type { EventRecord } from "../../application/ports/repositories.js";
 import { hmac } from "../../application/utils/crypto.js";
 import type { HonoAppEnv } from "../env.js";
-import { clientIp, readBody } from "../http.js";
+import { clientIp, readBody, sendFile } from "../http.js";
 import { grantAccess } from "../middleware/access.middleware.js";
 
 const PIN_ATTEMPTS = 10;
@@ -34,6 +34,13 @@ export const publicRoutes = new Hono<HonoAppEnv>()
   })
 
   .get("/:code", (c) => c.json(toPublicEvent(c.get("event"))))
+
+  // The logo is on every screen before anyone signs in
+  .get("/:code/logo", async (c) => {
+    const event = c.get("event");
+    const file = event.logoId ? await c.get("container").logoFiles.get(event.id, event.logoId) : null;
+    return sendFile(c, file, "public, max-age=600");
+  })
 
   .get("/:code/guests", async (c) => {
     const event = c.get("event");

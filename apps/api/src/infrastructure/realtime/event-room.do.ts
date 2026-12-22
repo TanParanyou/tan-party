@@ -5,6 +5,9 @@ import {
   WS_PING,
   WS_PONG,
   type DrawResult,
+  type GameCommand,
+  type GameView,
+  type QuizQuestion,
   type RoomState,
   type RoomStats,
   type ServerMessage,
@@ -12,15 +15,30 @@ import {
   type StageVote
 } from "@tan-party/contracts";
 import { applyClientMessage, applyDraw, applyVote, INITIAL_ROOM_STATE } from "../../application/room-reducer.js";
-import { ROOM_ROLE_HEADER } from "./event-room.adapter.js";
+import type { RoomPlayer, RoomTopic } from "../../application/ports/event-room.port.js";
+import { ROOM_PLAYER_HEADER, ROOM_ROLE_HEADER } from "./event-room.adapter.js";
+import { RoomGames, type Attachment } from "./room-games.js";
 
 const ATTEMPT_WINDOW_MS = 10 * 60_000;
 const MAX_MESSAGE_LENGTH = 2_000;
+const REACTION_GAP_MS = 800;
+const TEAM: SocketRole[] = ["CONTROL", "STAGE", "STAFF"];
 
 type Counts = Omit<RoomStats, "online">;
 
 /** One room per event. Uses WebSocket hibernation, so nothing here may rely on timers or memory. */
 export class EventRoomDO extends DurableObject {
+  private readonly games = new RoomGames(this.ctx, {
+    load: async () => (await this.state()).game,
+    save: async (game, show) => {
+      const state = await this.state();
+      const scene = show ? "game" : !game && state.scene === "game" ? "welcome" : state.scene;
+      await this.ctx.storage.put("state", { ...state, scene, game });
+    },
+    push: async (everyone) =>
+      this.broadcast({ type: "state", state: await this.state() }, everyone ? undefined : TEAM)
+  });
+
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(WS_PING, WS_PONG));
@@ -31,7 +49,13 @@ export class EventRoomDO extends DurableObject {
     const role = socketRoleSchema.parse(request.headers.get(ROOM_ROLE_HEADER));
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server, [role]);
+    const player = request.headers.get(ROOM_PLAYER_HEADER);
+    if (role === "GUEST" && player) {
+      // Only the Worker sets this header, from a signed ticket
+      server.serializeAttachment({ player: JSON.parse(decodeURIComponent(player)) as RoomPlayer });
+    }
     send(server, { type: "state", state: await this.state() });
+    if (role === "GUEST") await this.games.tell(server);
     await this.broadcastStats();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -41,6 +65,12 @@ export class EventRoomDO extends DurableObject {
     if (!message) return send(ws, { type: "error", code: "BAD_MESSAGE" });
 
     const role = socketRoleSchema.parse(this.ctx.getTags(ws)[0]);
+    if (role === "GUEST") {
+      if (message.type === "shake_batch" || message.type === "answer" || message.type === "bingo_claim") {
+        return this.games.play(ws, message);
+      }
+      if (message.type === "reaction") return this.react(ws, message.emoji);
+    }
     const current = await this.state();
     const outcome = applyClientMessage(current, role, message);
     if (outcome.state !== current) await this.ctx.storage.put("state", outcome.state);
@@ -67,6 +97,32 @@ export class EventRoomDO extends DurableObject {
     const state = applyVote(await this.state(), vote);
     await this.ctx.storage.put("state", state);
     this.broadcast({ type: "state", state });
+  }
+
+  async patchState(patch: Partial<Pick<RoomState, "karaoke" | "wallHidden">>): Promise<void> {
+    const state = { ...(await this.state()), ...patch };
+    await this.ctx.storage.put("state", state);
+    this.broadcast({ type: "state", state });
+  }
+
+  /** Team screens only: 500 phones reading a list at once would be a stampede. */
+  async notify(topic: RoomTopic): Promise<void> {
+    this.broadcast({ type: "refresh", topic }, TEAM);
+  }
+
+  async game(command: GameCommand, question?: QuizQuestion): Promise<GameView | null> {
+    return this.games.command(command, question);
+  }
+
+  override async alarm(): Promise<void> {
+    await this.games.alarm();
+  }
+
+  private react(ws: WebSocket, emoji: Extract<ServerMessage, { type: "reaction" }>["emoji"]): void {
+    const attachment: Attachment | null = ws.deserializeAttachment();
+    if (!attachment || Date.now() - (attachment.reactedAt ?? 0) < REACTION_GAP_MS) return;
+    ws.serializeAttachment({ ...attachment, reactedAt: Date.now() });
+    this.broadcast({ type: "reaction", emoji }, ["STAGE", "CONTROL"]);
   }
 
   async publishCounts(counts: Counts): Promise<void> {

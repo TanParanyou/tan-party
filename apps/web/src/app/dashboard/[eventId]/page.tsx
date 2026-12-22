@@ -7,20 +7,25 @@ import {
   MAX_IMPORT_ROWS,
   staffRoleSchema,
   type EventDetail,
-  type StaffRole
+  type StaffRole,
+  type WallMode
 } from "@tan-party/contracts";
 import { Check, Copy, MonitorPlay, Shirt, SlidersHorizontal, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { PhotoPicker } from "@/components/contest/PhotoPicker";
+import { EventLogo } from "@/components/EventLogo";
 import { EventFields, readEventForm } from "@/components/EventFields";
 import { QrCode } from "@/components/QrCode";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { Segmented } from "@/components/ui/Field";
 import { api, useAction, useApi } from "@/lib/api";
 import { decodeCsv, parseGuests } from "@/lib/guest-csv";
+import { readXlsx } from "@/lib/xlsx";
 import { fill, useI18n } from "@/lib/i18n";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 
@@ -71,6 +76,7 @@ export default function EventPage() {
             <SharePanel event={event} />
             <StaffPanel event={event} path={path} />
             <SettingsPanel event={event} path={path} />
+            <BrandingPanel event={event} path={path} />
           </div>
         </div>
       </main>
@@ -104,6 +110,7 @@ function ImportPanel({ event, path }: { event: EventDetail; path: string }) {
   const [text, setText] = useState("");
   const { rows, skipped } = useMemo(() => parseGuests(text), [text]);
   const tooMany = rows.length > MAX_IMPORT_ROWS;
+  const [unreadable, setUnreadable] = useState(false);
   const importGuests = useAction(async () => {
     const result = importResultSchema.parse(await api("POST", `${path}/guests/import`, { rows }));
     setText("");
@@ -120,15 +127,27 @@ function ImportPanel({ event, path }: { event: EventDetail; path: string }) {
         {t.event.chooseFile}
         <input
           type="file"
-          accept=".csv,text/csv,text/plain"
+          accept=".xlsx,.csv,text/csv,text/plain"
           className="absolute inset-0 cursor-pointer opacity-0"
           onChange={async (change) => {
             const file = change.target.files?.[0];
-            if (file) setText(decodeCsv(await file.arrayBuffer()));
             change.target.value = "";
+            if (!file) return;
+            setUnreadable(false);
+            try {
+              const buffer = await file.arrayBuffer();
+              setText(/\.xlsx$/i.test(file.name) ? await readXlsx(buffer) : decodeCsv(buffer));
+            } catch {
+              setUnreadable(true);
+            }
           }}
         />
       </label>
+      {unreadable ? (
+        <p role="alert" className="text-sm font-bold">
+          {t.event.unreadable}
+        </p>
+      ) : null}
       <label className="flex flex-col gap-1.5 text-sm font-bold">
         {t.event.pasteLabel}
         <textarea
@@ -244,6 +263,43 @@ function SettingsPanel({ event, path }: { event: EventDetail; path: string }) {
           {save.isSuccess ? t.event.saved : t.common.save}
         </Button>
       </form>
+    </Panel>
+  );
+}
+
+function BrandingPanel({ event, path }: { event: EventDetail; path: string }) {
+  const { t } = useI18n();
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const upload = useAction(async (blob: Blob) => {
+    await api("PUT", `${path}/logo`, blob);
+    setPhoto(null);
+  }, [path]);
+  const remove = useAction(() => api("DELETE", `${path}/logo`), [path]);
+  const wall = useAction((wallMode: WallMode) => api("PATCH", path, { wallMode }), [path]);
+  return (
+    <Panel title={t.event.branding}>
+      <EventLogo event={event} className="max-h-24 self-start object-contain" />
+      <PhotoPicker photo={photo} onPick={setPhoto} type="image/png" />
+      <div className="flex flex-wrap gap-2">
+        {photo ? (
+          <Button variant="accent" isLoading={upload.isPending} onClick={() => upload.mutate(photo)}>
+            {t.event.saveLogo}
+          </Button>
+        ) : null}
+        {event.logoId ? (
+          <Button isLoading={remove.isPending} onClick={() => remove.mutate(undefined)}>
+            {t.event.removeLogo}
+          </Button>
+        ) : null}
+      </div>
+      <p className="text-sm font-bold">{t.event.wallMode}</p>
+      <Segmented
+        label={t.event.wallMode}
+        value={event.wallMode}
+        onChange={(mode) => wall.mutate(mode)}
+        options={(["PRE_APPROVE", "INSTANT"] as const).map((value) => ({ value, label: t.event[value] }))}
+      />
+      <ErrorText error={upload.error ?? remove.error ?? wall.error} />
     </Panel>
   );
 }

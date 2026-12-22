@@ -9,9 +9,11 @@ import { compressPhoto } from "@/lib/photo";
 /** Hands back a compressed photo ready to upload, or null after a file that cannot be read. */
 export function PhotoPicker({
   photo,
-  onPick
+  onPick,
+  type
 }: {
   photo: Blob | null;
+  type?: "image/png";
   onPick: (photo: Blob | null) => void;
 }) {
   const { t } = useI18n();
@@ -50,7 +52,7 @@ export function PhotoPicker({
             const file = change.target.files?.[0];
             change.target.value = "";
             if (!file) return;
-            const compressed = await compressPhoto(file).catch(() => null);
+            const compressed = await compressPhoto(file, type).catch(() => null);
             setFailed(!compressed);
             onPick(compressed);
           }}

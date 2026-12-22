@@ -16,6 +16,11 @@ import { useDeferredValue, useEffect, useState } from "react";
 import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
 import { contestPaths, GuestContest } from "@/components/contest/GuestContest";
+import { GameGuest } from "@/components/game/GameGuest";
+import { ReactionBar } from "@/components/live/Reactions";
+import { GuestSongs } from "@/components/live/SongQueue";
+import { GuestWall } from "@/components/live/Wall";
+import { EventLogo } from "@/components/EventLogo";
 import { RoomStatus } from "@/components/RoomStatus";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
@@ -170,7 +175,7 @@ function Join({ event }: { event: PublicEvent }) {
 
 function GuestHome({ access: { event, guest, wins } }: { access: EventAccess }) {
   const { t, loc } = useI18n();
-  const { status, state, isDrawing } = useRoom(event.id, "guest");
+  const { status, state, isDrawing, player, send } = useRoom(event.id, "guest");
   const { refetch } = useMe(event.id);
   const draw = state?.scene === "draw" ? state.draw : null;
   const won = draw?.winners.some((winner) => winner.guestId === guest?.id) ?? false;
@@ -183,7 +188,7 @@ function GuestHome({ access: { event, guest, wins } }: { access: EventAccess }) 
   }, [drawId, affected, refetch]);
 
   // The room says when a category opens, closes or is announced; the ballot itself comes from the API
-  const [tab, setTab] = useState<"party" | "title">("party");
+  const [tab, setTab] = useState<"party" | "song" | "wall" | "title">("party");
   const queryClient = useQueryClient();
   const vote = state?.vote;
   const voteKey = vote ? `${vote.categoryId}${vote.status}` : null;
@@ -195,6 +200,7 @@ function GuestHome({ access: { event, guest, wins } }: { access: EventAccess }) 
   return (
     <div data-theme={event.theme} className="flex min-h-dvh flex-col">
       <AppHeader title={loc(event.name)} />
+      <EventLogo event={event} className="mx-auto mt-3 max-h-16 max-w-[60%] object-contain" />
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 py-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -213,9 +219,14 @@ function GuestHome({ access: { event, guest, wins } }: { access: EventAccess }) 
           label={loc(event.name)}
           value={tab}
           onChange={setTab}
-          options={(["party", "title"] as const).map((value) => ({ value, label: t.contest[value] }))}
+          options={(["party", "song", "wall", "title"] as const).map((value) => ({
+            value,
+            label: t.tabs[value]
+          }))}
         />
         {tab === "title" ? <GuestContest eventId={event.id} /> : null}
+        {tab === "song" ? <GuestSongs eventId={event.id} /> : null}
+        {tab === "wall" ? <GuestWall eventId={event.id} /> : null}
 
         <section
           hidden={tab !== "party"}
@@ -296,7 +307,13 @@ function GuestHome({ access: { event, guest, wins } }: { access: EventAccess }) 
             </ul>
           </section>
         ) : null}
-        <div className="mt-auto flex justify-center py-2">
+        <div className="sticky bottom-0 mt-auto bg-paper py-2">
+          <ReactionBar onReact={(emoji) => send({ type: "reaction", emoji })} />
+        </div>
+        {state?.scene === "game" && state.game && guest ? (
+          <GameGuest game={state.game} player={player} guestId={guest.id} send={send} />
+        ) : null}
+        <div className="flex justify-center py-1">
           <RoomStatus status={status} />
         </div>
       </main>

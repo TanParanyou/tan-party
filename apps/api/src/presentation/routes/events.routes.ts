@@ -23,7 +23,7 @@ import {
 } from "../../domain/errors/domain-error.js";
 import { createEventCode, createPin, hmac, signToken, verifyToken } from "../../application/utils/crypto.js";
 import type { HonoAppEnv } from "../env.js";
-import { readBody } from "../http.js";
+import { readBody, readImage } from "../http.js";
 import { requireEventRole, requireOrganizer } from "../middleware/access.middleware.js";
 import { toPublicEvent } from "./public.routes.js";
 
@@ -32,7 +32,10 @@ const WS_TICKET_TTL_SECONDS = 60;
 const wsTicketPayloadSchema = z.object({
   kind: z.literal("ws"),
   eventId: z.string(),
-  role: socketRoleSchema
+  role: socketRoleSchema,
+  player: z
+    .object({ id: z.string(), name: z.string(), table: z.string().nullable(), department: z.string().nullable() })
+    .optional()
 });
 
 const admin = requireEventRole("ADMIN");
@@ -48,6 +51,8 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     const input = await readBody(c, createEventSchema);
     const event = {
       ...input,
+      wallMode: "PRE_APPROVE" as const,
+      logoId: null,
       id: crypto.randomUUID(),
       code: createEventCode(),
       ownerId: c.get("userId"),
@@ -71,6 +76,23 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   })
   .patch("/:eventId", admin, async (c) => {
     await c.get("container").events.update(c.get("event").id, await readBody(c, updateEventSchema));
+    return c.json({ ok: true });
+  })
+  .put("/:eventId/logo", admin, async (c) => {
+    const { events, logoFiles } = c.get("container");
+    const event = c.get("event");
+    const { bytes, type } = await readImage(c);
+    const logoId = crypto.randomUUID();
+    await logoFiles.put(event.id, logoId, bytes, type);
+    await events.setLogo(event.id, logoId);
+    if (event.logoId) await logoFiles.remove(event.id, event.logoId);
+    return c.json({ ok: true });
+  })
+  .delete("/:eventId/logo", admin, async (c) => {
+    const { events, logoFiles } = c.get("container");
+    const event = c.get("event");
+    await events.setLogo(event.id, null);
+    if (event.logoId) await logoFiles.remove(event.id, event.logoId);
     return c.json({ ok: true });
   })
   .post("/:eventId/pins/:role", admin, async (c) => {
@@ -196,11 +218,16 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     if (ticket?.eventId !== c.req.param("eventId") || c.req.header("upgrade") !== "websocket") {
       throw new UnauthorizedError();
     }
-    return room.connect(ticket.eventId, c.req.raw, ticket.role);
+    return room.connect(ticket.eventId, c.req.raw, ticket.role, ticket.player);
   });
 
 async function issueTicket(c: Context<HonoAppEnv>, role: SocketRole): Promise<Response> {
-  const payload = { kind: "ws", eventId: c.get("event").id, role };
+  const actor = c.get("actor");
+  const player =
+    actor.role === "GUEST"
+      ? { id: actor.guest.id, name: actor.guest.name, table: actor.guest.tableNo, department: actor.guest.department }
+      : undefined;
+  const payload = { kind: "ws", eventId: c.get("event").id, role, player };
   return c.json({
     ticket: await signToken(c.get("container").secret, payload, WS_TICKET_TTL_SECONDS)
   });

@@ -13,6 +13,8 @@ export interface ApiBindings {
   TRUSTED_ORIGINS?: string;
   /** Shared with the web proxy, so only it can tell us the visitor's real address. */
   PROXY_SECRET?: string;
+  /** Optional. Without it guests paste links instead of searching. */
+  YOUTUBE_API_KEY?: string;
 }
 
 export type Actor =

@@ -1,0 +1,133 @@
+"use client";
+
+import { songSchema, type Song, type SongAction } from "@tan-party/contracts";
+import { ArrowUpToLine, Check, Play, ThumbsUp, X } from "lucide-react";
+import { z } from "zod";
+import { Button } from "@/components/ui/Button";
+import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { api, useAction, useApi } from "@/lib/api";
+import { fill, useI18n } from "@/lib/i18n";
+import { livePath } from "@/lib/live";
+import { SongAdd } from "./SongAdd";
+
+const listSchema = z.array(songSchema);
+/** Phones are not told about changes, so they look again now and then. */
+const GUEST_POLL_MS = 15_000;
+
+export function useSongs(eventId: string, refetchInterval?: number) {
+  return useApi(`${livePath(eventId)}/songs`, listSchema, refetchInterval ? { refetchInterval } : {});
+}
+
+export function GuestSongs({ eventId }: { eventId: string }) {
+  const { t } = useI18n();
+  const path = `${livePath(eventId)}/songs`;
+  const songs = useSongs(eventId, GUEST_POLL_MS);
+  const vote = useAction((id: string) => api("POST", `${path}/${id}/vote`), [path]);
+  return (
+    <div className="flex flex-col gap-6">
+      <section className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+        <h2 className="text-lg font-bold">{t.song.requestTitle}</h2>
+        <SongAdd eventId={eventId} forGuest />
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">{t.song.queue}</h2>
+        <ErrorText error={vote.error} />
+        {!songs.data ? (
+          <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
+        ) : songs.data.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t.song.empty}</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {songs.data
+              .filter((song) => song.status !== "PENDING" || song.mine)
+              .map((song) => (
+                <li key={song.id} className="flex items-center justify-between gap-3 rounded-[18px] border border-carbon p-3">
+                  <SongLabel song={song} />
+                  {song.status === "QUEUED" ? (
+                    <Button
+                      variant={song.voted ? "primary" : "outline"}
+                      aria-pressed={song.voted}
+                      aria-label={fill(t.song.upvote, { title: song.title })}
+                      disabled={vote.isPending}
+                      onClick={() => vote.mutate(song.id)}
+                    >
+                      <ThumbsUp size={18} aria-hidden />
+                      <span className="tabular-nums">{song.votes}</span>
+                    </Button>
+                  ) : null}
+                </li>
+              ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function SongLabel({ song }: { song: Song }) {
+  const { t } = useI18n();
+  return (
+    <div className="min-w-0">
+      <p className="font-bold break-words">{song.title}</p>
+      <p className="text-sm">
+        {[song.singer, song.duet ? t.song.duetTag : "", t.song[song.status]].filter(Boolean).join(", ")}
+      </p>
+    </div>
+  );
+}
+
+export function SongPanel({ eventId, canAdd }: { eventId: string; canAdd: boolean }) {
+  const { t } = useI18n();
+  const path = `${livePath(eventId)}/songs`;
+  const songs = useSongs(eventId);
+  const update = useAction(
+    ({ id, action }: { id: string; action: SongAction }) => api("PATCH", `${path}/${id}`, { action }),
+    [path]
+  );
+  const act = (id: string, action: SongAction, label: string, Icon: typeof Check) => (
+    <Button disabled={update.isPending} onClick={() => update.mutate({ id, action })}>
+      <Icon size={18} aria-hidden />
+      {label}
+    </Button>
+  );
+  return (
+    <Panel title={t.song.queue}>
+      <ErrorText error={update.error} />
+      {!songs.data ? (
+        <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
+      ) : songs.data.length === 0 ? (
+        <p className="text-sm">{t.song.empty}</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {songs.data.map((song) => (
+            <li key={song.id} className="flex flex-col gap-2 rounded-[18px] border border-carbon p-3">
+              <SongLabel song={song} />
+              <div className="flex flex-wrap items-center gap-2">
+                {song.status === "PENDING" ? (
+                  <>
+                    {act(song.id, "APPROVE", t.contest.approve, Check)}
+                    {act(song.id, "REJECT", t.contest.reject, X)}
+                  </>
+                ) : song.status === "PLAYING" ? (
+                  act(song.id, "DONE", t.song.finish, Check)
+                ) : (
+                  <>
+                    {act(song.id, "PLAY", t.song.play, Play)}
+                    {act(song.id, "TOP", t.song.top, ArrowUpToLine)}
+                    {act(song.id, "REJECT", t.song.remove, X)}
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAdd ? (
+        <details>
+          <summary className="min-h-11 cursor-pointer py-2 font-bold">{t.song.requestTitle}</summary>
+          <SongAdd eventId={eventId} forGuest={false} />
+        </details>
+      ) : null}
+    </Panel>
+  );
+}

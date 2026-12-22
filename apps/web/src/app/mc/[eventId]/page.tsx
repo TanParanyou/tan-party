@@ -5,6 +5,10 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { CrewGate } from "@/components/CrewGate";
+import { GamePanel } from "@/components/game/GamePanel";
+import { useFloating } from "@/components/live/Reactions";
+import { SongPanel } from "@/components/live/SongQueue";
+import { WallPanel } from "@/components/live/Wall";
 import { DrawPanel } from "@/components/mc/DrawPanel";
 import { VotePanel } from "@/components/mc/VotePanel";
 import { Soundboard } from "@/components/mc/Soundboard";
@@ -17,6 +21,8 @@ import { useRoom } from "@/lib/use-room";
 import { useStageNames } from "@/lib/use-stage-names";
 import { cn } from "@/lib/utils";
 
+const PANELS = ["draw", "vote", "karaoke", "wall", "game"] as const;
+
 export default function McPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
@@ -28,9 +34,10 @@ export default function McPage() {
 
 function Console({ event }: { event: PublicEvent }) {
   const { t, loc } = useI18n();
-  const { status, state, stats, isDrawing, send } = useRoom(event.id, "console");
+  const { floating, add } = useFloating();
+  const { status, state, stats, isDrawing, send } = useRoom(event.id, "console", undefined, add);
   const names = useStageNames(event.id);
-  const [panel, setPanel] = useState<"draw" | "vote">("draw");
+  const [panel, setPanel] = useState<(typeof PANELS)[number]>("draw");
   const isLive = status === "live";
 
   return (
@@ -62,6 +69,7 @@ function Console({ event }: { event: PublicEvent }) {
                   checkedIn={stats?.checkedIn ?? 0}
                   joinUrl={`${window.location.origin}/e/${event.code}`}
                   names={names}
+                  reactions={floating}
                 />
               </div>
               <div role="group" aria-label={t.mc.scenes} className="grid grid-cols-3 gap-3">
@@ -82,19 +90,27 @@ function Console({ event }: { event: PublicEvent }) {
                 ))}
               </div>
             </Panel>
-            <Soundboard isLive={isLive} send={send} />
+            <Soundboard eventId={event.id} bgmId={state.bgm?.soundId ?? null} isLive={isLive} send={send} />
           </div>
           <div className="grid min-w-0 gap-4">
-            <Segmented
-              label={t.mc.panel}
-              value={panel}
-              onChange={setPanel}
-              options={(["draw", "vote"] as const).map((value) => ({ value, label: t.mc[value] }))}
-            />
+            <div className="overflow-x-auto">
+              <Segmented
+                label={t.mc.panel}
+                value={panel}
+                onChange={setPanel}
+                options={PANELS.map((value) => ({ value, label: t.mc[value] }))}
+              />
+            </div>
             {panel === "draw" ? (
               <DrawPanel eventId={event.id} state={state} isDrawing={isDrawing} isLive={isLive} send={send} />
-            ) : (
+            ) : panel === "vote" ? (
               <VotePanel eventId={event.id} onStage={state.scene === "vote" ? state.vote : null} isDrawing={isDrawing} />
+            ) : panel === "karaoke" ? (
+              <SongPanel eventId={event.id} canAdd />
+            ) : panel === "wall" ? (
+              <WallPanel eventId={event.id} hidden={state.wallHidden} />
+            ) : (
+              <GamePanel eventId={event.id} game={state.game} isLive={isLive} />
             )}
           </div>
         </main>

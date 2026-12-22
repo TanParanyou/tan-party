@@ -7,6 +7,8 @@ import { useState } from "react";
 import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
 import { CrewGate } from "@/components/CrewGate";
+import { SongPanel } from "@/components/live/SongQueue";
+import { WallPanel } from "@/components/live/Wall";
 import { EntryPhoto } from "@/components/contest/EntryPhoto";
 import { PhotoPicker } from "@/components/contest/PhotoPicker";
 import { Button } from "@/components/ui/Button";
@@ -14,6 +16,7 @@ import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
 import { Input } from "@/components/ui/Field";
 import { api, useAction, useApi } from "@/lib/api";
+import { useRoom } from "@/lib/use-room";
 import { fill, useI18n } from "@/lib/i18n";
 
 const entryListSchema = z.array(contestEntrySchema);
@@ -24,8 +27,27 @@ export default function ContestPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
     <CrewGate eventId={eventId} roles={["ADMIN", "MC", "MODERATOR", "CHECKIN"]}>
-      {(event, role) => <Entries event={event} canReview={role !== "CHECKIN"} />}
+      {(event, role) =>
+        role === "CHECKIN" ? <Entries event={event} canReview={false} /> : <Moderation event={event} />
+      }
     </CrewGate>
+  );
+}
+
+function Moderation({ event }: { event: PublicEvent }) {
+  const { t } = useI18n();
+  // Keeps the wall and song lists current, and knows whether the wall is hidden
+  const { state } = useRoom(event.id, "console");
+  return (
+    <>
+      <Entries event={event} canReview />
+      <div data-theme={event.theme} className="mx-auto grid max-w-6xl items-start gap-6 px-4 pb-8 lg:grid-cols-2">
+        <section aria-label={t.wall.title}>
+          <WallPanel eventId={event.id} hidden={state?.wallHidden ?? false} />
+        </section>
+        <SongPanel eventId={event.id} canAdd={false} />
+      </div>
+    </>
   );
 }
 

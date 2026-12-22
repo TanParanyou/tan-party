@@ -12,6 +12,9 @@ const room: EventRoomPort = {
   publishDraw: vi.fn(async () => undefined),
   publishVote: vi.fn(async () => undefined),
   publishCounts: vi.fn(async () => undefined),
+  patchState: vi.fn(async () => undefined),
+  notify: vi.fn(async () => undefined),
+  game: vi.fn(async () => null),
   disconnectControl: vi.fn(async () => undefined),
   allowAttempt: async (_event, key, limit) => {
     const used = attempts.get(key) ?? 0;
@@ -21,7 +24,11 @@ const room: EventRoomPort = {
   refundAttempt: async (_event, key) => void attempts.set(key, (attempts.get(key) ?? 1) - 1),
   connect: async () => new Response(null)
 };
-const app = createApp({ room });
+const youtube = {
+  lookup: async (videoId: string) => (videoId === "dQw4w9WgXcQ" ? { videoId, title: "Song" } : null),
+  search: async () => null
+};
+const app = createApp({ room, youtube });
 let env: ApiBindings;
 let dispose: () => Promise<void>;
 
@@ -289,5 +296,56 @@ describe("costume vote", () => {
     expect((await other.call("GET", `${base}/contest`)).entries).toHaveLength(5);
     await owner.call("POST", `${base}/contest/me/entry`, jpeg, 409);
     await other.call("PATCH", `${base}/contest/entries/${entry.id}`, { status: "REJECTED" }, 403);
+  });
+});
+
+describe("karaoke and wall", () => {
+  async function party(settings: object = {}) {
+    const host = await organizerWithEvent({ openJoin: true, ...settings });
+    const guest = new Browser();
+    await guest.call("POST", `${host.join}/join`, { mode: "OPEN", name: "May" }, 201);
+    return { ...host, guest, live: `${host.base}/live` };
+  }
+
+  it("queues a guest's song only after approval", async () => {
+    const { browser, guest, live } = await party();
+    await guest.call("POST", `${live}/songs`, { url: "https://evil.example/x" }, 400);
+    await guest.call("POST", `${live}/songs`, { url: "https://youtu.be/dQw4w9WgXcQ" }, 201);
+    const [song] = await browser.call("GET", `${live}/songs`);
+    expect(song).toMatchObject({ status: "PENDING", singer: "May", mine: false });
+    await guest.call("PATCH", `${live}/songs/${song.id}`, { action: "APPROVE" }, 403);
+    await browser.call("PATCH", `${live}/songs/${song.id}`, { action: "APPROVE" });
+    await guest.call("POST", `${live}/songs/${song.id}/vote`);
+    expect((await guest.call("GET", `${live}/songs`))[0]).toMatchObject({ votes: 1, voted: true, mine: true });
+    expect(await guest.call("GET", `${live}/songs/search?q=love`)).toEqual({ available: false, results: [] });
+    const other = await party();
+    await other.browser.call("PATCH", `${other.live}/songs/${song.id}`, { action: "PLAY" }, 404);
+  });
+
+  it("holds wall posts until reviewed unless the event is instant", async () => {
+    const { browser, guest, live } = await party();
+    await guest.call("POST", `${live}/wall`, { text: "hello" }, 201);
+    expect(await guest.call("GET", `${live}/wall`)).toEqual([]);
+    const [post] = await browser.call("GET", `${live}/wall/all`);
+    await guest.call("GET", `${live}/wall/all`, undefined, 403);
+    await browser.call("PATCH", `${live}/wall/${post.id}`, { status: "APPROVED" });
+    expect(await guest.call("GET", `${live}/wall`)).toHaveLength(1);
+    await browser.call("DELETE", `${live}/wall/${post.id}`);
+    expect(await guest.call("GET", `${live}/wall`)).toEqual([]);
+
+    const instant = await party();
+    await instant.browser.call("PATCH", instant.base, { wallMode: "INSTANT" });
+    await instant.guest.call("POST", `${instant.live}/wall`, { text: "shit happens" }, 201);
+    expect((await instant.guest.call("GET", `${instant.live}/wall`))[0].text).toBe("**** happens");
+  });
+
+  it("accepts only real audio and keeps game control to the team", async () => {
+    const { browser, guest, live } = await party();
+    await browser.call("POST", `${live}/sounds?name=x&kind=SFX`, new TextEncoder().encode("not audio at all"), 400);
+    await browser.call("POST", `${live}/sounds?name=x&kind=SFX`, new TextEncoder().encode("ID3 fake frames"), 201);
+    expect(await browser.call("GET", `${live}/sounds`)).toHaveLength(1);
+    await guest.call("POST", `${live}/game`, { action: "start_bingo" }, 403);
+    await guest.call("GET", `${live}/quiz`, undefined, 403);
+    await browser.call("POST", `${live}/quiz`, { question: "1+1?", options: ["1", "2"], correct: 2, seconds: 10 }, 400);
   });
 });

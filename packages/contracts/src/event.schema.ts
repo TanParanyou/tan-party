@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wallModeSchema } from "./live.schema.js";
 import { localizedTextSchema } from "./localized-text.js";
 
 export const themePresetSchema = z.enum(["neon", "gala", "tropical", "minimal"]);
@@ -34,7 +35,8 @@ export const updateEventSchema = z
     name: localizedTextSchema,
     theme: themePresetSchema,
     checkinMode: checkinModeSchema,
-    openJoin: z.boolean()
+    openJoin: z.boolean(),
+    wallMode: wallModeSchema
   })
   .partial();
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
@@ -45,7 +47,9 @@ export const publicEventSchema = z.object({
   name: localizedTextSchema,
   theme: themePresetSchema,
   checkinMode: checkinModeSchema,
-  openJoin: z.boolean()
+  openJoin: z.boolean(),
+  wallMode: wallModeSchema,
+  logoId: z.string().nullable()
 });
 export type PublicEvent = z.infer<typeof publicEventSchema>;
 

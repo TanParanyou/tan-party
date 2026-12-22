@@ -37,7 +37,7 @@ async function connect(eventId: string, view: string) {
     send: (message: object) => socket.send(JSON.stringify(message)),
     close: () => socket.close(),
     waitFor: (match: (message: ServerMessage) => boolean) =>
-      expect.poll(() => seen.some(match), { timeout: 3000 }).toBe(true)
+      expect.poll(() => seen.some(match), { timeout: 8000 }).toBe(true)
   };
 }
 
@@ -98,6 +98,36 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   guest.close();
   await mc.waitFor((m) => m.type === "stats" && m.stats.online === 0);
 
+  // Games: phones answer over the socket and only the team sees the running count
+  mc.send({ type: "scene_change", scene: "game" });
+  const player = await connect(event.id, "guest");
+  const live = `/v1/events/${event.id}/live`;
+  const question = await call("POST", `${live}/quiz`, { question: "1+1?", options: ["1", "2"], correct: 1, seconds: 30 });
+  await call("POST", `${live}/game`, { action: "start_quiz", questionId: question.id });
+  await player.waitFor((m) => m.type === "state" && m.state.game?.kind === "quiz");
+  const quizId = player.seen.flatMap((m) => (m.type === "state" && m.state.game ? [m.state.game.id] : [])).at(-1);
+  player.send({ type: "answer", gameId: quizId, option: 1 });
+  await player.waitFor((m) => m.type === "player" && m.player.choice === 1);
+  await call("POST", `${live}/game`, { action: "close" });
+  await player.waitFor((m) => m.type === "player" && m.player.correct === true && m.player.score > 500);
+  await stage.waitFor(
+    (m) => m.type === "state" && m.state.game?.kind === "quiz" && m.state.game.leaders[0]?.name === "May"
+  );
+
+  await call("POST", `${live}/game`, { action: "start_race", mode: "SOLO", seconds: 5 });
+  await player.waitFor((m) => m.type === "state" && m.state.game?.kind === "race");
+  const raceId = player.seen.flatMap((m) => (m.type === "state" && m.state.game ? [m.state.game.id] : [])).at(-1);
+  player.send({ type: "shake_batch", gameId: raceId, count: 7 });
+  // The room ends the race by itself
+  await stage.waitFor(
+    (m) => m.type === "state" && m.state.game?.kind === "race" && m.state.game.phase === "ended" && m.state.game.leaders[0]?.score === 7
+  );
+
+  player.send({ type: "reaction", emoji: "🎉" });
+  await stage.waitFor((m) => m.type === "reaction");
+  await call("POST", `${live}/game`, { action: "end" });
+  await stage.waitFor((m) => m.type === "state" && m.state.scene === "welcome" && m.state.game === null);
+
   const forged = await fetch(`${base}/v1/events/${event.id}/ws?ticket=x.y`, { headers: { upgrade: "websocket" } }).catch(() => null);
   expect(forged?.status ?? 401).toBe(401);
-}, 30_000);
+}, 45_000);

@@ -7,7 +7,16 @@ import type {
   StageVote
 } from "@tan-party/contracts";
 
-export const INITIAL_ROOM_STATE: RoomState = { scene: "welcome", prize: null, draw: null, vote: null };
+export const INITIAL_ROOM_STATE: RoomState = {
+  scene: "welcome",
+  prize: null,
+  draw: null,
+  vote: null,
+  karaoke: null,
+  wallHidden: false,
+  bgm: null,
+  game: null
+};
 
 export interface RoomOutcome {
   state: RoomState;
@@ -31,6 +40,14 @@ export function applyClientMessage(state: RoomState, role: SocketRole, message: 
       return { state, toStage: { type: "sfx", sfxId: message.sfxId, volume: message.volume } };
     case "soundboard_stop":
       return { state, toStage: { type: "sfx_stop" } };
+    case "bgm":
+      return withState({
+        ...state,
+        bgm: message.soundId ? { soundId: message.soundId, volume: message.volume } : null
+      });
+    default:
+      // Guest messages; a console never sends them
+      return { state };
   }
 }
 

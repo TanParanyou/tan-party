@@ -24,6 +24,76 @@ export function unlockAudio(): AudioContext {
   return context;
 }
 
+const clips = new Map<string, Promise<AudioBuffer>>();
+
+/** Downloads and decodes once, so a pad fires at once even on a slow venue network. */
+export function loadClip(url: string): Promise<AudioBuffer> {
+  let clip = clips.get(url);
+  if (!clip) {
+    clip = fetch(url).then(async (response) => {
+      if (!response.ok) throw new Error(`clip ${response.status}`);
+      return unlockAudio().decodeAudioData(await response.arrayBuffer());
+    });
+    clip.catch(() => clips.delete(url));
+    clips.set(url, clip);
+  }
+  return clip;
+}
+
+let music: { url: string; source: AudioBufferSourceNode; gain: GainNode; volume: number } | null = null;
+let musicWanted: string | null = null;
+const DUCKED = 0.2;
+
+/** Turns the background music down while an effect plays over it. */
+function duck(seconds: number): void {
+  if (!music || !context) return;
+  const { gain, volume } = music;
+  const now = context.currentTime;
+  gain.gain.cancelScheduledValues(now);
+  gain.gain.setTargetAtTime(volume * DUCKED, now, 0.05);
+  gain.gain.setTargetAtTime(volume, now + seconds, 0.4);
+}
+
+export function playClip(url: string, volume: number): void {
+  if (volume <= 0) return;
+  void loadClip(url)
+    .then((buffer) => {
+      const ctx = unlockAudio();
+      const source = new AudioBufferSourceNode(ctx, { buffer });
+      source.connect(new GainNode(ctx, { gain: volume })).connect(ctx.destination);
+      source.start();
+      playing.add(source);
+      source.onended = () => playing.delete(source);
+      duck(buffer.duration);
+    })
+    .catch(() => undefined);
+}
+
+/** Loops one background track, or silence for null. */
+export function setMusic(url: string | null, volume: number): void {
+  musicWanted = url;
+  if (music && music.url === url) {
+    music.volume = volume;
+    music.gain.gain.setTargetAtTime(volume, unlockAudio().currentTime, 0.1);
+    return;
+  }
+  music?.source.stop();
+  music = null;
+  if (!url) return;
+  void loadClip(url)
+    .then((buffer) => {
+      // The MC may have changed track while this one was downloading
+      if (musicWanted !== url || music) return;
+      const ctx = unlockAudio();
+      const source = new AudioBufferSourceNode(ctx, { buffer, loop: true });
+      const gain = new GainNode(ctx, { gain: volume });
+      source.connect(gain).connect(ctx.destination);
+      source.start();
+      music = { url, source, gain, volume };
+    })
+    .catch(() => undefined);
+}
+
 export function stopAllSfx(): void {
   for (const node of playing) node.stop();
   playing.clear();
@@ -34,6 +104,7 @@ export function playSfx(id: SfxId, volume: number): void {
   if (volume <= 0) return;
   const ctx = unlockAudio();
   const now = ctx.currentTime;
+  duck(id === "drumroll" || id === "countdown" ? 4 : 2);
 
   const start = (
     source: AudioScheduledSourceNode,

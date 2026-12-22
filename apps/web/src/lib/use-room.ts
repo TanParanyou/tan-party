@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DRAW_ANIMATION_MS,
@@ -8,6 +9,8 @@ import {
   WS_PONG,
   wsTicketSchema,
   type ClientMessage,
+  type PlayerView,
+  type Reaction,
   type RoomState,
   type RoomStats,
   type ServerMessage
@@ -23,8 +26,11 @@ export type RoomStatus = "connecting" | "live" | "offline" | "denied";
 export function useRoom(
   eventId: string,
   view: "console" | "stage" | "guest",
-  onSound?: (message: Extract<ServerMessage, { type: "sfx" | "sfx_stop" }>) => void
+  onSound?: (message: Extract<ServerMessage, { type: "sfx" | "sfx_stop" }>) => void,
+  onReaction?: (emoji: Reaction) => void
 ) {
+  const [player, setPlayer] = useState<PlayerView | null>(null);
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<RoomStatus>("connecting");
   const [state, setState] = useState<RoomState | null>(null);
   const [stats, setStats] = useState<RoomStats | null>(null);
@@ -33,6 +39,8 @@ export function useRoom(
   const socketRef = useRef<WebSocket | null>(null);
   const onSoundRef = useRef(onSound);
   onSoundRef.current = onSound;
+  const onReactionRef = useRef(onReaction);
+  onReactionRef.current = onReaction;
 
   useEffect(() => {
     let stopped = false;
@@ -67,6 +75,19 @@ export function useRoom(
         case "sfx_stop":
           onSoundRef.current?.(message);
           break;
+        case "reaction":
+          onReactionRef.current?.(message.emoji);
+          break;
+        case "player":
+          setPlayer(message.player);
+          break;
+        case "refresh": {
+          const prefix = `/v1/events/${eventId}/live/${message.topic}`;
+          void queryClient.invalidateQueries({
+            predicate: (query) => String(query.queryKey[0]).startsWith(prefix)
+          });
+          break;
+        }
         case "error":
           console.warn("room rejected a message:", message.code);
       }
@@ -127,7 +148,7 @@ export function useRoom(
       socketRef.current = null;
       socket?.close();
     };
-  }, [eventId, view]);
+  }, [eventId, view, queryClient]);
 
   const send = useCallback((message: ClientMessage) => {
     if (socketRef.current?.readyState === WebSocket.OPEN) {
@@ -135,5 +156,5 @@ export function useRoom(
     }
   }, []);
 
-  return { status, state, stats, isDrawing, send };
+  return { status, state, stats, isDrawing, player, send };
 }
