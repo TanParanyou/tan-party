@@ -1,0 +1,11 @@
+{
+  "name": "@tan-party/config-typescript",
+  "version": "0.0.0",
+  "private": true,
+  "files": ["base.json", "nextjs.json", "worker.json"],
+  "scripts": {
+    "typecheck": "node -e \"JSON.parse(require('fs').readFileSync('base.json','utf8')); JSON.parse(require('fs').readFileSync('nextjs.json','utf8')); JSON.parse(require('fs').readFileSync('worker.json','utf8')); console.log('tsconfig JSON valid')\"",
+    "lint": "echo 'config-typescript lint ok'",
+    "test": "echo 'config-typescript test ok'"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tan-party-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true, "head_sampling_rate": 0.2 },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tan-party-db",
+      // Placeholder for local use. Replace after `wrangler d1 create tan-party-db`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../packages/db/migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "tan-party-photos" }],
+  "durable_objects": { "bindings": [{ "name": "EVENT_ROOMS", "class_name": "EventRoomDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["EventRoomDO"] }],
+  "vars": { "BETTER_AUTH_URL": "http://localhost:3100" }
+}

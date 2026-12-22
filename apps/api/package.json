@@ -1,0 +1,27 @@
+{
+  "name": "@tan-party/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8790",
+    "db:migrate:local": "wrangler d1 migrations apply tan-party-db --local",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --config ../../eslint.config.mjs src test",
+    "test": "vitest run --testTimeout 20000"
+  },
+  "dependencies": {
+    "@tan-party/contracts": "workspace:*",
+    "@tan-party/db": "workspace:*",
+    "better-auth": "^1.2.7",
+    "drizzle-orm": "^0.41.0",
+    "hono": "^4.7.5",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@tan-party/config-typescript": "workspace:*",
+    "wrangler": "^4.10.0"
+  }
+}

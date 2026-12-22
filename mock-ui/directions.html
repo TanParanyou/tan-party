@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TAN PARTY — 5 แนวดีไซน์ให้เลือก</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Sarabun:wght@400;600;700&family=Mitr:wght@400;500;600;700&family=Bai+Jamjuree:wght@400;600;700&family=Mali:wght@600;700&family=K2D:wght@400;600;700&family=Anuphan:wght@400;500;600;700&family=Noto+Serif+Thai:wght@600;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ---------- Page chrome (neutral, so the options carry the personality) ---------- */
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #202124; color: #e8eaed; font: 15px/1.55 system-ui, -apple-system, 'Sarabun', sans-serif; }
+    .pick-nav { position: sticky; top: 0; z-index: 10; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px 20px; background: rgba(32, 33, 36, 0.95); border-bottom: 1px solid #3c4043; backdrop-filter: blur(8px); }
+    .pick-nav strong { margin-right: 8px; }
+    .pick-nav a { color: #e8eaed; text-decoration: none; padding: 6px 12px; border-radius: 999px; border: 1px solid #5f6368; font-size: 14px; }
+    .pick-nav a:hover, .pick-nav a:focus-visible { background: #3c4043; outline: none; }
+    .opt { max-width: 1320px; margin: 0 auto; padding: 48px 20px 24px; scroll-margin-top: 60px; }
+    .opt-head { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin-bottom: 18px; }
+    .opt-num { grid-row: span 2; width: 48px; height: 48px; border-radius: 50%; border: 2px solid #e8eaed; display: grid; place-items: center; font-weight: 700; font-size: 20px; }
+    .opt-head h2 { margin: 0; font-size: 24px; line-height: 1.3; }
+    .opt-head p { margin: 0; color: #bdc1c6; max-width: 72ch; }
+    .spec { grid-column: 2; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 13px; color: #9aa0a6; margin-top: 4px; }
+    .sw { display: inline-flex; gap: 4px; }
+    .sw i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid rgba(255,255,255,.2); }
+    .opt-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+    .left { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+    @media (max-width: 960px) { .opt-grid { grid-template-columns: 1fr; } .phone { margin: 0 auto; } }
+
+    /* ---------- Shared skeleton (every option restyles it) ---------- */
+    .stage { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; display: flex; flex-direction: column; padding: 3cqw 3.4cqw; border-radius: 14px; }
+    .deco { position: absolute; inset: 0; pointer-events: none; }
+    .st-top, .st-main, .st-bottom { position: relative; z-index: 1; }
+    .st-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 2cqw; }
+    .ev { display: flex; align-items: center; gap: 1.4cqw; }
+    .ev-logo { width: 5.4cqw; height: 5.4cqw; display: grid; place-items: center; font-size: 2.2cqw; font-weight: 700; }
+    .ev-name { font-size: 2.8cqw; font-weight: 700; line-height: 1.15; }
+    .ev-meta { font-size: 1.5cqw; opacity: 0.75; }
+    .qr { display: flex; align-items: center; gap: 1cqw; padding: 0.8cqw 1.4cqw 0.8cqw 0.8cqw; }
+    .qr svg { width: 6cqw; height: 6cqw; background: #fff; padding: 0.4cqw; border-radius: 0.5cqw; }
+    .qr small { display: block; font-size: 1.3cqw; opacity: 0.75; }
+    .qr b { font-size: 2.3cqw; letter-spacing: 0.03em; }
+    .st-main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6cqw; text-align: center; min-height: 0; }
+    .prize { font-size: 2.2cqw; font-weight: 700; }
+    .prize small { font-size: 0.75em; font-weight: 600; margin-right: 0.6em; opacity: 0.85; }
+    .prize mark { background: none; color: inherit; }
+    .win-card { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.4cqw; }
+    .winner { font-size: 7cqw; line-height: 1.15; font-weight: 700; }
+    .dept { font-size: 2cqw; }
+    .photo, .ticket-no, .emp-no, .stamp { display: none; }
+    .st-bottom { display: flex; gap: 1.2cqw; align-items: baseline; font-size: 1.7cqw; padding: 0.9cqw 1.8cqw; white-space: nowrap; overflow: hidden; }
+    .st-bottom b { font-size: 1.4cqw; }
+
+    .mc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; }
+    .mc-label { font-size: 13px; font-weight: 600; opacity: 0.75; }
+    .mc-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .scene { min-height: 44px; padding: 0 16px; font: inherit; font-weight: 600; cursor: pointer; border: 0; }
+    .pads { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 10px; }
+    .pad { position: relative; min-height: 72px; padding: 10px 12px; font: inherit; font-weight: 700; font-size: 15px; text-align: left; display: flex; align-items: flex-end; cursor: pointer; border: 0; transition: transform 0.06s; }
+    .pad kbd { position: absolute; top: 8px; right: 10px; font: inherit; font-size: 12px; opacity: 0.7; }
+    .stop { min-height: 72px; padding: 0 18px; font: inherit; font-weight: 700; cursor: pointer; border: 0; display: flex; align-items: center; gap: 8px; }
+    @media (max-width: 640px) { .pads { grid-template-columns: repeat(2, 1fr); } .stop { grid-column: span 2; } }
+    button:focus-visible { outline: 3px solid #8ab4f8; outline-offset: 2px; }
+
+    .phone { width: 300px; height: 620px; display: flex; flex-direction: column; overflow: hidden; border-radius: 34px; border: 8px solid #0a0a0a; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+    .ph-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 14px 16px; flex-shrink: 0; }
+    .ph-head b { display: block; font-size: 16px; }
+    .ph-head small { font-size: 12px; opacity: 0.75; }
+    .ph-ok { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; }
+    .ph-live { margin: 12px 14px 0; padding: 12px 14px; flex-shrink: 0; }
+    .ph-live b { display: block; font-size: 15px; }
+    .ph-live span { font-size: 13px; }
+    .ph-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .ph-title { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 16px; }
+    .ph-title span { font-size: 13px; font-weight: 600; }
+    .cand { display: flex; align-items: center; gap: 10px; padding: 10px; }
+    .cand .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; color: #111; }
+    .cand div { flex: 1; min-width: 0; }
+    .cand b { display: block; font-size: 15px; }
+    .cand small { font-size: 13px; opacity: 0.75; }
+    .vote { min-height: 44px; min-width: 64px; padding: 0 14px; font: inherit; font-weight: 700; cursor: pointer; border: 0; }
+    .ph-react { display: flex; justify-content: space-around; padding: 8px; flex-shrink: 0; }
+    .ph-react button { width: 48px; height: 44px; font-size: 22px; cursor: pointer; border: 0; background: transparent; border-radius: 999px; transition: transform 0.08s; }
+    .ph-react button:active { transform: scale(1.25); }
+    .ph-nav { display: grid; grid-template-columns: repeat(4, 1fr); height: 62px; flex-shrink: 0; }
+    .ph-nav button { border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; }
+    .ph-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* =====================================================================
+       1. งานวัดไฟระยิบ — lacquer red, gold leaf, chasing marquee bulbs
+       ===================================================================== */
+    .o1 { --bg: #1a0608; --panel: #2a0b0e; --lac: #5c0f14; --gold: #e9b949; --bulb: #fff3c4; --cream: #fbeed6; --pink: #ff6fae; }
+    .o1 .stage, .o1 .mc, .o1 .phone { font-family: 'Sarabun', sans-serif; color: var(--cream); }
+    .o1 .stage { background: radial-gradient(ellipse 70% 80% at 50% 55%, var(--lac), var(--bg) 75%); border-radius: 6px; }
+    .o1 .deco {
+      --b: radial-gradient(circle, #fff8dc 0 0.32cqw, rgba(255, 190, 70, 0.55) 0.5cqw, transparent 0.95cqw);
+      inset: 0.6cqw;
+      background: var(--b) 0 0 / 2.4cqw 2.4cqw repeat-x, var(--b) 0 100% / 2.4cqw 2.4cqw repeat-x,
+                  var(--b) 0 0 / 2.4cqw 2.4cqw repeat-y, var(--b) 100% 0 / 2.4cqw 2.4cqw repeat-y;
+      animation: chase 0.9s steps(2) infinite;
+    }
+    @keyframes chase { 50% { background-position: 1.2cqw 0, 1.2cqw 100%, 0 1.2cqw, 100% 1.2cqw; } }
+    .o1 .st-top { margin: 1.4cqw 1.6cqw 0; }
+    .o1 .ev-logo { font-family: 'Chonburi', serif; background: var(--gold); color: var(--lac); border-radius: 50%; }
+    .o1 .ev-name { font-family: 'Chonburi', serif; font-weight: 400; color: var(--gold); }
+    .o1 .qr { border: 1px solid color-mix(in srgb, var(--gold) 50%, transparent); border-radius: 0.8cqw; background: rgba(26, 6, 8, 0.6); }
+    .o1 .prize { font-family: 'Chonburi', serif; font-weight: 400; background: var(--gold); color: var(--lac); padding: 0.8cqw 5cqw; clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); }
+    .o1 .winner { font-family: 'Chonburi', serif; font-weight: 400; color: var(--gold); text-shadow: 0 0.35cqw 0 #6b2a00, 0 0 4cqw rgba(233, 185, 73, 0.35); }
+    .o1 .dept { color: var(--cream); }
+    .o1 .st-bottom { margin: 0 1.6cqw 1.2cqw; border-top: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); padding-left: 0; padding-right: 0; }
+    .o1 .st-bottom b { color: var(--pink); }
+    .o1 .mc { background: var(--panel); border-radius: 6px; border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent); }
+    .o1 .scene { background: transparent; color: var(--cream); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 999px; }
+    .o1 .scene.on { background: var(--gold); color: var(--lac); border-color: var(--gold); }
+    .o1 .pad { background: var(--lac); color: var(--cream); border-radius: 6px; box-shadow: inset 0 2px 0 var(--gold); }
+    .o1 .pad.hit { background: var(--gold); color: var(--lac); }
+    .o1 .stop { background: #e5342b; color: #fff; border-radius: 6px; }
+    .o1 .phone { background: var(--bg); }
+    .o1 .ph-head { background: var(--lac); border-bottom: 3px double var(--gold); }
+    .o1 .ph-ok { background: var(--gold); color: var(--lac); }
+    .o1 .ph-live { background: transparent; border: 1px solid var(--gold); border-radius: 6px; }
+    .o1 .ph-live b { font-family: 'Chonburi', serif; font-weight: 400; color: var(--gold); }
+    .o1 .ph-title { font-family: 'Chonburi', serif; font-weight: 400; color: var(--gold); }
+    .o1 .cand { background: var(--panel); border-radius: 6px; }
+    .o1 .vote { background: var(--gold); color: var(--lac); border-radius: 999px; }
+    .o1 .vote.done { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+    .o1 .ph-nav { background: var(--panel); border-top: 1px solid color-mix(in srgb, var(--gold) 30%, transparent); }
+    .o1 .ph-nav button { color: color-mix(in srgb, var(--cream) 60%, transparent); }
+    .o1 .ph-nav button.on { color: var(--gold); }
+
+    /* =====================================================================
+       2. เกมโชว์ทีวี — cobalt sunburst, thick ink outlines, hard shadows
+       ===================================================================== */
+    .o2 { --blue: #1238d6; --deep: #071a6b; --yel: #ffd400; --red: #ff3b30; --ink: #0a0f2c; }
+    .o2 .stage, .o2 .mc, .o2 .phone { font-family: 'Mitr', sans-serif; color: #fff; }
+    .o2 .stage { background: var(--deep); border-radius: 20px; }
+    .o2 .deco { inset: -60%; background: repeating-conic-gradient(from 0deg at 50% 50%, var(--blue) 0 7.5deg, #0e2db8 7.5deg 15deg); animation: spin 60s linear infinite; }
+    @keyframes spin { to { transform: rotate(1turn); } }
+    .o2 .ev-logo { background: var(--red); border: 0.35cqw solid var(--ink); border-radius: 50%; box-shadow: 0 0.4cqw 0 var(--ink); }
+    .o2 .ev-name { text-shadow: 0 0.3cqw 0 var(--ink); }
+    .o2 .qr { background: #fff; color: var(--ink); border: 0.35cqw solid var(--ink); border-radius: 1.4cqw; box-shadow: 0 0.5cqw 0 var(--ink); }
+    .o2 .prize { background: var(--red); padding: 0.6cqw 2.4cqw; border: 0.35cqw solid var(--ink); border-radius: 999px; transform: rotate(-3deg); box-shadow: 0 0.5cqw 0 var(--ink); }
+    .o2 .win-card { background: var(--yel); color: var(--ink); padding: 1.6cqw 5cqw 2cqw; border: 0.5cqw solid var(--ink); border-radius: 3cqw; box-shadow: 0 1.1cqw 0 var(--ink); }
+    .o2 .winner { font-size: 6.6cqw; }
+    .o2 .dept { font-weight: 500; }
+    .o2 .st-bottom { background: var(--ink); border-radius: 999px; }
+    .o2 .st-bottom b { color: var(--yel); }
+    .o2 .mc { background: var(--deep); border-radius: 20px; }
+    .o2 .scene { background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 12px; box-shadow: 0 3px 0 var(--ink); }
+    .o2 .scene.on { background: var(--yel); }
+    .o2 .pad { color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink); }
+    .o2 .pad:nth-child(1) { background: var(--red); color: #fff; }
+    .o2 .pad:nth-child(2) { background: var(--yel); }
+    .o2 .pad:nth-child(3) { background: #29d3ff; }
+    .o2 .pad:nth-child(4) { background: #34e07a; }
+    .o2 .pad.hit, .o2 .pad:active { transform: translateY(5px); box-shadow: 0 0 0 var(--ink); }
+    .o2 .stop { background: #fff; color: var(--red); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink); }
+    .o2 .phone { background: var(--blue); }
+    .o2 .ph-head { background: var(--deep); }
+    .o2 .ph-ok { background: #34e07a; color: var(--ink); }
+    .o2 .ph-live { background: var(--yel); color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+    .o2 .cand { background: #fff; color: var(--ink); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); }
+    .o2 .cand .av { border: 2px solid var(--ink); }
+    .o2 .vote { background: var(--red); color: #fff; border: 2px solid var(--ink); border-radius: 12px; }
+    .o2 .vote.done { background: #e6e8f2; color: var(--ink); }
+    .o2 .ph-react { background: var(--deep); }
+    .o2 .ph-nav { background: #fff; border-top: 3px solid var(--ink); }
+    .o2 .ph-nav button { color: #6b7194; }
+    .o2 .ph-nav button.on { color: var(--blue); }
+
+    /* =====================================================================
+       3. ตั๋วจับรางวัล — raffle stubs, perforations, fluoro wristbands
+       ===================================================================== */
+    .o3 { --bg: #1b1d2a; --panel: #242738; --paper: #ffe1e8; --ink: #1b1d2a; --org: #ff7a1a; --grn: #2bd96b; --pnk: #ff5c93; --mut: #9aa0b8; }
+    .o3 .stage, .o3 .mc, .o3 .phone { font-family: 'Bai Jamjuree', sans-serif; color: #f3f4fa; }
+    .o3 .stage { background: var(--bg); border-radius: 4px; }
+    .o3 .deco { background: repeating-linear-gradient(-45deg, transparent 0 2.2cqw, rgba(255,255,255,0.025) 2.2cqw 4.4cqw); }
+    .o3 .ev-logo { background: var(--org); color: var(--ink); border-radius: 0.6cqw; }
+    .o3 .qr { background: var(--panel); border-radius: 0.6cqw; }
+    .o3 .prize { color: var(--org); font-size: 2.4cqw; }
+    .o3 .win-card {
+      --n: 1.8cqw;
+      display: grid; grid-template-columns: auto 17cqw; align-items: center; text-align: left;
+      background: var(--paper); color: var(--ink); border-radius: 1cqw;
+      -webkit-mask: radial-gradient(circle var(--n) at calc(100% - 17cqw) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--n) at calc(100% - 17cqw) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+              mask: radial-gradient(circle var(--n) at calc(100% - 17cqw) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--n) at calc(100% - 17cqw) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    }
+    .o3 .winner { grid-column: 1; grid-row: 1; padding: 2.4cqw 4cqw 0; font-size: 6.4cqw; }
+    .o3 .dept { grid-column: 1; grid-row: 2; padding: 0 4cqw 2.4cqw; color: #4a4d63; }
+    .o3 .ticket-no { display: flex; flex-direction: column; align-items: center; justify-content: center; grid-column: 2; grid-row: 1 / 3; align-self: stretch; border-left: 0.35cqw dashed var(--ink); font-size: 5cqw; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+    .o3 .ticket-no small { font-size: 1.4cqw; font-weight: 600; margin-bottom: 0.6cqw; }
+    .o3 .st-bottom { border-top: 0.25cqw dashed #3a3e55; padding-left: 0; }
+    .o3 .st-bottom b { color: var(--grn); }
+    .o3 .mc { background: var(--panel); border-radius: 4px; }
+    .o3 .scene { background: transparent; color: var(--mut); border-bottom: 3px solid transparent; border-radius: 0; padding: 0 6px; }
+    .o3 .scene.on { color: #fff; border-bottom-color: var(--org); }
+    /* wristband pads: pill + punch hole */
+    .o3 .pad { color: var(--ink); border-radius: 999px; padding-left: 34px; align-items: center; }
+    .o3 .pad::before { content: ''; position: absolute; left: 14px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--panel); }
+    .o3 .pad:nth-child(1) { background: var(--org); }
+    .o3 .pad:nth-child(2) { background: var(--grn); }
+    .o3 .pad:nth-child(3) { background: var(--pnk); }
+    .o3 .pad:nth-child(4) { background: var(--paper); }
+    .o3 .pad kbd { top: 50%; transform: translateY(-50%); right: 16px; }
+    .o3 .pad.hit { transform: scale(0.95); filter: brightness(1.15); }
+    .o3 .stop { background: transparent; color: #ff6b6b; border: 2px solid #ff6b6b; border-radius: 999px; }
+    .o3 .phone { background: var(--bg); }
+    .o3 .ph-head { background: var(--org); color: var(--ink); }
+    .o3 .ph-ok { background: var(--ink); color: var(--org); }
+    .o3 .ph-live { background: var(--paper); color: var(--ink); border-radius: 4px; border-left: 6px dashed var(--ink); }
+    .o3 .ph-title span { color: var(--grn); }
+    .o3 .cand { background: transparent; border-bottom: 2px dashed #3a3e55; padding-left: 0; padding-right: 0; }
+    .o3 .vote { background: var(--grn); color: var(--ink); border-radius: 999px; }
+    .o3 .vote.done { background: transparent; color: var(--mut); border: 2px solid #3a3e55; }
+    .o3 .ph-nav { background: var(--panel); }
+    .o3 .ph-nav button { color: var(--mut); }
+    .o3 .ph-nav button.on { color: var(--org); }
+
+    /* =====================================================================
+       4. ป้ายไฟนีออนตลาดนัด — bent glass tubes glowing on a brick wall
+       ===================================================================== */
+    .o4 { --wall: #1d1416; --mortar: #2c1f22; --pnk: #ff4fa3; --teal: #3ef0d0; --warm: #ffe9c9; --mut: #a8908c; }
+    .o4 .stage, .o4 .mc, .o4 .phone { font-family: 'K2D', sans-serif; color: #f6e8e6; }
+    .o4 .stage {
+      border-radius: 4px;
+      background-color: var(--wall);
+      background-image: linear-gradient(0deg, var(--mortar) 0.2cqw, transparent 0.2cqw), linear-gradient(90deg, var(--mortar) 0.2cqw, transparent 0.2cqw);
+      background-size: 100% 3.2cqw, 7cqw 6.4cqw;
+    }
+    .o4 .deco { background: radial-gradient(ellipse at 50% 50%, rgba(255, 79, 163, 0.18), transparent 60%), radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(0,0,0,0.55)); }
+    .o4 .ev-logo { font-family: 'Mali', cursive; border: 0.3cqw solid var(--teal); border-radius: 50%; color: var(--teal); box-shadow: 0 0 1cqw var(--teal), inset 0 0 1cqw var(--teal); text-shadow: 0 0 1cqw var(--teal); }
+    .o4 .ev-name { font-family: 'Mali', cursive; color: var(--warm); text-shadow: 0 0 1.2cqw rgba(255, 200, 140, 0.6); }
+    .o4 .qr { background: rgba(0,0,0,0.45); border-radius: 1cqw; }
+    .o4 .prize { font-family: 'Mali', cursive; font-size: 2.8cqw; color: #dffff8; text-shadow: 0 0 0.4cqw #fff, 0 0 1.2cqw var(--teal), 0 0 3cqw var(--teal); animation: flicker 6s infinite; }
+    @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: 0.35; } 94% { opacity: 1; } 96% { opacity: 0.5; } }
+    .o4 .win-card { padding: 1.6cqw 5cqw 2cqw; border: 0.35cqw solid #ffd1e6; border-radius: 5cqw; box-shadow: 0 0 1cqw var(--pnk), 0 0 3.5cqw var(--pnk), inset 0 0 1.5cqw var(--pnk); }
+    .o4 .winner { font-family: 'Mali', cursive; color: #fff4fa; text-shadow: 0 0 0.4cqw #fff, 0 0 1.4cqw var(--pnk), 0 0 3.6cqw var(--pnk); }
+    .o4 .dept { color: var(--warm); }
+    .o4 .st-bottom { background: rgba(0,0,0,0.5); border-radius: 1cqw; }
+    .o4 .st-bottom b { color: var(--teal); }
+    .o4 .mc { background: #160f11; border-radius: 4px; }
+    .o4 .scene { background: transparent; color: var(--mut); border: 1px solid #3d2c30; border-radius: 10px; }
+    .o4 .scene.on { color: #dffff8; border-color: var(--teal); box-shadow: 0 0 10px rgba(62, 240, 208, 0.45), inset 0 0 8px rgba(62, 240, 208, 0.3); }
+    .o4 .pad { --c: var(--pnk); background: #221719; color: var(--warm); border: 2px solid var(--c); border-radius: 12px; box-shadow: 0 0 6px color-mix(in srgb, var(--c) 40%, transparent); }
+    .o4 .pad:nth-child(2) { --c: var(--teal); }
+    .o4 .pad:nth-child(3) { --c: #ffc94f; }
+    .o4 .pad:nth-child(4) { --c: #b98cff; }
+    .o4 .pad.hit { box-shadow: 0 0 18px var(--c), 0 0 40px var(--c), inset 0 0 14px var(--c); color: #fff; }
+    .o4 .stop { background: #ff4d4d; color: #fff; border-radius: 12px; }
+    .o4 .phone { background: var(--wall); }
+    .o4 .ph-head { background: #160f11; }
+    .o4 .ph-ok { color: var(--teal); border: 1px solid var(--teal); }
+    .o4 .ph-live { border: 2px solid #ffd1e6; border-radius: 16px; box-shadow: 0 0 10px var(--pnk), inset 0 0 8px var(--pnk); }
+    .o4 .ph-live b { font-family: 'Mali', cursive; color: #fff4fa; text-shadow: 0 0 8px var(--pnk); }
+    .o4 .ph-title { font-family: 'Mali', cursive; color: var(--warm); }
+    .o4 .ph-title span { font-family: 'K2D', sans-serif; color: var(--teal); }
+    .o4 .cand { background: rgba(0,0,0,0.35); border-radius: 14px; }
+    .o4 .vote { background: transparent; color: #fff; border: 2px solid var(--pnk); border-radius: 12px; box-shadow: 0 0 8px var(--pnk); }
+    .o4 .vote.done { border-color: #3d2c30; box-shadow: none; color: var(--mut); }
+    .o4 .ph-nav { background: #160f11; }
+    .o4 .ph-nav button { color: var(--mut); }
+    .o4 .ph-nav button.on { color: var(--teal); }
+    .o4 .ph-nav button.on svg { filter: drop-shadow(0 0 4px var(--teal)); }
+
+    /* =====================================================================
+       5. บัตรพนักงานบนสายคล้อง — light, editorial serif, rubber stamps
+       ===================================================================== */
+    .o5 { --paper: #eef0f3; --card: #fff; --ink: #1d2433; --blue: #2f5bea; --hi: #f6e94b; --stamp: #e0452b; --mut: #5b6474; --line: #d5d9e0; }
+    .o5 .stage, .o5 .mc, .o5 .phone { font-family: 'Anuphan', sans-serif; color: var(--ink); }
+    .o5 .stage { background: var(--paper); border-radius: 8px; }
+    .o5 .ev-logo { background: var(--ink); color: #fff; border-radius: 0.8cqw; }
+    .o5 .ev-name { font-family: 'Noto Serif Thai', serif; font-weight: 800; }
+    .o5 .qr { background: var(--card); border: 1px solid var(--line); border-radius: 1cqw; }
+    .o5 .qr svg { background: transparent; padding: 0; }
+    .o5 .st-main { display: grid; grid-template-columns: 1fr auto; gap: 4cqw; align-items: center; text-align: left; padding: 0 2cqw; }
+    .o5 .prize { font-family: 'Noto Serif Thai', serif; font-weight: 800; font-size: 5cqw; line-height: 1.35; }
+    .o5 .prize mark { background: linear-gradient(transparent 55%, var(--hi) 55%); color: inherit; }
+    .o5 .prize small { display: block; font-family: 'Anuphan', sans-serif; font-size: 2cqw; font-weight: 500; color: var(--mut); }
+    /* the winner's staff badge hangs from a lanyard */
+    .o5 .win-card { width: 32cqw; background: var(--card); border-radius: 1.4cqw; padding: 0 0 2.4cqw; box-shadow: 0 1.5cqw 3cqw rgba(29, 36, 51, 0.18); transform: rotate(-3deg); margin-top: 7cqw; overflow: visible; }
+    .o5 .win-card::before { content: ''; position: absolute; left: 50%; bottom: 100%; width: 3cqw; height: 7cqw; margin-left: -1.5cqw; background: repeating-linear-gradient(0deg, var(--blue) 0 1.4cqw, #2550d4 1.4cqw 2.8cqw); }
+    .o5 .win-card::after { content: 'TAN STAFF'; display: block; order: -1; width: 100%; padding: 1.2cqw 0; background: var(--blue); color: #fff; border-radius: 1.4cqw 1.4cqw 0 0; font-size: 1.4cqw; font-weight: 700; letter-spacing: 0.2em; text-align: center; }
+    .o5 .photo { display: grid; place-items: center; width: 10cqw; height: 12cqw; margin: 1.8cqw 0 0.8cqw; background: #dbe4ff; color: var(--blue); border-radius: 0.8cqw; font-size: 3.4cqw; font-weight: 700; }
+    .o5 .winner { font-family: 'Noto Serif Thai', serif; font-weight: 800; font-size: 3.2cqw; white-space: nowrap; }
+    .o5 .dept { font-size: 1.6cqw; color: var(--mut); }
+    .o5 .emp-no { display: block; font-size: 1.6cqw; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .o5 .stamp { display: block; position: absolute; right: -3cqw; top: 9cqw; padding: 0.4cqw 1.4cqw; border: 0.4cqw double var(--stamp); border-radius: 0.6cqw; color: var(--stamp); font-family: 'Noto Serif Thai', serif; font-weight: 800; font-size: 2.6cqw; transform: rotate(14deg); opacity: 0.88; background: rgba(255,255,255,0.4); }
+    .o5 .st-bottom { border-top: 1px solid var(--line); padding-left: 0; color: var(--mut); }
+    .o5 .st-bottom b { color: var(--blue); }
+    .o5 .mc { background: var(--card); border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+    .o5 .scene { background: var(--paper); color: var(--ink); border-radius: 8px; }
+    .o5 .scene.on { background: var(--ink); color: #fff; }
+    /* sticky-note pads */
+    .o5 .pad { color: var(--ink); border-radius: 2px; box-shadow: 0 3px 6px rgba(29,36,51,0.15); }
+    .o5 .pad:nth-child(1) { background: var(--hi); transform: rotate(-1.5deg); }
+    .o5 .pad:nth-child(2) { background: #ffc2d1; transform: rotate(1deg); }
+    .o5 .pad:nth-child(3) { background: #c7d7ff; transform: rotate(-0.5deg); }
+    .o5 .pad:nth-child(4) { background: #c8f0c8; transform: rotate(1.5deg); }
+    .o5 .pad.hit { transform: scale(0.94); }
+    .o5 .stop { background: transparent; color: var(--stamp); border: 3px double var(--stamp); border-radius: 6px; }
+    .o5 .phone { background: var(--paper); border-color: #c9ced6; }
+    .o5 .ph-head { background: var(--card); border-top: 6px solid var(--blue); }
+    .o5 .ph-ok { background: #dcf5e3; color: #17733a; }
+    .o5 .ph-live { background: var(--card); border-left: 4px solid var(--stamp); border-radius: 4px; }
+    .o5 .ph-title { font-family: 'Noto Serif Thai', serif; font-weight: 800; }
+    .o5 .ph-title span { font-family: 'Anuphan', sans-serif; color: var(--mut); }
+    .o5 .cand { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+    .o5 .vote { background: var(--blue); color: #fff; border-radius: 8px; }
+    .o5 .vote.done { background: var(--paper); color: var(--mut); }
+    .o5 .ph-react { background: var(--card); border-top: 1px solid var(--line); }
+    .o5 .ph-nav { background: var(--card); border-top: 1px solid var(--line); }
+    .o5 .ph-nav button { color: var(--mut); }
+    .o5 .ph-nav button.on { color: var(--blue); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="pick-nav" aria-label="แนวดีไซน์">
+    <strong>เลือกแนว</strong>
+    <a href="#o1">1 งานวัดไฟระยิบ</a>
+    <a href="#o2">2 เกมโชว์ทีวี</a>
+    <a href="#o3">3 ตั๋วจับรางวัล</a>
+    <a href="#o4">4 ป้ายไฟนีออน</a>
+    <a href="#o5">5 บัตรพนักงาน</a>
+  </nav>
+
+  <section class="opt o1" id="o1">
+    <header class="opt-head">
+      <div class="opt-num">1</div>
+      <h2>งานวัดไฟระยิบ</h2>
+      <p>เวทีงานวัดและงานลูกทุ่ง พื้นสีแดงชาด ตัวหนังสือทองเปลว และไฟหลอดรอบกรอบจอที่วิ่งไล่กัน ให้ความรู้สึกเหมือนงานเลี้ยงไทยที่ทุกคนคุ้นเคย</p>
+      <div class="spec"><span class="sw"><i style="background:#1a0608"></i><i style="background:#5c0f14"></i><i style="background:#e9b949"></i><i style="background:#fbeed6"></i><i style="background:#ff6fae"></i></span><span>หัวข้อ Chonburi, เนื้อหา Sarabun</span></div>
+    </header>
+    <div class="mount"></div>
+  </section>
+
+  <section class="opt o2" id="o2">
+    <header class="opt-head">
+      <div class="opt-num">2</div>
+      <h2>เกมโชว์ทีวี</h2>
+      <p>รายการเกมโชว์ช่วงหัวค่ำ มีพื้นแสงอาทิตย์สีน้ำเงินหมุนช้าๆ ทุกชิ้นมีเส้นขอบดำหนาและเงาแข็ง ปุ่มของ MC กดยุบลงได้จริง เหมาะกับงานที่มีเกมเยอะ</p>
+      <div class="spec"><span class="sw"><i style="background:#071a6b"></i><i style="background:#1238d6"></i><i style="background:#ffd400"></i><i style="background:#ff3b30"></i><i style="background:#0a0f2c"></i></span><span>Mitr ทั้งหมด</span></div>
+    </header>
+    <div class="mount"></div>
+  </section>
+
+  <section class="opt o3" id="o3">
+    <header class="opt-head">
+      <div class="opt-num">3</div>
+      <h2>ตั๋วจับรางวัล</h2>
+      <p>ใช้ตั๋วจับฉลากกับสายรัดข้อมือหน้างานเป็นภาษาภาพ ผู้โชคดีจะขึ้นจอเป็นตั๋วที่มีรอยปรุและเลขตั๋วตัวใหญ่ ส่วนปุ่มเสียงของ MC ทำเป็นสายรัดข้อมือสีสะท้อนแสง</p>
+      <div class="spec"><span class="sw"><i style="background:#1b1d2a"></i><i style="background:#ffe1e8"></i><i style="background:#ff7a1a"></i><i style="background:#2bd96b"></i><i style="background:#ff5c93"></i></span><span>Bai Jamjuree ทั้งหมด</span></div>
+    </header>
+    <div class="mount"></div>
+  </section>
+
+  <section class="opt o4" id="o4">
+    <header class="opt-head">
+      <div class="opt-num">4</div>
+      <h2>ป้ายไฟนีออนตลาดนัด</h2>
+      <p>หลอดนีออนดัดเป็นตัวหนังสือลายมือ ติดอยู่บนผนังอิฐแบบร้านเหล้าในตลาดนัดกลางคืน ชื่อรางวัลจะกะพริบเป็นระยะเหมือนหลอดจริง ให้อารมณ์เป็นกันเองแบบปาร์ตี้หลังเลิกงาน</p>
+      <div class="spec"><span class="sw"><i style="background:#1d1416"></i><i style="background:#ff4fa3"></i><i style="background:#3ef0d0"></i><i style="background:#ffe9c9"></i><i style="background:#ffc94f"></i></span><span>ป้ายไฟ Mali, เนื้อหา K2D</span></div>
+    </header>
+    <div class="mount"></div>
+  </section>
+
+  <section class="opt o5" id="o5">
+    <header class="opt-head">
+      <div class="opt-num">5</div>
+      <h2>บัตรพนักงานบนสายคล้อง</h2>
+      <p>ธีมสว่างที่หยิบของในออฟฟิศมาใช้ ผู้โชคดีขึ้นจอเป็นบัตรพนักงานห้อยสายคล้อง มีตรายางว่า "ได้รางวัล" และปุ่มเสียงเป็นกระดาษโน้ต ข้อควรรู้คือธีมนี้เหมาะกับห้องที่เปิดไฟ ถ้าห้องมืดจอสว่างจะแยงตา</p>
+      <div class="spec"><span class="sw"><i style="background:#eef0f3"></i><i style="background:#1d2433"></i><i style="background:#2f5bea"></i><i style="background:#f6e94b"></i><i style="background:#e0452b"></i></span><span>หัวข้อ Noto Serif Thai, เนื้อหา Anuphan</span></div>
+    </header>
+    <div class="mount"></div>
+  </section>
+
+  <template id="tpl">
+    <div class="opt-grid">
+      <div class="left">
+        <div class="stage" role="img" aria-label="ตัวอย่างจอใหญ่ ช่วงประกาศผู้โชคดี">
+          <div class="deco"></div>
+          <div class="st-top">
+            <div class="ev">
+              <div class="ev-logo">TP</div>
+              <div><div class="ev-name">TAN Annual Party 2026</div><div class="ev-meta">เช็กอินแล้ว 284 จาก 320 คน</div></div>
+            </div>
+            <div class="qr">
+              <svg viewBox="0 0 24 24" fill="#111" aria-hidden="true"><path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm10-2h2v2h-2v-2zm4 0h4v2h-4v-2zm-4 4h4v2h-4v-2zm4 2h4v2h-4v-2zm-2 0h2v2h-2v-2zm4-4h2v2h-2v-2z"/></svg>
+              <div><small>สแกนเพื่อร่วมสนุก</small><b>#TP2026</b></div>
+            </div>
+          </div>
+          <div class="st-main">
+            <div class="prize"><small>รางวัลใหญ่ประจำปี</small><mark>iPhone 17 Pro</mark></div>
+            <div class="win-card">
+              <div class="photo">พว</div>
+              <div class="winner">พลอย วิไลวรรณ</div>
+              <div class="dept">ฝ่ายการเงิน โต๊ะ 4</div>
+              <div class="emp-no">EMP-118</div>
+              <div class="ticket-no"><small>เลขตั๋ว</small>0042</div>
+              <div class="stamp">ได้รางวัล</div>
+            </div>
+          </div>
+          <div class="st-bottom"><b>คิวเพลงถัดไป</b><span>ฤดูร้อน โดย May P. โต๊ะ 5</span></div>
+        </div>
+
+        <div class="mc">
+          <div class="mc-label">ซีนบนจอใหญ่</div>
+          <div class="mc-row" data-group="scene">
+            <button class="scene">Wall สด</button>
+            <button class="scene">คาราโอเกะ</button>
+            <button class="scene on">สุ่มรางวัล</button>
+            <button class="scene">โหวตชุด</button>
+            <button class="scene">Live Quiz</button>
+          </div>
+          <div class="mc-label">กระดานเสียง</div>
+          <div class="pads">
+            <button class="pad"><kbd>1</kbd>กลองรัว</button>
+            <button class="pad"><kbd>2</kbd>แฟนแฟร์</button>
+            <button class="pad"><kbd>3</kbd>ปรบมือ</button>
+            <button class="pad"><kbd>4</kbd>ตอบผิด</button>
+            <button class="stop"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>หยุดเสียง</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone" aria-label="ตัวอย่างมือถือแขก">
+        <div class="ph-head"><div><b>ฟ้า</b><small>EMP-042 โต๊ะ 4</small></div><span class="ph-ok">เช็กอินแล้ว</span></div>
+        <div class="ph-live"><b>กำลังสุ่มรางวัลใหญ่</b><span>ดูผลบนจอใหญ่ได้เลย</span></div>
+        <div class="ph-body">
+          <div class="ph-title">โหวตชุดเด็ด <span>เหลือ 1 โหวต</span></div>
+          <div class="cand"><span class="av" style="background:#ff8fb8">มย</span><div><b>May P.</b><small>Cyber Diva</small></div><button class="vote done">โหวตแล้ว</button></div>
+          <div class="cand"><span class="av" style="background:#8fe3ff">แบ</span><div><b>Bank S.</b><small>Disco King</small></div><button class="vote">โหวต</button></div>
+          <div class="cand"><span class="av" style="background:#d6ff8f">นุ</span><div><b>Nook K.</b><small>Retro Alien</small></div><button class="vote">โหวต</button></div>
+        </div>
+        <div class="ph-react" aria-label="ส่งรีแอคชันขึ้นจอ">
+          <button aria-label="ไฟ">🔥</button><button aria-label="หัวใจ">❤️</button><button aria-label="ปาร์ตี้">🎉</button><button aria-label="ปรบมือ">👏</button>
+        </div>
+        <nav class="ph-nav">
+          <button><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Wall</button>
+          <button><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>ขอเพลง</button>
+          <button class="on"><svg viewBox="0 0 24 24"><path d="M3 18l-1-10 5 4 5-6 5 6 5-4-1 10H3z"/></svg>โหวตชุด</button>
+          <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>ข้อมูล</button>
+        </nav>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    const tpl = document.getElementById('tpl').content;
+    document.querySelectorAll('.mount').forEach((m) => m.replaceWith(tpl.cloneNode(true)));
+
+    // Small interactions so each option can be felt, not just looked at
+    document.addEventListener('click', (e) => {
+      const pad = e.target.closest('.pad');
+      if (pad) { pad.classList.add('hit'); setTimeout(() => pad.classList.remove('hit'), 180); }
+      const scene = e.target.closest('.scene');
+      if (scene) scene.parentElement.querySelectorAll('.scene').forEach((b) => b.classList.toggle('on', b === scene));
+      const vote = e.target.closest('.vote');
+      if (vote && !vote.classList.contains('done')) { vote.classList.add('done'); vote.textContent = 'โหวตแล้ว'; }
+      const tab = e.target.closest('.ph-nav button');
+      if (tab) tab.parentElement.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === tab));
+    });
+  </script>
+</body>
+</html>

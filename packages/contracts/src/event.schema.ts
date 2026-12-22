@@ -1,0 +1,70 @@
+import { z } from "zod";
+import { localizedTextSchema } from "./localized-text.js";
+
+export const themePresetSchema = z.enum(["neon", "gala", "tropical", "minimal"]);
+export type ThemePreset = z.infer<typeof themePresetSchema>;
+
+/** NAME: guests pick themselves from the list. CODE: guests type their employee/ticket code. */
+export const checkinModeSchema = z.enum(["NAME", "CODE"]);
+export type CheckinMode = z.infer<typeof checkinModeSchema>;
+
+export const staffRoleSchema = z.enum(["MC", "MODERATOR", "CHECKIN"]);
+export type StaffRole = z.infer<typeof staffRoleSchema>;
+
+/** Everyone who can act inside one event. ADMIN is the organizer who owns it. */
+export const eventRoleSchema = z.enum(["ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST"]);
+export type EventRole = z.infer<typeof eventRoleSchema>;
+
+export const eventCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9]{6}$/);
+
+export const createEventSchema = z.object({
+  name: localizedTextSchema,
+  theme: themePresetSchema.default("neon"),
+  checkinMode: checkinModeSchema.default("NAME"),
+  openJoin: z.boolean().default(false)
+});
+export type CreateEventInput = z.input<typeof createEventSchema>;
+
+export const updateEventSchema = z
+  .object({
+    name: localizedTextSchema,
+    theme: themePresetSchema,
+    checkinMode: checkinModeSchema,
+    openJoin: z.boolean()
+  })
+  .partial();
+export type UpdateEventInput = z.infer<typeof updateEventSchema>;
+
+export const publicEventSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: localizedTextSchema,
+  theme: themePresetSchema,
+  checkinMode: checkinModeSchema,
+  openJoin: z.boolean()
+});
+export type PublicEvent = z.infer<typeof publicEventSchema>;
+
+export const eventSummarySchema = publicEventSchema.extend({
+  createdAt: z.string(),
+  guestCount: z.number().int(),
+  checkedInCount: z.number().int()
+});
+export type EventSummary = z.infer<typeof eventSummarySchema>;
+
+export const eventDetailSchema = eventSummarySchema.extend({
+  /** Roles that already have an active PIN. The PIN itself is only shown once, when issued. */
+  staffRoles: z.array(staffRoleSchema)
+});
+export type EventDetail = z.infer<typeof eventDetailSchema>;
+
+export const staffLoginSchema = z.object({ pin: z.string().regex(/^\d{6}$/) });
+export const staffLoginResultSchema = z.object({ eventId: z.string(), role: staffRoleSchema });
+export type StaffLoginResult = z.infer<typeof staffLoginResultSchema>;
+
+export const issuedPinSchema = z.object({ role: staffRoleSchema, pin: z.string() });
+export type IssuedPin = z.infer<typeof issuedPinSchema>;

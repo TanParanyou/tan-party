@@ -1,0 +1,163 @@
+"use client";
+
+import {
+  contestSchema,
+  myContestSchema,
+  type CastVoteInput,
+  type Contest,
+  type ContestEntry,
+  type MyContest,
+  type VoteCategory
+} from "@tan-party/contracts";
+import { Check, Vote } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/Button";
+import { ErrorText, QueryGate } from "@/components/ui/Feedback";
+import { api, useAction, useApi } from "@/lib/api";
+import { fill, useI18n } from "@/lib/i18n";
+import { EntryPhoto } from "./EntryPhoto";
+import { PhotoPicker } from "./PhotoPicker";
+
+export const contestPaths = (eventId: string) => {
+  const base = `/v1/events/${eventId}/contest`;
+  return { base, me: `${base}/me` };
+};
+
+export function GuestContest({ eventId }: { eventId: string }) {
+  const { t } = useI18n();
+  const { base, me } = contestPaths(eventId);
+  const contest = useApi(base, contestSchema);
+  const mine = useApi(me, myContestSchema);
+
+  if (!contest.data || !mine.data) {
+    return (
+      <QueryGate
+        error={contest.error ?? mine.error}
+        onRetry={() => void Promise.all([contest.refetch(), mine.refetch()])}
+      />
+    );
+  }
+  const open = contest.data.categories.filter((category) => category.status === "OPEN");
+  return (
+    <div className="flex flex-col gap-8">
+      {open.map((category) => (
+        <Ballot key={category.id} eventId={eventId} category={category} contest={contest.data} votes={mine.data.votes} />
+      ))}
+      <MyEntry eventId={eventId} entry={mine.data.entry} />
+      {open.length === 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-lg font-bold">{t.contest.entries}</h2>
+          <p className="text-sm text-ink-muted">
+            {contest.data.entries.length > 0 ? t.contest.notOpen : t.contest.noEntries}
+          </p>
+          <ul className="grid grid-cols-2 gap-3">
+            {contest.data.entries.map((entry) => (
+              <li key={entry.id} className="overflow-hidden rounded-[18px] border border-carbon">
+                <EntryPhoto eventId={eventId} entry={entry} />
+                <p className="p-3 font-bold break-words">{entry.name}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+function Ballot({
+  eventId,
+  category,
+  contest,
+  votes
+}: {
+  eventId: string;
+  category: VoteCategory;
+  contest: Contest;
+  votes: MyContest["votes"];
+}) {
+  const { t, loc } = useI18n();
+  const { base, me } = contestPaths(eventId);
+  const cast = useAction((input: CastVoteInput) => api("PUT", `${me}/votes`, input), [me, base]);
+  const chosen = new Set(
+    votes
+      .filter((vote) => vote.categoryId === category.id)
+      .map((vote) => vote.entryId)
+      // A vote on an entry the team hid is given back
+      .filter((entryId) => contest.entries.some((entry) => entry.id === entryId))
+  );
+  const left = Math.max(0, category.quota - chosen.size);
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="rounded-[18px] border border-carbon bg-accent p-4">
+        <h2 className="text-xl font-bold">{loc(category.name)}</h2>
+        <p role="status" className="text-sm font-bold">
+          {fill(t.contest.votesLeft, { n: left, total: category.quota })}
+        </p>
+      </div>
+      <ErrorText error={cast.error} />
+      <ul className="grid grid-cols-2 gap-3">
+        {contest.entries.map((entry) => {
+          const selected = chosen.has(entry.id);
+          return (
+            <li key={entry.id} className="flex flex-col overflow-hidden rounded-[18px] border border-carbon">
+              <EntryPhoto eventId={eventId} entry={entry} />
+              <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                <p className="font-bold break-words">{entry.name}</p>
+                <Button
+                  variant={selected ? "primary" : "outline"}
+                  aria-pressed={selected}
+                  aria-label={`${t.contest.vote} ${entry.name}`}
+                  disabled={cast.isPending || (!selected && left === 0)}
+                  onClick={() => cast.mutate({ categoryId: category.id, entryId: entry.id, selected: !selected })}
+                >
+                  {selected ? <Check size={18} aria-hidden /> : <Vote size={18} aria-hidden />}
+                  {selected ? t.contest.voted : t.contest.vote}
+                </Button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function MyEntry({ eventId, entry }: { eventId: string; entry: ContestEntry | null }) {
+  const { t } = useI18n();
+  const { me } = contestPaths(eventId);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const submit = useAction(
+    async (blob: Blob) => {
+      await api("POST", `${me}/entry`, blob);
+      setPhoto(null);
+    },
+    [me]
+  );
+  return (
+    <section className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+      <h2 className="text-lg font-bold">{entry ? t.contest[entry.status] : t.contest.submitTitle}</h2>
+      {entry && !photo ? (
+        <EntryPhoto eventId={eventId} entry={entry} className="w-40 rounded-[18px] border border-carbon" />
+      ) : null}
+      {entry?.status === "APPROVED" ? null : (
+        <>
+          <p className="text-sm">
+            {!entry
+              ? t.contest.submitHint
+              : entry.status === "PENDING"
+                ? t.contest.pendingHint
+                : t.contest.rejectedHint}
+          </p>
+          <PhotoPicker photo={photo} onPick={setPhoto} />
+          <ErrorText error={submit.error} />
+          {photo ? (
+            <Button variant="accent" isLoading={submit.isPending} onClick={() => submit.mutate(photo)}>
+              {t.contest.submit}
+            </Button>
+          ) : null}
+        </>
+      )}
+    </section>
+  );
+}

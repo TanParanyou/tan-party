@@ -1,0 +1,17 @@
+node_modules/
+.next/
+dist/
+.turbo/
+.wrangler/
+coverage/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.sqlite
+*.db
+.DS_Store
+.vercel
+.claude/settings.local.json
+.impeccable/
+*.tsbuildinfo

@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="neon">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>TAN PARTY — Interactive 3-Screen Prototype (tan-home style)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=DM+Sans:wght@500;700&family=IBM+Plex+Sans+Thai:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ===================================================================
+       TAN PARTY × tan-home (Slush × Squint)
+       Paper bands + 1px carbon outlines, zero shadows, zero gradients,
+       solid sticker colours. Live surfaces (Big Screen, game takeover)
+       switch to the Daily-Triage dark stage.
+       =================================================================== */
+    :root {
+      --color-carbon: #000000;
+      --color-paper-white: #ffffff;
+      --color-concrete-gray: #cccccc;
+      --color-soft-mist: #e9e9e9;
+      --color-ink-muted: #3b4652;
+      --color-triage-bg: #0b0b0b;
+      --color-triage-surface: #181818;
+
+      --font-display: 'Antonio', 'Arial Black', 'Impact', sans-serif;
+      --font-sans: 'DM Sans', 'IBM Plex Sans Thai', ui-sans-serif, system-ui, sans-serif;
+      --radius-card: 18px;
+      --radius-sheet: 20px;
+      --radius-pill: 1600px;
+      /* One map for soundboard pads and their legend */
+      --sfx-hype: #ffd731;
+      --sfx-win: #55db9c;
+      --sfx-comedy: #e9ccff;
+      --sfx-alert: #fb4903;
+    }
+    /* Per-event presets only swap the wash, the ribbon and the sticker set */
+    :root, [data-theme="neon"] {
+      --wash: #dceeff;
+      --ribbon: #4da2ff;
+      --accent-primary: #ffd731;
+      --accent-secondary: #55db9c;
+      --accent-highlight: #e9ccff;
+    }
+    [data-theme="gala"] {
+      --wash: #fff3c4;
+      --ribbon: #ffd731;
+      --accent-primary: #ffd731;
+      --accent-secondary: #e9ccff;
+      --accent-highlight: #fff3c4;
+    }
+    [data-theme="tropical"] {
+      --wash: #d6f6e6;
+      --ribbon: #55db9c;
+      --accent-primary: #55db9c;
+      --accent-secondary: #4da2ff;
+      --accent-highlight: #ffd731;
+    }
+    [data-theme="minimal"] {
+      --wash: #e9e9e9;
+      --ribbon: #cccccc;
+      --accent-primary: #ffffff;
+      --accent-secondary: #e9e9e9;
+      --accent-highlight: #ffffff;
+    }
+    :root {
+      --stage-bg: var(--color-paper-white);
+      --stage-surface: var(--color-paper-white);
+      --stage-surface-elevated: var(--wash);
+      --stage-border: var(--color-carbon);
+      --text-primary: var(--color-carbon);
+      --text-muted: var(--color-ink-muted);
+      --on-accent: var(--color-carbon);
+      --danger: #fb4903;
+      --success: #55db9c;
+    }
+    /* Daily-Triage dark stage: same tokens, re-pointed */
+    .stage-canvas, .takeover-sheet {
+      --stage-bg: var(--color-triage-bg);
+      --stage-surface: var(--color-triage-surface);
+      --stage-surface-elevated: #242424;
+      --stage-border: #3a3a3a;
+      --text-primary: #ffffff;
+      --text-muted: #b9c0c9;
+      color: var(--text-primary);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--color-soft-mist);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-weight: 500;
+      font-size: 15px;
+      line-height: 1.45;
+      letter-spacing: -0.01em;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+    button, input, select, textarea { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, .input:focus-visible, .select:focus-visible { outline: 2px solid var(--color-carbon); outline-offset: 2px; }
+    .stage-canvas button:focus-visible, .takeover-sheet button:focus-visible { outline-color: #fff; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .display {
+      font-family: var(--font-display);
+      font-weight: 700;
+      text-transform: uppercase;
+      line-height: 0.82;
+      letter-spacing: -0.02em;
+    }
+    .icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .icon-lg { width: 20px; height: 20px; }
+
+    /* ---------- Prototype top bar (Squint 64px) ---------- */
+    .proto-bar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      min-height: 64px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: var(--wash);
+      border-bottom: 1px solid var(--color-carbon);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark { width: 44px; height: 44px; border-radius: 50%; background: var(--color-carbon); color: #fff; display: grid; place-items: center; }
+    .brand-title { font-weight: 700; font-size: 15px; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
+    .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block; animation: pulseDot 1.8s infinite; }
+    .badge .live-dot, .tally .live-dot { background: var(--color-carbon); }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .bar-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; min-width: 0; }
+    .segmented { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; background: #fff; border: 1px solid var(--color-carbon); border-radius: var(--radius-pill); padding: 3px; gap: 2px; }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--color-carbon);
+      padding: 7px 13px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .seg-btn.active { background: var(--color-carbon); color: #fff; }
+    [data-theme="minimal"] .scene-btn.active,
+    [data-theme="minimal"] .btn-hi,
+    [data-theme="minimal"] .nav-btn.active .icon { background: var(--color-carbon); color: #fff; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+    /* ---------- Workspace ---------- */
+    .workspace { padding: 16px; display: grid; gap: 16px; align-items: start; }
+    .workspace[data-view="split"] { grid-template-columns: minmax(330px, 1fr) minmax(440px, 1.5fr) 370px; }
+    .workspace[data-view="stage"] { grid-template-columns: 1fr; max-width: 1280px; margin: 0 auto; }
+    .workspace[data-view="mc"] { grid-template-columns: 1fr; max-width: 1080px; margin: 0 auto; }
+    .workspace[data-view="guest"] { grid-template-columns: minmax(0, 390px); justify-content: center; }
+    .workspace[data-view="stage"] .panel-mc, .workspace[data-view="stage"] .panel-guest,
+    .workspace[data-view="mc"] .panel-stage, .workspace[data-view="mc"] .panel-guest,
+    .workspace[data-view="guest"] .panel-mc, .workspace[data-view="guest"] .panel-stage { display: none; }
+    .workspace[data-view="split"] .panel-mc { max-height: calc(100vh - 100px); position: sticky; top: 80px; }
+    @media (max-width: 1200px) {
+      .workspace[data-view="split"] { grid-template-columns: 1fr 1fr; }
+      .workspace[data-view="split"] .panel-stage { grid-column: 1 / -1; order: -1; }
+      .workspace[data-view="split"] .panel-mc { position: static; max-height: none; }
+    }
+    @media (max-width: 780px) { .workspace[data-view="split"] { grid-template-columns: 1fr; } }
+
+    .panel { background: #fff; border: 1px solid var(--color-carbon); border-radius: var(--radius-sheet); overflow: hidden; display: flex; flex-direction: column; }
+    .panel-head {
+      min-height: 56px;
+      padding: 8px 16px;
+      background: var(--wash);
+      border-bottom: 1px solid var(--color-carbon);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-label { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
+
+    /* On-air marker: ember sticker */
+    .tally {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px 4px 10px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--color-carbon);
+      background: var(--danger);
+      color: var(--color-carbon);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .tally::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-carbon); animation: pulseDot 1.4s infinite; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--color-carbon);
+      background: #fff;
+      color: var(--color-carbon);
+      white-space: nowrap;
+    }
+    .badge-accent { background: var(--accent-primary); }
+    .badge-sec { background: var(--accent-secondary); }
+    .badge-hi { background: var(--accent-highlight); }
+    .badge-success { background: var(--success); }
+
+    /* ---------- Buttons & inputs (pills) ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--color-carbon);
+      background: #fff;
+      color: var(--color-carbon);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 8px 16px;
+      min-height: 44px;
+      transition: transform 0.08s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--color-carbon); color: #fff; }
+    .btn-sec { background: var(--accent-secondary); }
+    .btn-hi { background: var(--accent-primary); }
+    .btn-danger { background: var(--danger); }
+    .btn-ok { background: var(--success); }
+    .btn-ghost { background: #fff; }
+    .btn-sm { padding: 5px 12px; min-height: 36px; font-size: 13px; }
+    .touch { min-height: 44px; min-width: 44px; }
+    .stage-canvas .btn-ghost, .takeover-sheet .btn-ghost { background: transparent; color: #fff; border-color: #fff; }
+
+    .input, .select {
+      width: 100%;
+      background: #fff;
+      border: 1px solid var(--color-carbon);
+      border-radius: var(--radius-pill);
+      color: var(--color-carbon);
+      padding: 10px 16px;
+      font-size: 16px;
+      outline: none;
+    }
+    .select { padding: 8px 12px; min-height: 44px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; flex: 1; min-width: 120px; }
+    .mod-thumb { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--color-carbon); display: grid; place-items: center; flex-shrink: 0; }
+    .wall-paused { text-align: center; font-size: 4cqw; font-weight: 700; color: var(--text-muted); }
+
+    /* ---------- MC console ---------- */
+    .mc-body { padding: 0 16px 16px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+    .section-card {
+      background: #fff;
+      border: 1px solid var(--color-carbon);
+      border-radius: var(--radius-card);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .mc-body > .section-card { border: none; border-radius: 0; padding: 16px 0; background: transparent; }
+    .mc-body > .section-card + .section-card { border-top: 1px solid var(--color-carbon); }
+    .section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 15px; font-weight: 700; }
+
+    .scene-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    @media (max-width: 420px) { .scene-grid { grid-template-columns: repeat(2, 1fr); } }
+    .scene-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 6px;
+      min-height: 72px;
+      padding: 10px 12px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-carbon);
+      background: #fff;
+      color: var(--color-carbon);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: left;
+    }
+    .scene-btn .icon { width: 20px; height: 20px; }
+    .scene-btn.active { background: var(--accent-primary); }
+    .scene-btn.armed { background: var(--danger); }
+    .scene-btn.active::after {
+      content: '';
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid var(--color-carbon);
+      background: var(--danger);
+      animation: pulseDot 1.4s infinite;
+    }
+
+    /* Soundboard: solid sticker pads, pressing inverts to carbon */
+    .sfx-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+    .sfx-pad .sfx-label { overflow-wrap: anywhere; line-height: 1.2; }
+    .sfx-pad {
+      --pad: var(--sfx-hype);
+      position: relative;
+      min-height: 80px;
+      border-radius: var(--radius-card);
+      border: 1px solid var(--color-carbon);
+      background: var(--pad);
+      color: var(--color-carbon);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 4px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 700;
+      transition: transform 0.06s, background 0.06s, color 0.06s;
+    }
+    .sfx-pad[data-cat="win"] { --pad: var(--sfx-win); }
+    .sfx-pad[data-cat="comedy"] { --pad: var(--sfx-comedy); }
+    .sfx-pad[data-cat="alert"] { --pad: var(--sfx-alert); }
+    .sfx-pad:active, .sfx-pad.firing { transform: scale(0.95); background: var(--color-carbon); color: var(--pad); }
+    .hotkey {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      min-width: 22px;
+      height: 22px;
+      display: grid;
+      place-items: center;
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #fff;
+      color: var(--color-carbon);
+      border: 1px solid var(--color-carbon);
+      border-radius: var(--radius-pill);
+    }
+    .sfx-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+    .sfx-legend i[data-cat="hype"] { background: var(--sfx-hype); }
+    .sfx-legend i[data-cat="win"] { background: var(--sfx-win); }
+    .sfx-legend i[data-cat="comedy"] { background: var(--sfx-comedy); }
+    .sfx-legend i[data-cat="alert"] { background: var(--sfx-alert); }
+    .sfx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--color-carbon); margin-right: 6px; vertical-align: -1px; }
+    .sfx-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sfx-controls input[type="range"] { accent-color: var(--color-carbon) !important; }
+
+    /* ---------- 2-line rows, grouped like tan-home ---------- */
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .list-group { border: 1px solid var(--color-carbon); border-radius: var(--radius-card); overflow: hidden; background: #fff; }
+    .list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      font-size: 15px;
+      background: #fff;
+      border: 1px solid var(--color-carbon);
+      border-radius: var(--radius-card);
+    }
+    .list-group > .list-item { border: 0; border-radius: 0; }
+    .list-group > .list-item + .list-item { border-top: 1px solid var(--color-carbon); }
+    .list-col { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+    .truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .muted { color: var(--text-muted); font-size: 13px; }
+    .status { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: var(--radius-pill); border: 1px solid var(--color-carbon); font-size: 12px; font-weight: 700; white-space: nowrap; background: #fff; color: var(--color-carbon); }
+    .status-approved, .status-playing { background: #55db9c; }
+    .status-pending { background: #ffd731; }
+    .status-hidden { background: var(--color-soft-mist); text-decoration: line-through; }
+    .log-box { max-height: 96px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+
+    /* ===================== BIG SCREEN (Daily-Triage dark) ===================== */
+    .stage-canvas {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      container-type: inline-size;
+      background: var(--color-triage-bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      padding: 2.4cqw 2.8cqw;
+      font-size: 1.6cqw;
+    }
+    .stage-top { position: relative; z-index: 4; display: flex; align-items: flex-start; justify-content: space-between; gap: 2cqw; }
+    /* tan-home hero: crushed display title riding an inflatable ribbon */
+    .stage-hero { position: relative; flex: 1; min-width: 0; }
+    .ribbon-svg { position: absolute; top: 0.6cqw; left: -4cqw; width: 62cqw; height: 9cqw; pointer-events: none; }
+    .scene-title { position: relative; font-size: 9cqw; color: #fff; margin: 0; }
+    .event-meta { position: relative; font-size: 2.2cqw; color: var(--text-muted); display: flex; align-items: center; gap: 1cqw; margin-top: 2cqw; }
+    .event-meta .badge { font-size: 1.8cqw; padding: 0.2cqw 1cqw; }
+    .qr-chip { display: flex; align-items: center; gap: 1cqw; padding: 0.8cqw 1.4cqw 0.8cqw 0.8cqw; border-radius: 1.6cqw; background: #fff; color: var(--color-carbon); flex-shrink: 0; }
+    .qr-label { font-size: 1.8cqw; color: var(--color-ink-muted); font-weight: 700; }
+    .qr-code { font-size: 2.6cqw; font-weight: 700; letter-spacing: 0.02em; }
+    .qr-box { width: 7cqw; height: 7cqw; display: grid; place-items: center; }
+    .qr-box svg { width: 100%; height: 100%; }
+    .stage-center { position: relative; z-index: 3; flex: 1; display: flex; flex-direction: column; justify-content: safe center; overflow: hidden; padding: 1.4cqw 0; min-height: 0; }
+    .stage-bottom {
+      position: relative;
+      z-index: 4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.6cqw;
+      padding: 0.9cqw 1.8cqw;
+      border-radius: var(--radius-pill);
+      background: var(--color-triage-surface);
+      font-size: 2.4cqw;
+    }
+    .stage-bottom .badge { font-size: 1.8cqw; }
+    .ticker { display: flex; align-items: center; gap: 2.4cqw; min-width: 0; }
+    .ticker-item { display: flex; align-items: baseline; gap: 0.8cqw; min-width: 0; }
+    .ticker-item b { color: var(--ribbon); font-size: 2.2cqw; white-space: nowrap; }
+    .ticker-item span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stage-center .muted { font-size: 2.2cqw; }
+    .stage-center .badge { font-size: 2cqw; padding: 0.3cqw 1.2cqw; }
+
+    .reaction-layer, .confetti-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 6; }
+    .float-emoji { position: absolute; bottom: 6cqw; font-size: 4cqw; animation: floatUp 2.6s ease-out forwards; }
+    @keyframes floatUp {
+      0% { opacity: 0; transform: translateY(12px) scale(0.7); }
+      15% { opacity: 1; transform: translateY(-20px) scale(1.1); }
+      100% { opacity: 0; transform: translateY(-280px) scale(0.95); }
+    }
+    .confetti-piece { position: absolute; top: -12px; width: 1cqw; height: 1.8cqw; border-radius: 2px; border: 1px solid #000; animation: confettiFall 2.2s linear forwards; }
+    @keyframes confettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(60cqw) rotate(540deg); opacity: 0; } }
+    .sound-toast {
+      position: absolute;
+      top: 13cqw;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      padding: 0.8cqw 2cqw;
+      border-radius: var(--radius-pill);
+      border: 1px solid #000;
+      background: #ffd731;
+      color: #000;
+      font-weight: 700;
+      font-size: 1.8cqw;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.8cqw;
+      animation: toastPop 0.2s ease-out;
+    }
+    @keyframes toastPop { from { transform: translateX(-50%) scale(0.85); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+
+    /* Sticker cards on the dark stage: solid colour, black ink, slight tilt */
+    .wall-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 2cqw; align-items: start; }
+    .wall-msg-list { display: flex; flex-direction: column; gap: 1.2cqw; max-height: 32cqw; overflow: hidden; padding: 0.6cqw; }
+    .wall-card { background: #ffd731; color: #000; border-radius: 1.8cqw; padding: 1.4cqw 1.8cqw; transform: rotate(-1deg); }
+    .wall-card:nth-child(3n + 2) { background: #55db9c; transform: rotate(0.8deg); }
+    .wall-card:nth-child(3n + 3) { background: #e9ccff; transform: rotate(-0.4deg); }
+    .wall-author { font-size: 2.2cqw; font-weight: 700; opacity: 0.7; }
+    .wall-text { font-size: 3.6cqw; font-weight: 700; line-height: 1.3; margin-top: 0.2cqw; }
+    .photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2cqw; align-content: start; }
+    .photo-tile { border-radius: 1.8cqw; overflow: hidden; background: #fff; color: #000; display: flex; flex-direction: column; }
+    .photo-tile:nth-child(odd) { transform: rotate(1.2deg); }
+    .photo-tile:nth-child(even) { transform: rotate(-1deg); }
+    .photo-art { aspect-ratio: 16 / 9; display: grid; place-items: center; color: #000; border-bottom: 1px solid #000; }
+    .photo-art .icon { width: 3cqw; height: 3cqw; }
+    .photo-cap { padding: 0.8cqw 1.2cqw; font-size: 2cqw; color: var(--color-ink-muted); line-height: 1.3; }
+    .photo-cap strong { color: #000; display: block; }
+
+    .karaoke-stage { display: grid; grid-template-columns: 1.6fr 1fr; gap: 2cqw; align-items: stretch; }
+    .yt-mock { border-radius: 2cqw; background: var(--color-triage-surface); padding: 2.2cqw; display: flex; flex-direction: column; justify-content: space-between; gap: 1.4cqw; min-height: 28cqw; }
+    .singer-line { font-size: 2.4cqw; color: var(--text-muted); text-align: center; }
+    .lyric-line { font-size: 3.6cqw; font-weight: 700; line-height: 1.25; color: var(--accent-primary); text-align: center; margin: 0.8cqw 0; }
+    .prog-track { height: 0.8cqw; border-radius: var(--radius-pill); background: #2e2e2e; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--ribbon); transition: width 0.25s linear; }
+    .queue-col { display: flex; flex-direction: column; gap: 1cqw; }
+    .queue-head { font-size: 2.4cqw; font-weight: 700; display: flex; justify-content: space-between; align-items: center; }
+    .stage-canvas .list-item { background: #fff; color: #000; border: 0; border-radius: 1.6cqw; font-size: 2.4cqw; padding: 1.2cqw 1.6cqw; }
+    .stage-canvas .list-item .muted { color: var(--color-ink-muted); }
+
+    .draw-box { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; text-align: center; }
+    .prize-name { font-size: 3.2cqw; font-weight: 700; }
+    .slot-display {
+      width: 92%;
+      min-height: 15cqw;
+      border-radius: 2.6cqw;
+      background: #ffd731;
+      color: #000;
+      transform: rotate(-1.5deg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6cqw;
+      padding: 2cqw 2.4cqw;
+    }
+    .winner-big { font-size: 13cqw; color: #000; }
+    .winner-sub { font-size: 3cqw; font-weight: 700; }
+    .wheel-wrap { position: relative; }
+    .wheel-pointer { position: absolute; top: -1.6cqw; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 1.8cqw solid transparent; border-right: 1.8cqw solid transparent; border-top: 3cqw solid #fff; z-index: 2; }
+    /* Peak moments: the hero title steps back, the ticker leaves */
+    .stage-canvas.peak .scene-title { font-size: 4.2cqw; }
+    .stage-canvas.peak .ribbon-svg { height: 4.6cqw; width: 34cqw; }
+    .stage-canvas.peak .event-meta { display: none; }
+    .stage-canvas.peak .stage-bottom { display: none; }
+    .wheel-ring {
+      width: 22cqw;
+      height: 22cqw;
+      border-radius: 50%;
+      border: 0.4cqw solid #fff;
+      background: conic-gradient(#ffd731 0 60deg, #55db9c 60deg 120deg, #e9ccff 120deg 180deg, #ffd731 180deg 240deg, #55db9c 240deg 300deg, #e9ccff 300deg 360deg);
+      display: grid;
+      place-items: center;
+      transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .wheel-core { width: 9cqw; height: 9cqw; border-radius: 50%; background: #000; border: 0.3cqw solid #fff; display: grid; place-items: center; font-family: var(--font-display); font-size: 2.4cqw; }
+    .batch-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.2cqw; max-width: 82%; }
+    .winner-card-chip { padding: 1cqw 2cqw; border-radius: var(--radius-pill); background: #fff; color: #000; font-weight: 700; font-size: 3cqw; }
+    .winner-card-chip .muted { color: var(--color-ink-muted); font-size: 2.2cqw; }
+
+    .contestant-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.6cqw; }
+    .contestant-card { background: #fff; color: #000; border-radius: 2cqw; padding: 1.8cqw 1cqw; display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; text-align: center; font-size: 2.6cqw; }
+    .contestant-card:nth-child(even) { transform: rotate(1deg); }
+    .contestant-card:nth-child(odd) { transform: rotate(-1deg); }
+    .contestant-card .muted { color: var(--color-ink-muted); }
+    .contestant-card .badge { border-color: #000; }
+    .avatar { border-radius: 50%; border: 1px solid #000; display: grid; place-items: center; color: #000; font-weight: 700; flex-shrink: 0; }
+    .costume-photo { flex-shrink: 0; width: 100%; aspect-ratio: 3 / 4; border-radius: 1.4cqw; border: 1px solid #000; display: grid; place-items: end center; overflow: hidden; color: #000; }
+    .costume-photo svg { width: 70%; height: 80%; fill: rgba(0,0,0,0.78); stroke: none; }
+    .guest-thumb { width: 56px; height: 72px; flex-shrink: 0; border-radius: 12px; }
+    .podium { display: flex; align-items: flex-end; justify-content: center; gap: 1.6cqw; }
+    .podium-col { width: 18cqw; border-radius: 2cqw 2cqw 0 0; color: #000; display: flex; flex-direction: column; align-items: center; padding: 1.6cqw 1cqw; gap: 0.6cqw; font-size: 2.4cqw; text-align: center; }
+    .podium-col strong { font-family: var(--font-display); font-size: 4cqw; line-height: 0.9; text-transform: uppercase; }
+    .podium-1 strong { font-size: 5.4cqw; }
+    .podium-col .costume-photo { width: 7cqw; }
+    .podium-1 .costume-photo { width: 8cqw; }
+    .podium-col .muted { color: var(--color-ink-muted); }
+    .podium-col .badge { font-size: 2cqw; }
+    .podium-score { font-family: var(--font-display); font-size: 2.8cqw; line-height: 1; }
+    .podium { min-height: 30cqw; }
+    .podium-1 { min-height: 30cqw; background: #ffd731; }
+    .podium-1 .podium-score { font-size: 3.4cqw; }
+    .podium-2 { min-height: 26cqw; background: #55db9c; }
+    .podium-3 { min-height: 23cqw; background: #e9ccff; }
+
+    .stage-question { font-size: 4cqw; font-weight: 700; text-align: center; line-height: 1.3; }
+    .stage-stack { display: flex; flex-direction: column; gap: 2cqw; }
+    .race-bars { display: flex; flex-direction: column; gap: 1.4cqw; }
+    .race-row { display: grid; grid-template-columns: 18cqw 1fr 7cqw; align-items: center; gap: 1.4cqw; font-size: 2.8cqw; }
+    .race-row > :last-child { text-align: right; font-weight: 700; }
+    .race-track { height: 3.8cqw; border-radius: var(--radius-pill); background: var(--color-triage-surface); overflow: hidden; }
+    .race-fill { height: 100%; border-radius: var(--radius-pill); transition: width 0.2s ease-out; }
+    .race-timer { font-size: 6cqw; color: var(--accent-primary); }
+    .quiz-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4cqw; }
+    .quiz-tile { border-radius: 1.8cqw; color: #000; padding: 1.6cqw 2cqw; font-size: 3.4cqw; font-weight: 700; display: flex; align-items: center; gap: 1.6cqw; }
+    .quiz-tile b { font-family: var(--font-display); font-size: 4.4cqw; width: 5cqw; height: 5cqw; border-radius: 50%; background: #000; color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+    .leader-row { display: flex; gap: 1.2cqw; justify-content: center; flex-wrap: wrap; }
+    .bingo-nums { display: flex; flex-wrap: wrap; gap: 1.2cqw; justify-content: center; align-items: center; }
+    .bingo-ball { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 2.4cqw; background: #fff; color: #000; }
+    .bingo-ball.latest { width: 15cqw; height: 15cqw; font-family: var(--font-display); font-size: 8cqw; background: #ffd731; }
+
+    /* ===================== GUEST MOBILE ===================== */
+    .guest-frame { position: relative; height: 740px; display: flex; flex-direction: column; background: #fff; }
+    .guest-header { padding: 12px 16px; background: var(--wash); border-bottom: 1px solid var(--color-carbon); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+    .guest-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .guest-body .section-card { background: var(--wash); }
+    .guest-feed-label { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .rejoin-bar { margin: 0; padding: 10px 14px; min-height: 52px; border: 0; border-top: 1px solid var(--color-carbon); background: var(--color-triage-bg); color: #fff; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: 14px; flex-shrink: 0; width: 100%; text-align: left; }
+    .rejoin-bar .badge { background: var(--danger); }
+    .result-card { border-radius: var(--radius-card); padding: 16px; display: flex; flex-direction: column; gap: 4px; color: #000; }
+    .reaction-dock { padding: 8px 12px; border-top: 1px solid var(--color-carbon); background: #fff; display: flex; align-items: center; justify-content: space-around; gap: 4px; flex-shrink: 0; }
+    .react-btn { width: 52px; height: 44px; border-radius: var(--radius-pill); border: 1px solid var(--color-carbon); background: #fff; font-size: 22px; display: grid; place-items: center; transition: transform 0.08s; }
+    .react-btn:active { transform: scale(1.25); background: var(--accent-primary); }
+    .guest-nav { height: 64px; border-top: 1px solid var(--color-carbon); background: #fff; display: grid; grid-template-columns: repeat(4, 1fr); flex-shrink: 0; }
+    .nav-btn { border: none; background: transparent; color: var(--text-muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 700; min-height: 44px; }
+    .nav-btn .icon { width: 52px; height: 30px; padding: 4px 15px; border-radius: var(--radius-pill); border: 1px solid transparent; }
+    .nav-btn.active { color: var(--color-carbon); }
+    .nav-btn.active .icon { background: var(--accent-primary); border-color: var(--color-carbon); }
+
+    /* Live takeover = the guest's own Daily-Triage moment */
+    .takeover-sheet {
+      position: absolute;
+      inset: 62px 0 64px 0;
+      z-index: 20;
+      background: var(--color-triage-bg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .takeover-sheet .badge-accent { border-color: #000; }
+    .shake-pad {
+      flex: 1;
+      min-height: 200px;
+      border-radius: 28px;
+      border: 0;
+      background: #ffd731;
+      color: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      user-select: none;
+      transition: transform 0.06s;
+    }
+    .shake-pad:active { transform: scale(0.96); background: #55db9c; }
+    .shake-pad:disabled { background: var(--color-triage-surface); color: #fff; cursor: not-allowed; transform: none; }
+    .shake-pad:disabled span { color: #fff !important; }
+    .race-clock { font-family: var(--font-display); font-size: 44px; line-height: 1; text-align: center; color: var(--accent-primary); }
+    .shake-pad .icon { width: 32px; height: 32px; }
+    .shake-pad span { color: #000 !important; font-family: var(--font-display); font-size: 56px !important; line-height: 1; }
+    .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .quiz-opt { min-height: 92px; border-radius: var(--radius-card); border: 0; color: #000; font-weight: 700; font-size: 16px; padding: 10px; }
+    .bingo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
+    .bingo-cell { aspect-ratio: 1; border-radius: 12px; border: 1px solid #3a3a3a; background: var(--color-triage-surface); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 15px; }
+    .bingo-cell { position: relative; }
+    .bingo-cell.called { border: 2px solid var(--ribbon); }
+    .bingo-cell.called::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--ribbon); }
+    .bingo-cell:disabled { opacity: 0.55; cursor: not-allowed; }
+    .bingo-cell.marked { background: #ffd731; color: #000; border-color: #ffd731; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <span class="display" style="font-size:24px;">T</span>
+      </div>
+      <div>
+        <div class="brand-title">TAN PARTY</div>
+        <div class="brand-sub"><span class="live-dot"></span><span id="lbl-proto-sub"></span></div>
+      </div>
+    </div>
+
+    <div class="bar-groups">
+      <div class="segmented" role="group" data-group="view">
+        <button class="seg-btn active" data-view-btn="split" onclick="setView('split')"></button>
+        <button class="seg-btn" data-view-btn="stage" onclick="setView('stage')"></button>
+        <button class="seg-btn" data-view-btn="mc" onclick="setView('mc')"></button>
+        <button class="seg-btn" data-view-btn="guest" onclick="setView('guest')"></button>
+      </div>
+      <div class="segmented" role="group" data-group="theme">
+        <button class="seg-btn active" data-theme-btn="neon" onclick="setTheme('neon')">Neon</button>
+        <button class="seg-btn" data-theme-btn="gala" onclick="setTheme('gala')">Gala</button>
+        <button class="seg-btn" data-theme-btn="tropical" onclick="setTheme('tropical')">Tropical</button>
+        <button class="seg-btn" data-theme-btn="minimal" onclick="setTheme('minimal')">Minimal</button>
+      </div>
+      <div class="segmented" role="group" data-group="lang">
+        <button class="seg-btn active" data-lang-btn="th" onclick="setLang('th')">TH</button>
+        <button class="seg-btn" data-lang-btn="en" onclick="setLang('en')">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace" data-view="split">
+    <!-- ================= MC CONSOLE ================= -->
+    <section class="panel panel-mc" id="panel-mc">
+      <div class="panel-head">
+        <div class="panel-label">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
+          <span id="lbl-mc-title"></span>
+        </div>
+        <span class="badge badge-success" id="lbl-mc-online"></span>
+      </div>
+      <div class="mc-body" id="mc-body"></div>
+    </section>
+
+    <!-- ================= BIG SCREEN ================= -->
+    <section class="panel panel-stage" id="panel-stage">
+      <div class="panel-head">
+        <div class="panel-label">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+          <span id="lbl-stage-title"></span>
+        </div>
+        <span class="tally" id="lbl-stage-scene"></span>
+      </div>
+      <div class="stage-canvas" id="stage-canvas">
+        <div class="reaction-layer" id="reaction-layer"></div>
+        <div class="confetti-layer" id="confetti-layer"></div>
+        <div id="sound-toast-host"></div>
+
+        <div class="stage-top">
+          <div class="stage-hero">
+            <svg class="ribbon-svg" viewBox="0 0 440 110" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M-20,86 C70,18 160,104 250,46 C330,-4 390,82 460,26" fill="none" stroke="var(--ribbon)" stroke-width="30" stroke-linecap="round"/>
+              <path d="M-10,78 C75,14 162,96 250,38 C328,-10 388,74 452,20" fill="none" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity="0.7"/>
+            </svg>
+            <h2 class="scene-title display" id="stage-scene-title"></h2>
+            <div class="event-meta">
+              <span class="badge badge-success"><span class="live-dot"></span>LIVE</span>
+              <span>TAN Annual Party 2026</span>
+              <span class="tabular" id="stage-checkin-meta"></span>
+            </div>
+          </div>
+          <div class="qr-chip">
+            <div class="qr-box" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="#09090f">
+                <path d="M2 2h8v8H2V2zm2 2v4h4V4H4zm10-2h8v8h-8V2zm2 2v4h4V4h-4zM2 14h8v8H2v-8zm2 2v4h4v-4H4zm10-2h2v2h-2v-2zm4 0h4v2h-4v-2zm-4 4h4v2h-4v-2zm4 2h4v2h-4v-2zm-2 0h2v2h-2v-2zm4-4h2v2h-2v-2z"/>
+              </svg>
+            </div>
+            <div>
+              <div class="qr-label" id="lbl-join"></div>
+              <div class="qr-code tabular">#TP2026</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage-center" id="stage-center"></div>
+
+        <div class="stage-bottom">
+          <div class="ticker" id="stage-ticker"></div>
+          <span class="badge tabular" id="stage-sound-mode"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= GUEST MOBILE ================= -->
+    <section class="panel panel-guest" id="panel-guest">
+      <div class="panel-head">
+        <div class="panel-label">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+          <span id="lbl-guest-title"></span>
+        </div>
+        <span class="badge badge-hi" id="lbl-guest-badge"></span>
+      </div>
+      <div class="guest-frame">
+        <div class="guest-header">
+          <div>
+            <div style="font-weight:700;font-size:13px;">Nong Fah (EMP-042)</div>
+            <div class="muted tabular" id="guest-sub-info"></div>
+          </div>
+          <span class="badge badge-success" id="lbl-checked"></span>
+        </div>
+        <div class="guest-body" id="guest-body"></div>
+        <div id="takeover-host"></div>
+        <div id="rejoin-host"></div>
+        <div class="reaction-dock" id="reaction-dock">
+          <button class="react-btn" onclick="sendReaction('🔥')" data-emoji="fire">🔥</button>
+          <button class="react-btn" onclick="sendReaction('❤️')" data-emoji="heart">❤️</button>
+          <button class="react-btn" onclick="sendReaction('🎉')" data-emoji="party">🎉</button>
+          <button class="react-btn" onclick="sendReaction('👏')" data-emoji="clap">👏</button>
+          <button class="react-btn" onclick="sendReaction('😂')" data-emoji="laugh">😂</button>
+        </div>
+        <nav class="guest-nav" id="guest-nav"></nav>
+        <div class="sr-only" id="guest-live" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const ICONS = {
+      wall: '<svg class="icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      mic: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>',
+      gift: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>',
+      crown: '<svg class="icon" viewBox="0 0 24 24"><path d="M3 18l-1-10 5 4 5-6 5 6 5-4-1 10H3z"/></svg>',
+      zap: '<svg class="icon" viewBox="0 0 24 24"><path d="M13 2L3 14h8l-1 8 10-12h-8l1-8z"/></svg>',
+      help: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>',
+      grid: '<svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>',
+      bar: '<svg class="icon" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+      plus: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+      volume: '<svg class="icon" viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9 9 0 0 1 0 14"/></svg>',
+      stop: '<svg class="icon" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+      check: '<svg class="icon" viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>',
+      eye: '<svg class="icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+      eyeOff: '<svg class="icon" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19M14.12 14.12a3 3 0 1 1-4.24-4.24M1 1l22 22"/></svg>',
+      back: '<svg class="icon" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+      trash: '<svg class="icon" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+      refresh: '<svg class="icon" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+      play: '<svg class="icon" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8V4z"/></svg>',
+      skip: '<svg class="icon" viewBox="0 0 24 24"><path d="M5 4l10 8-10 8V4zM19 5v14"/></svg>',
+      upvote: '<svg class="icon" viewBox="0 0 24 24"><path d="M12 5l7 8H5l7-8z"/></svg>',
+      info: '<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>',
+      camera: '<svg class="icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+    };
+
+    const COPY = {
+      th: {
+        views: { split: '3 จอพร้อมกัน', stage: 'จอใหญ่ 16:9', mc: 'MC Console', guest: 'มือถือแขก' },
+        mcTitle: 'MC / Staff Console',
+        stageTitle: 'Big Screen (Projector)',
+        guestTitle: 'Guest Mobile (QR)',
+        scenes: {
+          wall: 'Wall สด',
+          karaoke: 'คาราโอเกะ',
+          draw: 'สุ่มรางวัล',
+          costume: 'โหวตชุด',
+          race: 'Shake Race',
+          quiz: 'Live Quiz',
+          bingo: 'Bingo',
+          poll: 'Live Poll',
+        },
+        tabs: { wall: 'Wall', karaoke: 'ขอเพลง', costume: 'โหวตชุด', info: 'ข้อมูล' },
+        soundboard: 'กระดานเสียง (กด 1–8)',
+        stopAll: 'หยุดเสียง',
+        localMode: 'ดังเครื่อง MC',
+        stageMode: 'ส่งดังจอใหญ่',
+        sceneSwitcher: 'สลับซีนจอใหญ่',
+        moderation: 'คัดกรองข้อความ/รูป',
+        preApprove: 'อนุมัติก่อนขึ้นจอ',
+        instantMode: 'ขึ้นทันที + กรองคำ',
+        addSong: 'ส่งคำขอเพลง',
+        postWall: 'ส่งขึ้น Wall',
+        postPhoto: 'แชร์รูปตัวอย่าง',
+        vote: 'โหวต',
+        voted: 'โหวตแล้ว',
+        blindMode: 'ซ่อนคะแนน (Blind)',
+        liveScore: 'โชว์คะแนนสด',
+        reveal: 'ประกาศผล 3-2-1',
+        drawBtn: 'สุ่มรางวัลเลย',
+        redrawBtn: 'ไม่อยู่/สุ่มใหม่',
+        startRace: 'เริ่มแข่ง 15 วิ',
+        tapMe: 'เขย่าหรือแตะรัว!',
+        claimBingo: 'ตะโกน BINGO!',
+        dismiss: 'ย่อเกม',
+        online: '284 ออนไลน์',
+        checkinMeta: 'เช็กอินแล้ว 284 / 320 คน',
+        onAir: 'ออกจอ',
+        joinCode: 'สแกนเพื่อร่วมสนุก',
+        nowSinging: 'กำลังร้อง',
+        upNext: 'คิวถัดไป',
+        joinPrompt: 'สแกน QR มุมขวาบนเพื่อขอเพลง โหวตชุด และเล่นเกม',
+        status: { approved: 'ขึ้นจอแล้ว', pending: 'รออนุมัติ', hidden: 'ซ่อนแล้ว', playing: 'กำลังร้อง' },
+        latestPosts: 'โพสต์ล่าสุดของงาน',
+        queue: 'คิวเพลง',
+        sfxLegend: { hype: 'ปลุกฟลอร์', win: 'ประกาศผล', comedy: 'ฮา', alert: 'เตือน' },
+        groups: { view: 'มุมมอง', theme: 'ธีมงาน', lang: 'ภาษา' },
+        protoSub: 'Prototype ซิงค์สด 3 จอ, งาน #TP2026',
+        reactionsLabel: 'ส่งรีแอคชันขึ้นจอ',
+        guestNav: 'เมนูแขก',
+        reactions: { fire: 'ไฟลุก', heart: 'หัวใจ', party: 'ฉลอง', clap: 'ปรบมือ', laugh: 'ขำ' },
+        checkedIn: 'เช็กอินแล้ว',
+        table4: 'โต๊ะ 4',
+        karaokeQueue: 'คิวคาราโอเกะ',
+        next: 'เพลงถัดไป',
+        duet: 'ร้องคู่',
+        votes: (n) => `${n} โหวต`,
+        drawControls: 'ควบคุมการสุ่ม',
+        drawn: (n) => `สุ่มแล้ว ${n} คน`,
+        poolLabel: 'ผู้มีสิทธิ์',
+        modeLabel: 'จำนวน',
+        animLabel: 'แอนิเมชัน',
+        poolChecked: 'เฉพาะคนเช็กอิน',
+        poolAll: 'ทุกคนในรายชื่อ',
+        modeSingle: 'ทีละ 1 คน',
+        modeBatch: 'ครั้งละ 5 คน',
+        animSlot: 'สล็อต',
+        animWheel: 'วงล้อ',
+        animCard: 'การ์ด',
+        auditEmpty: 'ยังไม่มีบันทึก',
+        winnerLog: 'ผู้โชคดี',
+        redrawLog: 'สุ่มใหม่',
+        forfeitLog: 'สละสิทธิ์',
+        confirmRedraw: (names, prize) => `ให้ ${names} สละสิทธิ์ ${prize} แล้วสุ่มใหม่ใช่ไหม? การสละสิทธิ์จะถูกบันทึกไว้`,
+        readyToDraw: 'พร้อมสุ่ม',
+        noCandidates: 'ไม่มีผู้มีสิทธิ์เหลือ',
+        winnersCount: (n) => `ผู้โชคดี ${n} คน`,
+        comeUp: 'เชิญขึ้นเวที',
+        announce: 'ชื่อที่ต้องประกาศ',
+        costumeControls: 'ควบคุมโหวตชุด',
+        scoresShown: 'โชว์คะแนน',
+        scoresHidden: 'ซ่อนคะแนน',
+        revealDone: 'ประกาศครบแล้ว',
+        resetReveal: 'เริ่มประกาศใหม่',
+        confirmReset: 'เอาโพเดียมออกจากจอใหญ่แล้วเริ่มประกาศใหม่ใช่ไหม?',
+        raceControls: 'แข่งเขย่า/แตะ',
+        quizControls: 'ควบคุมควิซ',
+        revealAnswer: 'เฉลยคำตอบ',
+        hideAnswer: 'ซ่อนเฉลย',
+        answeredN: (n) => `ตอบแล้ว ${n} คน`,
+        bingoControls: 'บิงโก',
+        calledN: (n) => `ออกแล้ว ${n} เลข`,
+        drawNumber: 'ออกเลขถัดไป',
+        pollTitle: 'โพลสด',
+        nowSingingBadge: 'กำลังร้อง',
+        autoPlayer: 'เล่น YouTube อัตโนมัติ',
+        queueEmpty: 'ยังไม่มีคิว',
+        requestViaQr: 'สแกน QR เพื่อขอเพลง!',
+        winner1: 'อันดับ 1',
+        bingoLive: 'บิงโกสด',
+        bingoChecking: 'กำลังตรวจบิงโกของ Nong Fah…',
+        bingoVerified: 'บิงโกถูกต้อง: Nong Fah!',
+        stageSfx: 'เสียงบนเวที',
+        approve: 'อนุมัติ',
+        hide: 'ซ่อน',
+        restore: 'คืนขึ้นจอ',
+        upvote: 'โหวตเพลงนี้',
+        volume: 'ระดับเสียง',
+        panic: 'ซ่อนทั้ง Wall ทันที',
+        resume: 'เปิด Wall อีกครั้ง',
+        wallPaused: 'พักหน้าจอข้อความชั่วคราว',
+        modLogTitle: 'บันทึกการคัดกรอง',
+        photoLabel: 'รูป',
+        approveLog: 'อนุมัติ',
+        hideLog: 'ซ่อน',
+        restoreLog: 'คืนขึ้นจอ',
+        panicLog: 'ซ่อนทั้ง Wall',
+        resumeLog: 'เปิด Wall อีกครั้ง',
+        armTake: 'แตะอีกครั้งเพื่อส่งเกม',
+        backTo: 'กลับไป',
+        team: 'ทีม',
+        answerLocked: 'ล็อกคำตอบแล้ว รอ MC เฉลย',
+        correct: 'ถูกต้อง!',
+        wrong: 'ยังไม่ถูก',
+        points: (n) => `+${n} คะแนน (รวมโบนัสความเร็ว)`,
+        answerWas: (a) => `คำตอบคือ ${a}`,
+        rank: (n) => `ตอนนี้คุณอยู่อันดับ ${n} ของห้อง`,
+        latest: 'เลขล่าสุด',
+        card: 'การ์ด 5×5',
+        calledLabel: 'ออกแล้ว',
+        claimNeedLine: 'ต้องครบ 1 แถวก่อน',
+        bingoSent: 'ส่งแล้ว รอตรวจ',
+        bingoOk: 'บิงโกถูกต้อง!',
+        liveGame: 'เกมสด',
+        rejoin: 'กลับเข้าเกม',
+        raceWait: 'รอ MC เริ่มแข่ง',
+        raceGetReady: 'เตรียมตัว!',
+        raceDone: 'หมดเวลา!',
+        eventInfo: 'ข้อมูลงาน',
+        infoLines: ['ห้องแกรนด์บอลรูม ชั้น 3 • โต๊ะของคุณ: 4', '19:00 เปิดงาน • 20:30 สุ่มรางวัลใหญ่ • 21:30 ประกาศชุดสวย', 'เมื่อ MC เปิดเกม หน้าจอเกมจะเด้งขึ้นมาเอง กดย่อได้ และกลับเข้าได้จากแถบด้านล่าง'],
+        sendToScreen: 'ส่งข้อความขึ้นจอใหญ่',
+        wallPlaceholder: 'อวยพร หรือแซวเพื่อนโต๊ะข้าง ๆ',
+        reviewNote: 'ทีมงานจะตรวจก่อนขึ้นจอ',
+        requestTitle: 'ขอเพลงคาราโอเกะ',
+        songPlaceholder: 'ชื่อเพลง หรือวางลิงก์ YouTube',
+        duetPartner: 'หาคู่ร้องด้วย',
+        bestDressed: 'โหวตชุดเด็ด',
+        votesLeft: (n) => `เหลือ ${n} โหวต`,
+      },
+      en: {
+        views: { split: 'Split Live', stage: 'Big Screen', mc: 'MC Console', guest: 'Guest Mobile' },
+        mcTitle: 'MC / Staff Console',
+        stageTitle: 'Big Screen (Projector)',
+        guestTitle: 'Guest Mobile (QR)',
+        scenes: {
+          wall: 'Live Wall',
+          karaoke: 'Karaoke',
+          draw: 'Lucky Draw',
+          costume: 'Costume',
+          race: 'Shake Race',
+          quiz: 'Live Quiz',
+          bingo: 'Bingo',
+          poll: 'Live Poll',
+        },
+        tabs: { wall: 'Wall', karaoke: 'Karaoke', costume: 'Costume', info: 'Info' },
+        soundboard: 'Soundboard (Keys 1–8)',
+        stopAll: 'STOP ALL',
+        localMode: 'MC Local',
+        stageMode: 'Remote Stage',
+        sceneSwitcher: 'Stage Scene Switcher',
+        moderation: 'Wall Moderation',
+        preApprove: 'Pre-approve',
+        instantMode: 'Instant + Filter',
+        addSong: 'Request Song',
+        postWall: 'Post to Wall',
+        postPhoto: 'Share Sample Photo',
+        vote: 'Vote',
+        voted: 'Voted',
+        blindMode: 'Blind Mode',
+        liveScore: 'Live Score',
+        reveal: 'Reveal 3-2-1',
+        drawBtn: 'Draw Winner',
+        redrawBtn: 'No-Show Re-draw',
+        startRace: 'Start 15s Race',
+        tapMe: 'Shake or Tap Fast!',
+        claimBingo: 'Claim BINGO!',
+        dismiss: 'Minimize',
+        online: '284 Online',
+        checkinMeta: 'Checked in 284 / 320',
+        onAir: 'On air',
+        joinCode: 'Scan to join',
+        nowSinging: 'Now singing',
+        upNext: 'Up next',
+        joinPrompt: 'Scan the QR top right to request songs, vote and play',
+        status: { approved: 'On screen', pending: 'Awaiting review', hidden: 'Hidden', playing: 'Singing' },
+        latestPosts: 'Latest posts',
+        queue: 'Song queue',
+        sfxLegend: { hype: 'Hype', win: 'Win', comedy: 'Comedy', alert: 'Alert' },
+        groups: { view: 'View', theme: 'Event theme', lang: 'Language' },
+        protoSub: 'Live 3-screen sync prototype, event #TP2026',
+        reactionsLabel: 'Send a reaction to the screen',
+        guestNav: 'Guest menu',
+        reactions: { fire: 'Fire', heart: 'Heart', party: 'Party', clap: 'Clap', laugh: 'Laugh' },
+        checkedIn: 'Checked in',
+        table4: 'Table 4',
+        karaokeQueue: 'Karaoke queue',
+        next: 'Next song',
+        duet: 'Duet',
+        votes: (n) => `${n} votes`,
+        drawControls: 'Lucky draw controls',
+        drawn: (n) => `${n} drawn`,
+        poolLabel: 'Eligible',
+        modeLabel: 'Count',
+        animLabel: 'Animation',
+        poolChecked: 'Checked-in only',
+        poolAll: 'Everyone on the list',
+        modeSingle: 'One at a time',
+        modeBatch: '5 at once',
+        animSlot: 'Slot',
+        animWheel: 'Wheel',
+        animCard: 'Cards',
+        auditEmpty: 'Nothing logged yet',
+        winnerLog: 'Winner',
+        redrawLog: 'Re-draw',
+        forfeitLog: 'Forfeit',
+        confirmRedraw: (names, prize) => `Forfeit ${prize} for ${names} and draw again? The forfeit is logged.`,
+        readyToDraw: 'Ready to draw',
+        noCandidates: 'No one left to draw',
+        winnersCount: (n) => `${n} winners`,
+        comeUp: 'Please come to the stage',
+        announce: 'Name to announce',
+        costumeControls: 'Costume vote controls',
+        scoresShown: 'Show scores',
+        scoresHidden: 'Hide scores',
+        revealDone: 'All revealed',
+        resetReveal: 'Restart reveal',
+        confirmReset: 'Take the podium off the big screen and restart the reveal?',
+        raceControls: 'Shake / tap race',
+        quizControls: 'Quiz controls',
+        revealAnswer: 'Reveal answer',
+        hideAnswer: 'Hide answer',
+        answeredN: (n) => `${n} answered`,
+        bingoControls: 'Bingo',
+        calledN: (n) => `${n} called`,
+        drawNumber: 'Call next number',
+        pollTitle: 'Live poll',
+        nowSingingBadge: 'Now singing',
+        autoPlayer: 'YouTube auto-play',
+        queueEmpty: 'Queue is empty',
+        requestViaQr: 'Scan the QR to request a song!',
+        winner1: '1st place',
+        bingoLive: 'Bingo live',
+        bingoChecking: 'Checking Nong Fah\'s bingo…',
+        bingoVerified: 'Bingo confirmed: Nong Fah!',
+        stageSfx: 'Stage sound',
+        approve: 'Approve',
+        hide: 'Hide',
+        restore: 'Put back on screen',
+        upvote: 'Upvote',
+        volume: 'Volume',
+        panic: 'Hide the whole wall now',
+        resume: 'Turn the wall back on',
+        wallPaused: 'Message wall paused',
+        modLogTitle: 'Moderation log',
+        photoLabel: 'Photo',
+        approveLog: 'Approved',
+        hideLog: 'Hidden',
+        restoreLog: 'Restored',
+        panicLog: 'Wall hidden',
+        resumeLog: 'Wall back on',
+        armTake: 'Tap again to send the game',
+        backTo: 'Back to',
+        team: 'Team',
+        answerLocked: 'Answer locked, waiting for the MC to reveal',
+        correct: 'Correct!',
+        wrong: 'Not this time',
+        points: (n) => `+${n} points (speed bonus included)`,
+        answerWas: (a) => `The answer was ${a}`,
+        rank: (n) => `You are now #${n} in the room`,
+        latest: 'Latest number',
+        card: '5×5 card',
+        calledLabel: 'called',
+        claimNeedLine: 'Complete a line first',
+        bingoSent: 'Sent, being checked',
+        bingoOk: 'Bingo confirmed!',
+        liveGame: 'Live game',
+        rejoin: 'Rejoin',
+        raceWait: 'Waiting for the MC to start',
+        raceGetReady: 'Get ready!',
+        raceDone: 'Time\'s up!',
+        eventInfo: 'Event info',
+        infoLines: ['Grand Ballroom, 3rd floor • Your table: 4', '19:00 Doors • 20:30 Grand prize draw • 21:30 Best dressed', 'When the MC starts a game it pops up on your phone. You can minimize it and rejoin from the bar at the bottom.'],
+        sendToScreen: 'Send a message to the big screen',
+        wallPlaceholder: 'Cheer someone on, or tease the next table',
+        reviewNote: 'Staff review each post before it goes up',
+        requestTitle: 'Request a karaoke song',
+        songPlaceholder: 'Song title or a YouTube link',
+        duetPartner: 'Looking for a duet partner',
+        bestDressed: 'Best dressed',
+        votesLeft: (n) => `${n} votes left`,
+      },
+    };
+
+    // Stage headline stays English: Antonio has no Thai glyphs, same as TODAY in tan-home
+    const SCENE_TITLE = { wall: 'Live Wall', karaoke: 'Karaoke', draw: 'Lucky Draw', costume: 'Best Dressed', race: 'Shake Race', quiz: 'Live Quiz', bingo: 'Bingo', poll: 'Live Poll' };
+
+    const SFX_LIST = [
+      { id: 'drum', label: { th: 'กลองรัว', en: 'Drumroll' }, cat: 'hype', key: '1' },
+      { id: 'fanfare', label: { th: 'แตรประกาศ', en: 'Fanfare' }, cat: 'win', key: '2' },
+      { id: 'airhorn', label: { th: 'แตรลม', en: 'Airhorn' }, cat: 'hype', key: '3' },
+      { id: 'applause', label: { th: 'ปรบมือ', en: 'Applause' }, cat: 'win', key: '4' },
+      { id: 'badum', label: { th: 'บาดุมตึส', en: 'Ba-Dum-Tss' }, cat: 'comedy', key: '5' },
+      { id: 'buzzer', label: { th: 'ผิด!', en: 'Wrong!' }, cat: 'alert', key: '6' },
+      { id: 'count', label: { th: 'นับถอยหลัง', en: 'Countdown' }, cat: 'hype', key: '7' },
+      { id: 'pop', label: { th: 'เสียงเชียร์', en: 'Pop Cheer' }, cat: 'comedy', key: '8' },
+    ];
+
+    const GUEST_POOL = [
+      { name: 'Korn T.', dept: 'Engineering', checkedIn: true },
+      { name: 'May P.', dept: 'Marketing', checkedIn: true },
+      { name: 'Bank S.', dept: 'Design', checkedIn: true },
+      { name: 'Nook K.', dept: 'HR', checkedIn: true },
+      { name: 'Ploy W.', dept: 'Finance', checkedIn: true },
+      { name: 'Earth R.', dept: 'Product', checkedIn: true },
+      { name: 'Mint J.', dept: 'Sales', checkedIn: false },
+      { name: 'Arm N.', dept: 'Engineering', checkedIn: true },
+      { name: 'Bow C.', dept: 'Marketing', checkedIn: true },
+      { name: 'Golf D.', dept: 'Operations', checkedIn: true },
+    ];
+
+    const state = {
+      lang: 'th',
+      view: 'split',
+      theme: 'neon',
+      scene: 'wall',
+      guestTab: 'wall',
+      takeoverDismissed: false,
+      prevScene: null,
+      armedScene: null,
+      wallPanic: false,
+      modLog: [],
+      soundMode: 'stage', // local | stage
+      soundToast: null,
+      volume: 0.7,
+      wallMode: 'pre', // pre | instant
+      messages: [
+        { id: 1, author: 'Team Engineering', text: 'ปีนี้ธีมดีมาก พร้อมลุ้นรางวัลใหญ่แล้ว!', status: 'approved' },
+        { id: 2, author: 'Ploy • Table 4', text: 'ขอเพลงมันส์ ๆ เปิดฟลอร์หน่อยครับ MC', status: 'approved' },
+        { id: 3, author: 'Arm • Table 7', text: 'ชุดโต๊ะข้าง ๆ คือจัดเต็มมาก ยอมแล้ว', status: 'pending' },
+      ],
+      photos: [
+        { id: 1, author: 'Table 2', caption: 'Photo Booth Squad', color: '#e9ccff', status: 'approved' },
+        { id: 2, author: 'Marketing', caption: 'Best Smile Crew', color: '#55db9c', status: 'approved' },
+      ],
+      karaokeQueue: [
+        { id: 1, title: 'คิดถึงแต่ไม่ถึง (Karaoke)', singer: 'Bank S.', table: 'T3', duet: true, votes: 9, status: 'playing' },
+        { id: 2, title: 'ฤดูร้อน (Acoustic Karaoke)', singer: 'May P.', table: 'T5', duet: false, votes: 7, status: 'approved' },
+        { id: 3, title: 'ทรงอย่างแบด (Karaoke)', singer: 'Earth R.', table: 'T1', duet: true, votes: 5, status: 'pending' },
+      ],
+      karaokeProgress: 42,
+      luckyDraw: {
+        prize: 'iPhone 17 Pro (Grand Prize)',
+        pool: 'checked_in',
+        mode: 'single',
+        anim: 'slot',
+        spinning: false,
+        wheelDeg: 0,
+        winners: [],
+        usedNames: [],
+        auditLog: [],
+        slot: 'ready', // ready | spin | result | none
+        spinName: '',
+      },
+      costume: {
+        blind: false,
+        revealStep: 0, // 0=grid, 1=#3, 2=#2, 3=#1
+        quotaLeft: 2,
+        votedIds: [],
+        contestants: [
+          { id: 1, name: 'May P.', theme: 'Cyber Diva', votes: 34, color: '#e9ccff' },
+          { id: 2, name: 'Bank S.', theme: 'Disco King', votes: 29, color: '#55db9c' },
+          { id: 3, name: 'Nook K.', theme: 'Retro Alien', votes: 24, color: '#ffd731' },
+          { id: 4, name: 'Korn T.', theme: 'Neon Samurai', votes: 18, color: '#4da2ff' },
+        ],
+      },
+      race: {
+        phase: 'idle', // idle | countdown | running | done
+        countdown: 3,
+        timeLeft: 15,
+        teams: [
+          { id: 'eng', name: 'ENG (T1)', score: 34, color: '#ffd731' },
+          { id: 'mkt', name: 'MKT (T2)', score: 29, color: '#55db9c' },
+          { id: 'des', name: 'DES (T3)', score: 22, color: '#e9ccff' },
+        ],
+      },
+      quiz: {
+        question: { th: 'ออฟฟิศแรกของบริษัทตั้งอยู่ที่เขตไหน?', en: 'Which district was our first office in?' },
+        options: [{ th: 'สาทร', en: 'Sathorn' }, { th: 'สุขุมวิท', en: 'Sukhumvit' }, { th: 'สีลม', en: 'Silom' }, { th: 'อารีย์', en: 'Ari' }],
+        correct: 3,
+        counts: [12, 18, 9, 41],
+        answered: null,
+        showAnswer: false,
+      },
+      bingo: {
+        called: [7, 19, 32, 44, 61],
+        card: [
+          [7, 18, 32, 49, 64],
+          [11, 19, 38, 52, 70],
+          [3, 24, 'FREE', 48, 61],
+          [9, 27, 44, 58, 73],
+          [14, 29, 35, 55, 68],
+        ],
+        marked: new Set(['0-0', '1-1', '2-4', '3-2']),
+        claim: null, // null | checking | verified
+      },
+      poll: {
+        question: { th: 'เพลงปิดท้ายงานคืนนี้อยากได้แนวไหน?', en: 'What should the closing song be tonight?' },
+        options: [
+          { id: 0, label: { th: 'ร็อกมันส์กระโดด', en: 'Jump-around rock' }, votes: 46 },
+          { id: 1, label: { th: 'EDM / แดนซ์ยาว', en: 'EDM / long dance set' }, votes: 62 },
+          { id: 2, label: { th: 'ซึ้ง ๆ ร้องตามทั้งห้อง', en: 'A slow sing-along' }, votes: 31 },
+        ],
+        myVote: null,
+      },
+    };
+
+    /* ================= Web Audio API Synthesizer ================= */
+    let audioCtx = null;
+    let activeNodes = [];
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function stopAllAudio() {
+      activeNodes.forEach((n) => {
+        try { n.stop(); } catch (_) {}
+      });
+      activeNodes = [];
+    }
+    function playTone(freq, start, dur, type = 'sine', gainPeak = 0.2) {
+      const ctx = ensureAudio();
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(0.001, start);
+      g.gain.exponentialRampToValueAtTime(gainPeak * state.volume, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+      activeNodes.push(osc);
+    }
+    function playNoise(start, dur, gainPeak = 0.16, filterFreq = 1200) {
+      const ctx = ensureAudio();
+      const len = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = filterFreq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gainPeak * state.volume, start);
+      g.gain.exponentialRampToValueAtTime(0.001, start + dur);
+      src.connect(filter).connect(g).connect(ctx.destination);
+      src.start(start);
+      src.stop(start + dur + 0.02);
+      activeNodes.push(src);
+    }
+    function triggerSfx(id, silentToast = false) {
+      const sfx = SFX_LIST.find((s) => s.id === id);
+      if (!sfx) return;
+      const ctx = ensureAudio();
+      const now = ctx.currentTime;
+      if (id === 'drum') {
+        for (let i = 0; i < 16; i++) playNoise(now + i * 0.06, 0.05, 0.18, 280);
+      } else if (id === 'fanfare') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, now + i * 0.1, 0.35, 'triangle', 0.25));
+      } else if (id === 'airhorn') {
+        [330, 440, 554].forEach((f) => playTone(f, now, 0.55, 'sawtooth', 0.13));
+      } else if (id === 'applause') {
+        for (let i = 0; i < 10; i++) playNoise(now + i * 0.09, 0.14, 0.14, 1800);
+      } else if (id === 'badum') {
+        playTone(130, now, 0.14, 'triangle', 0.3);
+        playTone(98, now + 0.16, 0.16, 'triangle', 0.3);
+        playNoise(now + 0.34, 0.45, 0.2, 4200);
+      } else if (id === 'buzzer') {
+        playTone(140, now, 0.45, 'sawtooth', 0.22);
+      } else if (id === 'count') {
+        [0, 0.35, 0.7].forEach((t) => playTone(440, now + t, 0.14, 'square', 0.14));
+        playTone(880, now + 1.05, 0.32, 'square', 0.18);
+      } else if (id === 'pop') {
+        playTone(580, now, 0.09, 'sine', 0.25);
+        playTone(920, now + 0.08, 0.18, 'triangle', 0.22);
+      }
+
+      const pad = document.querySelector(`.sfx-pad[data-sfx="${id}"]`);
+      if (pad) {
+        pad.classList.add('firing');
+        setTimeout(() => pad.classList.remove('firing'), 200);
+      }
+
+      if (!silentToast && state.soundMode === 'stage') {
+        state.soundToast = sfx;
+        renderSoundToast();
+        setTimeout(() => {
+          state.soundToast = null;
+          renderSoundToast();
+        }, 1600);
+      }
+    }
+
+    function renderSoundToast() {
+      const host = document.getElementById('sound-toast-host');
+      if (!host) return;
+      host.innerHTML = state.soundToast
+        ? `<div class="sound-toast">${ICONS.volume}<span>${COPY[state.lang].stageSfx}: ${state.soundToast.label[state.lang]}</span></div>`
+        : '';
+    }
+
+    /* ================= Visual Effects ================= */
+    function sendReaction(emoji) {
+      const layer = document.getElementById('reaction-layer');
+      if (!layer) return;
+      const el = document.createElement('div');
+      el.className = 'float-emoji';
+      el.textContent = emoji;
+      el.style.left = `${12 + Math.random() * 76}%`;
+      layer.appendChild(el);
+      setTimeout(() => el.remove(), 2700);
+    }
+
+    function fireConfetti(count = 28) {
+      const layer = document.getElementById('confetti-layer');
+      if (!layer) return;
+      const colors = ['#ffd731', '#55db9c', '#e9ccff', '#4da2ff', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('div');
+        p.className = 'confetti-piece';
+        p.style.left = `${Math.random() * 98}%`;
+        p.style.background = colors[i % colors.length];
+        p.style.animationDelay = `${Math.random() * 0.45}s`;
+        layer.appendChild(p);
+        setTimeout(() => p.remove(), 2700);
+      }
+    }
+
+    /* ================= Helpers ================= */
+    const LIVE_SCENES = ['race', 'quiz', 'bingo', 'poll'];
+    const L = (v) => (v && typeof v === 'object' ? v[state.lang] : v);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const timeNow = () => new Date().toTimeString().slice(0, 5);
+    const pressed = (on) => `aria-pressed="${on ? 'true' : 'false'}"`;
+    const QUIZ_LEADERS = [['Korn T.', 2450], ['Ploy W.', 2300], ['Nong Fah', 2150], ['Arm N.', 1980], ['May P.', 1720]];
+    const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4.2"/><path d="M3.5 24c0-5.4 3.8-9.4 8.5-9.4s8.5 4 8.5 9.4z"/></svg>';
+
+    // innerHTML re-renders drop focus to <body>; put it back on the control with the same action
+    function withFocus(fn) {
+      const el = document.activeElement;
+      const key = el && el !== document.body ? (el.id ? `#${el.id}` : el.getAttribute('onclick')) : null;
+      fn();
+      if (!key || document.activeElement !== document.body) return;
+      const next = key.startsWith('#')
+        ? document.getElementById(key.slice(1))
+        : [...document.querySelectorAll('[onclick]')].find((n) => n.getAttribute('onclick') === key);
+      if (next && !next.disabled) next.focus({ preventScroll: true });
+    }
+    function announce(msg) {
+      const live = document.getElementById('guest-live');
+      if (!live) return;
+      live.textContent = '';
+      setTimeout(() => { live.textContent = msg; }, 60);
+    }
+
+    /* ================= Global Controls ================= */
+    function syncPressed(attr, value) {
+      document.querySelectorAll(`[${attr}]`).forEach((b) => {
+        const on = b.getAttribute(attr) === value;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
+    }
+    function setView(view) {
+      state.view = view;
+      document.getElementById('workspace').dataset.view = view;
+      syncPressed('data-view-btn', view);
+    }
+    function setTheme(theme) {
+      state.theme = theme;
+      document.documentElement.dataset.theme = theme;
+      syncPressed('data-theme-btn', theme);
+    }
+    function setLang(lang) {
+      state.lang = lang;
+      document.documentElement.lang = lang;
+      syncPressed('data-lang-btn', lang);
+      renderAll();
+    }
+    let armTimer = null;
+    function pickScene(scene) {
+      if (scene === state.scene) return;
+      // Live games push a takeover to every phone, so they need a second tap within 3 s
+      if (LIVE_SCENES.includes(scene) && state.armedScene !== scene) {
+        state.armedScene = scene;
+        clearTimeout(armTimer);
+        armTimer = setTimeout(() => { state.armedScene = null; withFocus(renderMC); }, 3000);
+        withFocus(renderMC);
+        return;
+      }
+      setScene(scene);
+    }
+    function setScene(scene) {
+      clearTimeout(armTimer);
+      state.armedScene = null;
+      if (scene !== state.scene) state.prevScene = state.scene;
+      state.scene = scene;
+      if (LIVE_SCENES.includes(scene)) state.takeoverDismissed = false;
+      renderAll();
+    }
+    function setGuestTab(tab) {
+      state.guestTab = tab;
+      withFocus(renderGuest);
+    }
+    function minimizeTakeover() {
+      state.takeoverDismissed = true;
+      withFocus(renderGuest);
+      document.getElementById('rejoin-btn')?.focus();
+    }
+    function rejoinGame() {
+      state.takeoverDismissed = false;
+      renderGuest();
+    }
+
+    /* ================= Actions ================= */
+    function toggleSoundMode(mode) {
+      state.soundMode = mode;
+      withFocus(renderMC);
+      renderStageFooter();
+    }
+    function setWallMode(mode) {
+      state.wallMode = mode;
+      withFocus(renderMC);
+    }
+    function submitWallMsg(e) {
+      e.preventDefault();
+      const input = document.getElementById('guest-wall-input');
+      const text = input.value.trim();
+      if (!text) return;
+      state.messages.unshift({
+        id: Date.now(),
+        author: 'Nong Fah • T4',
+        text,
+        mine: true,
+        status: state.wallMode === 'instant' ? 'approved' : 'pending',
+      });
+      input.value = '';
+      renderAll();
+    }
+    function addSamplePhoto() {
+      const palettes = ['#ffd731', '#4da2ff', '#e9ccff'];
+      state.photos.unshift({
+        id: Date.now(),
+        author: 'Nong Fah • T4',
+        caption: 'Live Party Moment',
+        color: palettes[state.photos.length % palettes.length],
+        mine: true,
+        status: state.wallMode === 'instant' ? 'approved' : 'pending',
+      });
+      renderAll();
+    }
+    // Every moderation change is logged (AGENTS: hide/delete must leave an audit trail)
+    function modItem(kind, id, status, logKey) {
+      const list = kind === 'photo' ? state.photos : state.messages;
+      const item = list.find((x) => x.id === id);
+      if (!item) return;
+      item.status = status;
+      const t = COPY[state.lang];
+      state.modLog.unshift(`${timeNow()} · ${t[logKey]}: ${kind === 'photo' ? `${t.photoLabel} ${item.caption}` : item.author} · MC`);
+      renderAll();
+    }
+    function togglePanic() {
+      const t = COPY[state.lang];
+      state.wallPanic = !state.wallPanic;
+      state.modLog.unshift(`${timeNow()} · ${state.wallPanic ? t.panicLog : t.resumeLog} · MC`);
+      renderAll();
+    }
+
+    /* Karaoke */
+    function requestSong(e) {
+      e.preventDefault();
+      const title = document.getElementById('guest-song-input').value.trim();
+      const duet = document.getElementById('guest-duet-chk').checked;
+      if (!title) return;
+      state.karaokeQueue.push({ id: Date.now(), title, singer: 'Nong Fah', table: 'T4', duet, votes: 1, status: 'pending' });
+      document.getElementById('guest-song-input').value = '';
+      renderAll();
+    }
+    function upvoteSong(id) {
+      const s = state.karaokeQueue.find((q) => q.id === id);
+      if (s) s.votes += 1;
+      state.karaokeQueue.sort((a, b) => (a.status === 'playing' ? -1 : b.status === 'playing' ? 1 : b.votes - a.votes));
+      renderAll();
+    }
+    function approveSong(id) {
+      const s = state.karaokeQueue.find((q) => q.id === id);
+      if (s) s.status = 'approved';
+      renderAll();
+    }
+    function skipSong() {
+      const curIdx = state.karaokeQueue.findIndex((q) => q.status === 'playing');
+      if (curIdx >= 0) state.karaokeQueue.splice(curIdx, 1);
+      const next = state.karaokeQueue.find((q) => q.status === 'approved');
+      if (next) next.status = 'playing';
+      state.karaokeProgress = 0;
+      renderAll();
+    }
+
+    /* Lucky Draw */
+    function runLuckyDraw(isRedraw = false) {
+      const d = state.luckyDraw;
+      const t = COPY[state.lang];
+      if (d.spinning) return;
+      if (isRedraw && d.winners.length > 0) {
+        const names = d.winners.map((w) => w.name).join(', ');
+        // A forfeit takes a prize from a real person: confirm and log it
+        if (!window.confirm(t.confirmRedraw(names, d.prize))) return;
+        d.auditLog.unshift(`${timeNow()} · ${t.forfeitLog}: ${names} (${d.prize}) · MC`);
+      }
+      const candidates = GUEST_POOL.filter((g) => {
+        if (d.pool === 'checked_in' && !g.checkedIn) return false;
+        if (d.usedNames.includes(g.name)) return false;
+        return true;
+      });
+      if (candidates.length === 0) {
+        d.slot = 'none';
+        d.winners = [];
+        renderAll();
+        return;
+      }
+      const count = d.mode === 'batch' ? Math.min(5, candidates.length) : 1;
+      d.spinning = true;
+      d.slot = 'spin';
+      triggerSfx('drum', true);
+      if (d.anim === 'wheel') d.wheelDeg += 1440 + Math.floor(Math.random() * 360);
+      renderStage();
+
+      let tick = 0;
+      const timer = setInterval(() => {
+        tick++;
+        d.spinName = candidates[Math.floor(Math.random() * candidates.length)].name;
+        const slotEl = document.getElementById('slot-live-text');
+        if (slotEl) slotEl.textContent = d.spinName;
+        if (tick >= 12) {
+          clearInterval(timer);
+          const shuffled = [...candidates].sort(() => Math.random() - 0.5);
+          d.winners = shuffled.slice(0, count);
+          d.winners.forEach((w) => d.usedNames.push(w.name));
+          const names = d.winners.map((w) => `${w.name} (${w.dept})`).join(', ');
+          d.spinning = false;
+          d.slot = 'result';
+          d.auditLog.unshift(`${timeNow()} · ${isRedraw ? t.redrawLog : t.winnerLog}: ${names} · ${d.prize} · MC`);
+          triggerSfx('fanfare', true);
+          fireConfetti(34);
+          renderAll();
+        }
+      }, 95);
+    }
+    function slotText(d, t) {
+      if (d.slot === 'none') return t.noCandidates;
+      if (d.slot === 'spin') return d.spinName || '…';
+      if (d.slot === 'result' && d.winners.length) return d.winners.length > 1 ? t.winnersCount(d.winners.length) : d.winners[0].name;
+      return t.readyToDraw;
+    }
+
+    /* Costume */
+    function voteCostume(id) {
+      const c = state.costume;
+      if (c.quotaLeft <= 0 || c.votedIds.includes(id)) return;
+      const target = c.contestants.find((x) => x.id === id);
+      if (!target) return;
+      target.votes += 1;
+      c.votedIds.push(id);
+      c.quotaLeft -= 1;
+      triggerSfx('pop', true);
+      renderAll();
+    }
+    function nextReveal() {
+      const c = state.costume;
+      if (c.revealStep >= 3) return; // never wrap: a 4th press must not wipe the podium on air
+      c.revealStep += 1;
+      if (c.revealStep === 3) {
+        triggerSfx('fanfare', true);
+        fireConfetti(36);
+      } else {
+        triggerSfx('drum', true);
+      }
+      renderAll();
+    }
+    function resetReveal() {
+      if (!window.confirm(COPY[state.lang].confirmReset)) return;
+      state.costume.revealStep = 0;
+      renderAll();
+    }
+    function setBlind(on) {
+      state.costume.blind = on;
+      renderAll();
+    }
+
+    /* Mini-Games */
+    let raceTimer = null;
+    function updateRaceBadge() {
+      const el = document.getElementById('race-time-badge');
+      const r = state.race;
+      if (el) el.textContent = r.phase === 'countdown' ? String(r.countdown) : `${r.timeLeft}s`;
+      const btn = document.getElementById('race-start-btn');
+      if (btn) btn.disabled = r.phase === 'countdown' || r.phase === 'running';
+    }
+    function startRace() {
+      const r = state.race;
+      const t = COPY[state.lang];
+      if (r.phase === 'countdown' || r.phase === 'running') return;
+      if (state.scene !== 'race') state.prevScene = state.scene;
+      state.scene = 'race';
+      state.takeoverDismissed = false;
+      r.phase = 'countdown';
+      r.countdown = 3;
+      r.timeLeft = 15;
+      r.teams.forEach((tm) => { tm.score = 10; });
+      triggerSfx('count', true);
+      renderAll();
+      raceTimer = setInterval(() => {
+        if (r.phase === 'countdown') {
+          r.countdown -= 1;
+          if (r.countdown <= 0) r.phase = 'running';
+        } else {
+          r.timeLeft -= 1;
+          r.teams[1].score = Math.min(100, r.teams[1].score + Math.floor(Math.random() * 5 + 1));
+          r.teams[2].score = Math.min(100, r.teams[2].score + Math.floor(Math.random() * 4 + 1));
+          if (r.timeLeft <= 0) {
+            clearInterval(raceTimer);
+            r.phase = 'done';
+            triggerSfx('fanfare', true);
+            fireConfetti(28);
+            announce(t.raceDone);
+          }
+        }
+        // Only the stage, the phone and one MC badge change: no full MC re-render per tick
+        renderStage();
+        withFocus(renderGuestTakeover);
+        updateRaceBadge();
+      }, 1000);
+    }
+    function tapRace() {
+      if (state.race.phase !== 'running') return;
+      state.race.teams[0].score = Math.min(100, state.race.teams[0].score + 4);
+      renderStage();
+      withFocus(renderGuestTakeover);
+    }
+    function answerQuiz(idx) {
+      const q = state.quiz;
+      if (q.answered !== null || q.showAnswer) return;
+      q.answered = idx;
+      q.counts[idx] += 1;
+      // Neutral sound: right/wrong is only revealed when the MC reveals
+      triggerSfx('pop', true);
+      renderAll();
+      announce(COPY[state.lang].answerLocked);
+    }
+    function toggleQuizAnswer() {
+      const q = state.quiz;
+      const t = COPY[state.lang];
+      q.showAnswer = !q.showAnswer;
+      if (q.showAnswer) triggerSfx('fanfare', true);
+      renderAll();
+      if (q.showAnswer && q.answered !== null) announce(q.answered === q.correct ? t.correct : t.wrong);
+    }
+    function drawBingoNumber() {
+      const pool = [];
+      for (let i = 1; i <= 75; i++) if (!state.bingo.called.includes(i)) pool.push(i);
+      if (pool.length === 0) return;
+      const next = pool[Math.floor(Math.random() * pool.length)];
+      state.bingo.called.push(next);
+      triggerSfx('pop', true);
+      renderAll();
+    }
+    function bingoHasLine() {
+      const b = state.bingo;
+      const ok = (r, c) => b.card[r][c] === 'FREE' || b.marked.has(`${r}-${c}`);
+      const idx = [0, 1, 2, 3, 4];
+      return idx.some((r) => idx.every((c) => ok(r, c)))
+        || idx.some((c) => idx.every((r) => ok(r, c)))
+        || idx.every((i) => ok(i, i))
+        || idx.every((i) => ok(i, 4 - i));
+    }
+    function toggleBingoCell(r, c) {
+      const b = state.bingo;
+      const cell = b.card[r][c];
+      // Only numbers the MC has called can be marked
+      if (cell === 'FREE' || !b.called.includes(cell) || b.claim) return;
+      const key = `${r}-${c}`;
+      if (b.marked.has(key)) b.marked.delete(key);
+      else b.marked.add(key);
+      withFocus(renderGuestTakeover);
+    }
+    function claimBingo() {
+      const b = state.bingo;
+      const t = COPY[state.lang];
+      if (b.claim || !bingoHasLine()) return;
+      b.claim = 'checking';
+      renderAll();
+      announce(t.bingoSent);
+      // Mock server check: every marked cell was already restricted to called numbers
+      setTimeout(() => {
+        b.claim = 'verified';
+        triggerSfx('fanfare', true);
+        fireConfetti(34);
+        renderAll();
+        announce(t.bingoOk);
+      }, 1400);
+    }
+    function votePoll(idx) {
+      if (state.poll.myVote !== null) return;
+      state.poll.myVote = idx;
+      state.poll.options[idx].votes += 1;
+      triggerSfx('pop', true);
+      renderAll();
+    }
+
+    /* ================= Renderers ================= */
+    function renderTopLabels() {
+      const t = COPY[state.lang];
+      document.querySelectorAll('[data-view-btn]').forEach((b) => { b.textContent = t.views[b.dataset.viewBtn]; });
+      document.querySelectorAll('[data-group]').forEach((g) => { g.setAttribute('aria-label', t.groups[g.dataset.group]); });
+      document.querySelectorAll('[data-emoji]').forEach((b) => { b.setAttribute('aria-label', t.reactions[b.dataset.emoji]); });
+      document.getElementById('lbl-proto-sub').textContent = t.protoSub;
+      document.getElementById('panel-mc').setAttribute('aria-label', t.mcTitle);
+      document.getElementById('panel-stage').setAttribute('aria-label', t.stageTitle);
+      document.getElementById('panel-guest').setAttribute('aria-label', t.guestTitle);
+      document.getElementById('reaction-dock').setAttribute('aria-label', t.reactionsLabel);
+      document.getElementById('guest-nav').setAttribute('aria-label', t.guestNav);
+      document.getElementById('lbl-mc-title').textContent = t.mcTitle;
+      document.getElementById('lbl-mc-online').textContent = t.online;
+      document.getElementById('lbl-stage-title').textContent = t.stageTitle;
+      document.getElementById('lbl-stage-scene').textContent = `${t.onAir}: ${t.scenes[state.scene]}`;
+      document.getElementById('lbl-join').textContent = t.joinCode;
+      document.getElementById('stage-scene-title').textContent = SCENE_TITLE[state.scene];
+      document.getElementById('lbl-checked').textContent = t.checkedIn;
+      document.getElementById('lbl-guest-title').textContent = t.guestTitle;
+      document.getElementById('lbl-guest-badge').textContent = `${t.scenes[state.scene]}`;
+      document.getElementById('stage-checkin-meta').textContent = t.checkinMeta;
+      document.getElementById('guest-sub-info').textContent = t.table4;
+    }
+
+    function renderModeration(t) {
+      const items = [
+        ...state.messages.map((m) => ({ kind: 'msg', id: m.id, status: m.status, title: m.author, sub: m.text })),
+        ...state.photos.map((p) => ({ kind: 'photo', id: p.id, status: p.status, title: `${t.photoLabel}: ${p.caption}`, sub: p.author, color: p.color })),
+      ];
+      // Pending first and never cut off; decided items fill up to 4 more rows
+      const pending = items.filter((i) => i.status === 'pending');
+      const rest = items.filter((i) => i.status !== 'pending').slice(0, 4);
+      const kindArg = (i) => (i.kind === 'photo' ? "'photo'" : "'msg'");
+      return [...pending, ...rest].map((i) => `
+        <div class="list-item">
+          ${i.kind === 'photo' ? `<div class="mod-thumb" style="background:${i.color};" aria-hidden="true">${ICONS.camera}</div>` : ''}
+          <div class="list-col">
+            <strong class="truncate">${esc(i.title)}</strong>
+            <span class="muted truncate">${esc(i.sub)}</span>
+          </div>
+          <div class="row" style="flex-wrap:nowrap;">
+            ${i.status === 'pending' ? `<span class="status status-pending">${t.status.pending}</span>
+              <button class="btn btn-sm btn-ok" onclick="modItem(${kindArg(i)},${i.id},'approved','approveLog')" aria-label="${t.approve}">${ICONS.check}</button>` : ''}
+            ${i.status === 'hidden'
+              ? `<span class="status status-hidden">${t.status.hidden}</span>
+                 <button class="btn btn-sm btn-ghost" onclick="modItem(${kindArg(i)},${i.id},'approved','restoreLog')" aria-label="${t.restore}">${ICONS.eye}</button>`
+              : `<button class="btn btn-sm btn-ghost" onclick="modItem(${kindArg(i)},${i.id},'hidden','hideLog')" aria-label="${t.hide}">${ICONS.eyeOff}</button>`}
+          </div>
+        </div>`).join('');
+    }
+
+    function renderMC() {
+      const t = COPY[state.lang];
+      const sceneDefs = [
+        ['wall', ICONS.wall], ['karaoke', ICONS.mic], ['draw', ICONS.gift], ['costume', ICONS.crown],
+        ['race', ICONS.zap], ['quiz', ICONS.help], ['bingo', ICONS.grid], ['poll', ICONS.bar],
+      ];
+      let contextHtml = '';
+      if (state.scene === 'wall') {
+        const pendingCount = [...state.messages, ...state.photos].filter((m) => m.status === 'pending').length;
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title">
+              <span>${t.moderation} (${pendingCount})</span>
+              <div class="row">
+                <button class="btn btn-sm ${state.wallMode === 'pre' ? 'btn-primary' : 'btn-ghost'}" ${pressed(state.wallMode === 'pre')} onclick="setWallMode('pre')">${t.preApprove}</button>
+                <button class="btn btn-sm ${state.wallMode === 'instant' ? 'btn-primary' : 'btn-ghost'}" ${pressed(state.wallMode === 'instant')} onclick="setWallMode('instant')">${t.instantMode}</button>
+              </div>
+            </div>
+            <button class="btn ${state.wallPanic ? 'btn-primary' : 'btn-danger'}" onclick="togglePanic()">${state.wallPanic ? ICONS.eye : ICONS.eyeOff}<span>${state.wallPanic ? t.resume : t.panic}</span></button>
+            <div class="list-group">${renderModeration(t)}</div>
+            <div class="log-box" aria-label="${t.modLogTitle}">${state.modLog.map((l) => `<div>• ${esc(l)}</div>`).join('') || `<div>${t.auditEmpty}</div>`}</div>
+          </div>`;
+      } else if (state.scene === 'karaoke') {
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.karaokeQueue} (${state.karaokeQueue.length})</span><button class="btn btn-sm btn-sec" onclick="skipSong()">${ICONS.skip}<span>${t.next}</span></button></div>
+            <div class="list-group">${state.karaokeQueue.map((q) => `
+              <div class="list-item">
+                <div class="list-col">
+                  <strong class="truncate">${esc(q.title)}</strong>
+                  <span class="muted">${esc(q.singer)} · ${q.table}${q.duet ? ` · ${t.duet}` : ''} · ${t.votes(q.votes)}</span>
+                </div>
+                ${q.status === 'pending' ? `<button class="btn btn-sm btn-ok" onclick="approveSong(${q.id})" aria-label="${t.approve}">${ICONS.check}</button>` : `<span class="status status-${q.status}">${t.status[q.status] || q.status}</span>`}
+              </div>
+            `).join('')}</div>
+          </div>`;
+      } else if (state.scene === 'draw') {
+        const d = state.luckyDraw;
+        const opt = (v, cur, label) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${label}</option>`;
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.drawControls}</span><span class="badge tabular">${t.drawn(d.usedNames.length)}</span></div>
+            <div class="row" style="align-items:flex-end;">
+              <label class="field">${t.poolLabel}
+                <select class="select" onchange="state.luckyDraw.pool=this.value">${opt('checked_in', d.pool, t.poolChecked)}${opt('all', d.pool, t.poolAll)}</select>
+              </label>
+              <label class="field">${t.modeLabel}
+                <select class="select" onchange="state.luckyDraw.mode=this.value">${opt('single', d.mode, t.modeSingle)}${opt('batch', d.mode, t.modeBatch)}</select>
+              </label>
+              <label class="field">${t.animLabel}
+                <select class="select" onchange="state.luckyDraw.anim=this.value;renderStage()">${opt('slot', d.anim, t.animSlot)}${opt('wheel', d.anim, t.animWheel)}${opt('card', d.anim, t.animCard)}</select>
+              </label>
+            </div>
+            ${d.slot === 'result' && d.winners.length ? `
+              <div class="list-item" style="background:var(--accent-primary);">
+                <div class="list-col"><span class="muted">${t.announce}</span><strong style="font-size:18px;">${d.winners.map((w) => `${w.name} · ${w.dept}`).join(', ')}</strong></div>
+              </div>` : ''}
+            <div class="row">
+              <button class="btn btn-primary" style="flex:1;" onclick="runLuckyDraw(false)" ${d.spinning ? 'disabled' : ''}>${ICONS.gift}<span>${t.drawBtn}</span></button>
+              <button class="btn btn-ghost" onclick="runLuckyDraw(true)" ${d.spinning || !d.winners.length ? 'disabled' : ''}>${ICONS.refresh}<span>${t.redrawBtn}</span></button>
+            </div>
+            <div class="log-box">${d.auditLog.map((l) => `<div>• ${l}</div>`).join('') || `<div>${t.auditEmpty}</div>`}</div>
+          </div>`;
+      } else if (state.scene === 'costume') {
+        const c = state.costume;
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.costumeControls}</span><span class="badge tabular">${c.revealStep}/3</span></div>
+            <div class="segmented" role="group" aria-label="${t.costumeControls}" style="align-self:flex-start;">
+              <button class="seg-btn ${!c.blind ? 'active' : ''}" ${pressed(!c.blind)} onclick="setBlind(false)">${t.scoresShown}</button>
+              <button class="seg-btn ${c.blind ? 'active' : ''}" ${pressed(c.blind)} onclick="setBlind(true)">${t.scoresHidden}</button>
+            </div>
+            <div class="row">
+              <button class="btn btn-hi" style="flex:1;" onclick="nextReveal()" ${c.revealStep >= 3 ? 'disabled' : ''}>${c.revealStep >= 3 ? ICONS.check : ICONS.crown}<span>${c.revealStep >= 3 ? t.revealDone : `${t.reveal} (${c.revealStep}/3)`}</span></button>
+              ${c.revealStep > 0 ? `<button class="btn btn-ghost" onclick="resetReveal()">${ICONS.refresh}<span>${t.resetReveal}</span></button>` : ''}
+            </div>
+          </div>`;
+      } else if (state.scene === 'race') {
+        const r = state.race;
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.raceControls}</span><span class="badge tabular" id="race-time-badge">${r.phase === 'countdown' ? r.countdown : `${r.timeLeft}s`}</span></div>
+            <button class="btn btn-primary" id="race-start-btn" onclick="startRace()" ${r.phase === 'countdown' || r.phase === 'running' ? 'disabled' : ''}>${ICONS.play}<span>${t.startRace}</span></button>
+          </div>`;
+      } else if (state.scene === 'quiz') {
+        const answered = state.quiz.counts.reduce((a, b) => a + b, 0);
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.quizControls}</span><span class="badge tabular">${t.answeredN(answered)}</span></div>
+            <button class="btn btn-hi" ${pressed(state.quiz.showAnswer)} onclick="toggleQuizAnswer()">${ICONS.check}<span>${state.quiz.showAnswer ? t.hideAnswer : t.revealAnswer}</span></button>
+          </div>`;
+      } else if (state.scene === 'bingo') {
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.bingoControls}</span><span class="badge tabular">${t.calledN(state.bingo.called.length)}</span></div>
+            <button class="btn btn-primary" onclick="drawBingoNumber()">${ICONS.grid}<span>${t.drawNumber}</span></button>
+          </div>`;
+      } else if (state.scene === 'poll') {
+        contextHtml = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.pollTitle}</span></div>
+            <div class="muted">${L(state.poll.question)}</div>
+          </div>`;
+      }
+
+      document.getElementById('mc-body').innerHTML = `
+        <div class="section-card">
+          <div class="section-title">
+            <span>${t.sceneSwitcher}</span>
+            ${state.prevScene && state.prevScene !== state.scene ? `<button class="btn btn-sm btn-ghost" onclick="setScene('${state.prevScene}')">${ICONS.back}<span>${t.backTo} ${t.scenes[state.prevScene]}</span></button>` : ''}
+          </div>
+          <div class="scene-grid">
+            ${sceneDefs.map(([id, icon]) => `
+              <button class="scene-btn ${state.scene === id ? 'active' : ''} ${state.armedScene === id ? 'armed' : ''}" ${pressed(state.scene === id)} onclick="pickScene('${id}')">
+                ${icon}<span>${state.armedScene === id ? t.armTake : t.scenes[id]}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-title">
+            <span>${t.soundboard}</span>
+            <div class="row">
+              <button class="btn btn-sm ${state.soundMode === 'local' ? 'btn-primary' : 'btn-ghost'}" ${pressed(state.soundMode === 'local')} onclick="toggleSoundMode('local')">${t.localMode}</button>
+              <button class="btn btn-sm ${state.soundMode === 'stage' ? 'btn-primary' : 'btn-ghost'}" ${pressed(state.soundMode === 'stage')} onclick="toggleSoundMode('stage')">${t.stageMode}</button>
+            </div>
+          </div>
+          <div class="sfx-grid">
+            ${SFX_LIST.map((s) => `
+              <button class="sfx-pad" data-cat="${s.cat}" data-sfx="${s.id}" onclick="triggerSfx('${s.id}')" aria-keyshortcuts="${s.key}">
+                <span class="hotkey" aria-hidden="true">${s.key}</span>
+                ${ICONS.volume}
+                <span class="sfx-label">${L(s.label)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <div class="sfx-legend">
+            ${Object.entries(t.sfxLegend).map(([cat, label]) => `<span><i data-cat="${cat}"></i>${label}</span>`).join('')}
+          </div>
+          <div class="sfx-controls">
+            <button class="btn btn-danger" onclick="stopAllAudio()">${ICONS.stop}<span>${t.stopAll}</span></button>
+            <input id="volume-range" type="range" min="0" max="1" step="0.05" value="${state.volume}" oninput="state.volume=Number(this.value);document.getElementById('volume-val').textContent=Math.round(this.value*100)+'%'" style="flex:1;" aria-label="${t.volume}" />
+            <span class="muted tabular" id="volume-val">${Math.round(state.volume * 100)}%</span>
+          </div>
+        </div>
+
+        ${contextHtml}
+      `;
+    }
+
+    function renderStageFooter() {
+      const t = COPY[state.lang];
+      const playing = state.karaokeQueue.find((q) => q.status === 'playing');
+      const next = state.karaokeQueue.find((q) => q.status === 'approved');
+      document.getElementById('stage-ticker').innerHTML = playing
+        ? `<div class="ticker-item"><b>${t.nowSinging}</b><span>${esc(playing.title)} — ${esc(playing.singer)}</span></div>${next ? `<div class="ticker-item"><b>${t.upNext}</b><span>${esc(next.title)}</span></div>` : ''}`
+        : `<div class="ticker-item"><span>${t.joinPrompt}</span></div>`;
+      document.getElementById('stage-sound-mode').textContent = state.soundMode === 'stage' ? t.stageMode : t.localMode;
+    }
+
+    function costumePhoto(x, extra = '') {
+      return `<div class="costume-photo ${extra}" style="background:${x.color};" role="img" aria-label="${x.name}, ${x.theme}">${PERSON}</div>`;
+    }
+
+    function renderStage() {
+      const t = COPY[state.lang];
+      const center = document.getElementById('stage-center');
+      const d = state.luckyDraw;
+      const c = state.costume;
+      document.getElementById('stage-canvas').classList.toggle('peak',
+        (state.scene === 'draw' && (d.spinning || d.slot === 'result')) || (state.scene === 'costume' && c.revealStep > 0));
+      if (state.scene === 'wall') {
+        const msgs = state.messages.filter((m) => m.status === 'approved');
+        const photos = state.photos.filter((p) => p.status === 'approved');
+        center.innerHTML = state.wallPanic
+          ? `<div class="wall-paused">${t.wallPaused}</div>`
+          : `
+          <div class="wall-grid">
+            <div class="wall-msg-list">
+              ${msgs.map((m) => `
+                <div class="wall-card">
+                  <div class="wall-author">${esc(m.author)}</div>
+                  <div class="wall-text">${esc(m.text)}</div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="photo-grid">
+              ${photos.slice(0, 2).map((p) => `
+                <div class="photo-tile">
+                  <div class="photo-art" style="background:${p.color};">${ICONS.camera}</div>
+                  <div class="photo-cap"><strong>${esc(p.caption)}</strong>${esc(p.author)}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      } else if (state.scene === 'karaoke') {
+        const playing = state.karaokeQueue.find((q) => q.status === 'playing');
+        const queue = state.karaokeQueue.filter((q) => q.status !== 'playing');
+        center.innerHTML = `
+          <div class="karaoke-stage">
+            <div class="yt-mock">
+              <div class="row" style="justify-content:space-between;">
+                <span class="badge badge-accent">${t.nowSingingBadge}</span>
+                <span class="badge badge-sec">${t.autoPlayer}</span>
+              </div>
+              <div>
+                <div class="singer-line">${playing ? `${esc(playing.singer)} · ${playing.table}` : t.queueEmpty}</div>
+                <div class="lyric-line">${playing ? esc(playing.title) : t.requestViaQr}</div>
+              </div>
+              <div>
+                <div class="prog-track"><div class="prog-fill" style="width:${state.karaokeProgress}%;"></div></div>
+                <div class="row" style="justify-content:space-between;margin-top:4px;">
+                  <span class="muted tabular">01:${String(Math.floor(state.karaokeProgress * 0.59)).padStart(2, '0')}</span>
+                  <span class="muted tabular">03:45</span>
+                </div>
+              </div>
+            </div>
+            <div class="queue-col">
+              <div class="queue-head"><span>${t.upNext}</span><span class="badge tabular">${queue.length}</span></div>
+              ${queue.map((q, i) => `
+                <div class="list-item">
+                  <div class="list-col">
+                    <strong class="truncate"><span class="tabular" style="color:var(--color-ink-muted);">${i + 1}</span>&nbsp; ${esc(q.title)}</strong>
+                    <span class="muted">${esc(q.singer)} · ${q.table}</span>
+                  </div>
+                  <span class="badge badge-hi tabular">${q.votes}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      } else if (state.scene === 'draw') {
+        const showResult = !d.spinning && d.slot === 'result' && d.winners.length > 0;
+        const single = showResult && d.winners.length === 1 ? d.winners[0] : null;
+        const slotCard = `
+          <div class="slot-display">
+            <div class="prize-name">${d.prize}</div>
+            <div class="display winner-big" id="slot-live-text">${slotText(d, t)}</div>
+            ${single ? `<div class="winner-sub">${single.dept} · ${t.comeUp}</div>` : ''}
+          </div>`;
+        let visual = slotCard;
+        let prizeAbove = false;
+        if (d.anim === 'card' && showResult) {
+          prizeAbove = true;
+          visual = `<div class="batch-chips">${d.winners.map((w) => `<div class="winner-card-chip">${w.name} <span class="muted">${w.dept}</span></div>`).join('')}</div>`;
+        } else if (d.anim === 'wheel' && !showResult && d.slot !== 'none') {
+          prizeAbove = true;
+          visual = `<div class="wheel-wrap"><div class="wheel-pointer" aria-hidden="true"></div><div class="wheel-ring" style="transform:rotate(${d.wheelDeg}deg);"><div class="wheel-core">SPIN</div></div></div>`;
+        }
+        center.innerHTML = `
+          <div class="draw-box">
+            ${prizeAbove ? `<div class="prize-name">${d.prize}</div>` : ''}
+            ${visual}
+            ${showResult && d.winners.length > 1 && d.anim !== 'card' ? `<div class="batch-chips">${d.winners.map((w) => `<div class="winner-card-chip">${w.name} <span class="muted">${w.dept}</span></div>`).join('')}</div>` : ''}
+          </div>`;
+      } else if (state.scene === 'costume') {
+        const sorted = [...c.contestants].sort((a, b) => b.votes - a.votes);
+        const col = (x, rank, badgeCls) => `
+          <div class="podium-col podium-${rank}">
+            <span class="badge ${badgeCls}">${rank === 1 ? t.winner1 : `#${rank}`}</span>
+            ${costumePhoto(x)}
+            <strong>${x.name}</strong>
+            <span class="muted">${x.theme}</span>
+            <span class="podium-score tabular">${t.votes(x.votes)}</span>
+          </div>`;
+        if (c.revealStep > 0) {
+          center.innerHTML = `
+            <div class="podium">
+              ${c.revealStep >= 2 ? col(sorted[1], 2, 'badge-sec') : ''}
+              ${c.revealStep >= 3 ? col(sorted[0], 1, 'badge-accent') : ''}
+              ${c.revealStep >= 1 ? col(sorted[2], 3, 'badge-hi') : ''}
+            </div>`;
+        } else {
+          center.innerHTML = `
+            <div class="contestant-grid">
+              ${c.contestants.map((x) => `
+                <div class="contestant-card">
+                  ${costumePhoto(x)}
+                  <strong>${x.name}</strong>
+                  <span class="muted">${x.theme}</span>
+                  <span class="badge badge-hi tabular">${c.blind ? '???' : t.votes(x.votes)}</span>
+                </div>
+              `).join('')}
+            </div>`;
+        }
+      } else if (state.scene === 'race') {
+        const r = state.race;
+        center.innerHTML = `
+          <div class="stage-stack">
+            <div class="row" style="justify-content:space-between;align-items:flex-end;">
+              <span class="display" style="font-size:5cqw;">Shake / Tap Race</span>
+              <span class="display race-timer tabular">${r.phase === 'countdown' ? r.countdown : `${r.timeLeft}s`}</span>
+            </div>
+            <div class="race-bars">
+              ${r.teams.map((tm) => `
+                <div class="race-row">
+                  <strong>${tm.name}</strong>
+                  <div class="race-track"><div class="race-fill" style="width:${tm.score}%;background:${tm.color};"></div></div>
+                  <span class="tabular" style="font-weight:700;">${tm.score}%</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>`;
+      } else if (state.scene === 'quiz') {
+        const q = state.quiz;
+        const total = q.counts.reduce((a, b) => a + b, 0) || 1;
+        const colors = ['#ffd731', '#55db9c', '#e9ccff', '#4da2ff'];
+        // No live percentages before the reveal: they would hand the answer to the room
+        center.innerHTML = q.showAnswer ? `
+          <div class="stage-stack">
+            <div class="stage-question">${L(q.question)}</div>
+            <div class="race-bars">
+              ${q.options.map((opt, i) => {
+                const pct = Math.round((q.counts[i] / total) * 100);
+                const right = i === q.correct;
+                return `<div class="race-row" style="opacity:${right ? 1 : 0.55};"><strong>${'ABCD'[i]} ${L(opt)}${right ? ' ✓' : ''}</strong><div class="race-track"><div class="race-fill" style="width:${pct}%;background:${right ? 'var(--success)' : colors[i]};"></div></div><span class="tabular">${pct}%</span></div>`;
+              }).join('')}
+            </div>
+            <div class="leader-row">${QUIZ_LEADERS.map(([n, s], i) => `<div class="winner-card-chip">${i + 1}. ${n} <span class="muted tabular">${s.toLocaleString()}</span></div>`).join('')}</div>
+          </div>` : `
+          <div class="stage-stack">
+            <div class="stage-question">${L(q.question)}</div>
+            <div class="quiz-tiles">
+              ${q.options.map((opt, i) => `<div class="quiz-tile" style="background:${colors[i]};"><b>${'ABCD'[i]}</b><span>${L(opt)}</span></div>`).join('')}
+            </div>
+            <div class="muted tabular" style="text-align:center;">${t.answeredN(total)}</div>
+          </div>`;
+      } else if (state.scene === 'bingo') {
+        const b = state.bingo;
+        const latest = b.called[b.called.length - 1];
+        const badge = b.claim === 'verified' ? t.bingoVerified : b.claim === 'checking' ? t.bingoChecking : t.bingoLive;
+        center.innerHTML = `
+          <div class="stage-stack" style="align-items:center;">
+            <span class="badge ${b.claim === 'verified' ? 'badge-success' : 'badge-accent'}">${badge}</span>
+            <div class="bingo-nums">
+              ${b.called.map((n) => `<div class="bingo-ball tabular ${n === latest ? 'latest' : ''}">${n}</div>`).join('')}
+            </div>
+          </div>`;
+      } else if (state.scene === 'poll') {
+        const total = state.poll.options.reduce((a, b) => a + b.votes, 0) || 1;
+        center.innerHTML = `
+          <div class="stage-stack">
+            <div class="stage-question">${L(state.poll.question)}</div>
+            <div class="race-bars">
+              ${state.poll.options.map((o, i) => {
+                const pct = Math.round((o.votes / total) * 100);
+                const col = ['#ffd731', '#55db9c', '#e9ccff'][i];
+                return `<div class="race-row"><strong>${L(o.label)}</strong><div class="race-track"><div class="race-fill" style="width:${pct}%;background:${col};"></div></div><span class="tabular">${pct}%</span></div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }
+      renderStageFooter();
+    }
+
+    function renderGuest() {
+      const t = COPY[state.lang];
+      const navDefs = [
+        ['wall', ICONS.wall], ['karaoke', ICONS.mic], ['costume', ICONS.crown], ['info', ICONS.info],
+      ];
+      document.getElementById('guest-nav').innerHTML = navDefs.map(([id, icon]) => `
+        <button class="nav-btn ${state.guestTab === id ? 'active' : ''}" ${state.guestTab === id ? 'aria-current="page"' : ''} onclick="setGuestTab('${id}')">
+          ${icon}<span>${t.tabs[id]}</span>
+        </button>
+      `).join('');
+
+      const body = document.getElementById('guest-body');
+      if (state.guestTab === 'wall') {
+        // Guests see approved posts plus their own (with status); never other people's pending posts
+        const feed = [
+          ...state.photos.filter((p) => p.mine).map((p) => ({ author: p.author, text: `${t.photoLabel}: ${p.caption}`, status: p.status })),
+          ...state.messages.filter((m) => m.status === 'approved' || m.mine),
+        ].slice(0, 5);
+        body.innerHTML = `
+          <form onsubmit="submitWallMsg(event)" class="section-card">
+            <label class="section-title" for="guest-wall-input"><span>${t.sendToScreen}</span></label>
+            <input id="guest-wall-input" class="input" placeholder="${t.wallPlaceholder}" />
+            ${state.wallMode === 'pre' ? `<span class="muted">${t.reviewNote}</span>` : ''}
+            <div class="row">
+              <button type="submit" class="btn btn-primary touch" style="flex:1;">${ICONS.plus}<span>${t.postWall}</span></button>
+              <button type="button" class="btn btn-sec touch" onclick="addSamplePhoto()">${ICONS.camera}<span>${t.postPhoto}</span></button>
+            </div>
+          </form>
+          <div class="guest-feed-label">${t.latestPosts}</div>
+          <div class="list-group">${feed.map((m) => `
+            <div class="list-item" style="align-items:flex-start;">
+              <div class="list-col"><strong>${esc(m.author)}</strong><span class="muted">${esc(m.text)}</span></div>
+              <span class="status status-${m.status}">${t.status[m.status]}</span>
+            </div>
+          `).join('')}</div>`;
+      } else if (state.guestTab === 'karaoke') {
+        body.innerHTML = `
+          <form onsubmit="requestSong(event)" class="section-card">
+            <label class="section-title" for="guest-song-input"><span>${t.requestTitle}</span></label>
+            <input id="guest-song-input" class="input" placeholder="${t.songPlaceholder}" />
+            <label class="row" style="min-height:44px;font-size:14px;cursor:pointer;">
+              <input id="guest-duet-chk" type="checkbox" style="width:22px;height:22px;accent-color:#000;" />
+              <span>${t.duetPartner}</span>
+            </label>
+            <button type="submit" class="btn btn-primary touch">${ICONS.plus}<span>${t.addSong}</span></button>
+          </form>
+          <div class="guest-feed-label">${t.queue}</div>
+          <div class="list-group">${state.karaokeQueue.map((q) => `
+            <div class="list-item">
+              <div class="list-col">
+                <strong class="truncate">${esc(q.title)}</strong>
+                <span class="muted">${esc(q.singer)} · ${q.table}${q.duet ? ` · ${t.duet}` : ''}</span>
+              </div>
+              <button class="btn btn-ghost touch" onclick="upvoteSong(${q.id})" aria-label="${t.upvote}: ${esc(q.title)}">${ICONS.upvote}<span class="tabular">${q.votes}</span></button>
+            </div>
+          `).join('')}</div>`;
+      } else if (state.guestTab === 'costume') {
+        body.innerHTML = `
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:16px;">${t.bestDressed}</strong>
+            <span class="badge badge-hi tabular">${t.votesLeft(state.costume.quotaLeft)}</span>
+          </div>
+          <div class="list-group">${state.costume.contestants.map((c) => {
+            const voted = state.costume.votedIds.includes(c.id);
+            return `
+              <div class="list-item">
+                <div class="row" style="min-width:0;flex:1;flex-wrap:nowrap;">
+                  ${costumePhoto(c, 'guest-thumb')}
+                  <div class="list-col"><strong class="truncate">${c.name}</strong><span class="muted">${c.theme}</span></div>
+                </div>
+                <button class="btn touch ${voted ? 'btn-ghost' : 'btn-primary'}" ${voted || state.costume.quotaLeft <= 0 ? 'disabled' : ''} ${pressed(voted)} onclick="voteCostume(${c.id})">${voted ? t.voted : t.vote}</button>
+              </div>`;
+          }).join('')}</div>`;
+      } else {
+        body.innerHTML = `
+          <div class="section-card">
+            <div class="section-title"><span>${t.eventInfo}</span></div>
+            <strong>TAN ANNUAL PARTY 2026</strong>
+            ${t.infoLines.map((l) => `<span class="muted">${l}</span>`).join('')}
+          </div>`;
+      }
+      renderGuestTakeover();
+    }
+
+    let takeoverOpen = false;
+    function setGuestInert(on) {
+      ['guest-body', 'reaction-dock', 'guest-nav'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.inert = on;
+      });
+    }
+    function renderGuestTakeover() {
+      const host = document.getElementById('takeover-host');
+      const rejoin = document.getElementById('rejoin-host');
+      const t = COPY[state.lang];
+      const live = LIVE_SCENES.includes(state.scene);
+      // A live game stays one tap away after Minimize
+      rejoin.innerHTML = live && state.takeoverDismissed
+        ? `<button class="rejoin-bar" id="rejoin-btn" onclick="rejoinGame()"><span><span class="badge">${t.liveGame}</span>&nbsp; ${t.scenes[state.scene]}</span><span>${t.rejoin}</span></button>`
+        : '';
+      if (!live || state.takeoverDismissed) {
+        host.innerHTML = '';
+        setGuestInert(false);
+        takeoverOpen = false;
+        return;
+      }
+      let content = '';
+      if (state.scene === 'race') {
+        const r = state.race;
+        const me = r.teams[0].score;
+        let pad;
+        if (r.phase === 'running') {
+          pad = `<div class="race-clock tabular" aria-live="off">${r.timeLeft}s</div>
+            <button class="shake-pad" onclick="tapRace()">${ICONS.zap}<strong style="font-size:20px;">${t.tapMe}</strong><span class="tabular">${me}%</span></button>`;
+        } else if (r.phase === 'countdown') {
+          pad = `<button class="shake-pad" disabled><strong style="font-size:20px;">${t.raceGetReady}</strong><span class="tabular">${r.countdown}</span></button>`;
+        } else if (r.phase === 'done') {
+          pad = `<button class="shake-pad" disabled><strong style="font-size:20px;">${t.raceDone}</strong><span class="tabular">${me}%</span></button>`;
+        } else {
+          pad = `<button class="shake-pad" disabled>${ICONS.zap}<strong style="font-size:20px;">${t.raceWait}</strong></button>`;
+        }
+        content = `<div class="muted" style="text-align:center;">${t.team}: ENG (T1)</div>${pad}`;
+      } else if (state.scene === 'quiz') {
+        const q = state.quiz;
+        const colors = ['#ffd731', '#55db9c', '#e9ccff', '#4da2ff'];
+        let result = '';
+        if (q.showAnswer && q.answered !== null) {
+          const right = q.answered === q.correct;
+          result = `<div class="result-card" style="background:${right ? 'var(--success)' : '#e9ccff'};">
+            <strong style="font-size:20px;">${right ? t.correct : t.wrong}</strong>
+            ${right ? `<span>${t.points(850)}</span>` : `<span>${t.answerWas(L(q.options[q.correct]))}</span>`}
+            <span>${t.rank(right ? 3 : 41)}</span>
+          </div>`;
+        } else if (q.answered !== null) {
+          result = `<span class="badge badge-success">${t.answerLocked}</span>`;
+        }
+        content = `
+          <strong style="font-size:15px;">${L(q.question)}</strong>
+          <div class="quiz-grid">
+            ${q.options.map((o, i) => `
+              <button class="quiz-opt" style="background:${colors[i]};${q.answered !== null && q.answered !== i ? 'outline:0;filter:saturate(0.35);' : 'outline:3px solid #fff;outline-offset:-6px;'}" ${pressed(q.answered === i)} ${q.answered !== null || q.showAnswer ? 'disabled' : ''} onclick="answerQuiz(${i})"><b style="display:block;font-family:var(--font-display);font-size:22px;">${'ABCD'[i]}</b>${L(o)}</button>
+            `).join('')}
+          </div>
+          ${result}`;
+      } else if (state.scene === 'bingo') {
+        const b = state.bingo;
+        const hasLine = bingoHasLine();
+        const label = b.claim === 'verified' ? t.bingoOk : b.claim === 'checking' ? t.bingoSent : hasLine ? t.claimBingo : t.claimNeedLine;
+        content = `
+          <div class="row" style="justify-content:space-between;"><span class="muted">${t.latest}: <strong>${b.called[b.called.length - 1]}</strong></span><span class="badge">${t.card}</span></div>
+          <div class="bingo-grid">
+            ${b.card.map((row, r) => row.map((cell, c) => {
+              const marked = b.marked.has(`${r}-${c}`);
+              const called = cell === 'FREE' || b.called.includes(cell);
+              return `<button class="bingo-cell tabular ${marked ? 'marked' : ''} ${called && cell !== 'FREE' ? 'called' : ''}" ${pressed(marked || cell === 'FREE')} ${!called || cell === 'FREE' ? 'disabled' : ''} aria-label="${cell === 'FREE' ? 'FREE' : `${cell}${called ? `, ${t.calledLabel}` : ''}`}" onclick="toggleBingoCell(${r},${c})">${cell}</button>`;
+            }).join('')).join('')}
+          </div>
+          <button class="btn btn-hi touch" onclick="claimBingo()" ${!hasLine || b.claim ? 'disabled' : ''}>${ICONS.crown}<span>${label}</span></button>`;
+      } else if (state.scene === 'poll') {
+        const voted = state.poll.myVote !== null;
+        content = `
+          <strong style="font-size:15px;">${L(state.poll.question)}</strong>
+          ${state.poll.options.map((o, i) => `
+            <button class="btn touch ${state.poll.myVote === i ? 'btn-hi' : 'btn-ghost'}" style="justify-content:space-between;" ${pressed(state.poll.myVote === i)} onclick="votePoll(${i})">
+              <span>${L(o.label)}</span>${voted ? `<span class="tabular">${o.votes}</span>` : ''}
+            </button>
+          `).join('')}`;
+      }
+      host.innerHTML = `
+        <div class="takeover-sheet" role="dialog" aria-modal="true" aria-labelledby="takeover-title">
+          <div class="row" style="justify-content:space-between;">
+            <span class="badge badge-accent" id="takeover-title" tabindex="-1">${t.liveGame} • ${t.scenes[state.scene]}</span>
+            <button class="btn btn-ghost" onclick="minimizeTakeover()">${t.dismiss}</button>
+          </div>
+          ${content}
+        </div>`;
+      setGuestInert(true);
+      if (!takeoverOpen) {
+        takeoverOpen = true;
+        announce(`${t.liveGame}: ${t.scenes[state.scene]}`);
+        if (state.view === 'guest') document.getElementById('takeover-title').focus({ preventScroll: true });
+      }
+    }
+
+    function renderAll() {
+      withFocus(() => {
+        renderTopLabels();
+        renderMC();
+        renderStage();
+        renderGuest();
+      });
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const found = SFX_LIST.find((s) => s.key === e.key);
+      if (found) triggerSfx(found.id);
+    });
+
+    setInterval(() => {
+      if (state.scene === 'karaoke') {
+        state.karaokeProgress = (state.karaokeProgress + 2) % 100;
+        const bar = document.querySelector('.prog-fill');
+        if (bar) bar.style.width = `${state.karaokeProgress}%`;
+      }
+    }, 1000);
+
+    document.documentElement.lang = state.lang;
+    syncPressed('data-view-btn', state.view);
+    syncPressed('data-theme-btn', state.theme);
+    syncPressed('data-lang-btn', state.lang);
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { getPlatformProxy } from "wrangler";
+import type { EventRoomPort } from "../src/application/ports/event-room.port.js";
+import { createApp } from "../src/presentation/app.js";
+import type { ApiBindings } from "../src/presentation/env.js";
+
+/** Runs the real routes and repositories against a throwaway local D1; only the room is faked. */
+const attempts = new Map<string, number>();
+const room: EventRoomPort = {
+  publishDraw: vi.fn(async () => undefined),
+  publishVote: vi.fn(async () => undefined),
+  publishCounts: vi.fn(async () => undefined),
+  disconnectControl: vi.fn(async () => undefined),
+  allowAttempt: async (_event, key, limit) => {
+    const used = attempts.get(key) ?? 0;
+    attempts.set(key, used + 1);
+    return used < limit;
+  },
+  refundAttempt: async (_event, key) => void attempts.set(key, (attempts.get(key) ?? 1) - 1),
+  connect: async () => new Response(null)
+};
+const app = createApp({ room });
+let env: ApiBindings;
+let dispose: () => Promise<void>;
+
+class Browser {
+  private cookies = new Map<string, string>();
+
+  async call(method: string, path: string, body?: unknown, status = 200) {
+    const response = await app.request(
+      `http://localhost:3100${path}`,
+      {
+        method,
+        headers: {
+          "content-type": "application/json",
+          origin: "http://localhost:3100",
+          cookie: [...this.cookies].map(([k, v]) => `${k}=${v}`).join("; ")
+        },
+        ...(body === undefined ? {} : { body: body instanceof Uint8Array ? body : JSON.stringify(body) })
+      },
+      env
+    );
+    for (const [header, cookie] of response.headers) {
+      if (header !== "set-cookie") continue;
+      const [, name, value] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
+      if (name) this.cookies.set(name, value ?? "");
+    }
+    const json = JSON.parse(await response.text());
+    expect(response.status, JSON.stringify(json)).toBe(status);
+    return json;
+  }
+}
+
+async function organizerWithEvent(settings: object = {}) {
+  const browser = new Browser();
+  const email = `${crypto.randomUUID()}@example.test`;
+  await browser.call("POST", "/api/auth/sign-up/email", { name: "Org", email, password: "test-pass-1234" });
+  const name = { th: "งานปีใหม่", en: "New Year" };
+  const event = await browser.call("POST", "/v1/events", { name, ...settings }, 201);
+  return { browser, event, base: `/v1/events/${event.id}`, join: `/v1/join/${event.code}` };
+}
+
+const tv = (quantity: number, pool = "ALL") => ({ name: { th: "ทีวี", en: "TV" }, quantity, pool });
+const people = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `Guest ${i}`, code: `G${i}` }));
+
+beforeAll(async () => {
+  const proxy = await getPlatformProxy<ApiBindings>({ persist: false });
+  dispose = proxy.dispose;
+  env = {
+    DB: proxy.env.DB,
+    EVENT_ROOMS: proxy.env.EVENT_ROOMS,
+    PHOTOS: proxy.env.PHOTOS,
+    BETTER_AUTH_URL: "http://localhost:3100",
+    BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret"
+  };
+  const dir = fileURLToPath(new URL("../../../packages/db/migrations/", import.meta.url).href);
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort()) {
+    for (const statement of fs.readFileSync(dir + file, "utf8").split("--> statement-breakpoint")) {
+      await env.DB.prepare(statement).run();
+    }
+  }
+}, 30_000);
+afterAll(() => dispose());
+
+describe("access", () => {
+  it("keeps one organizer out of another's event", async () => {
+    const mine = await organizerWithEvent();
+    const other = await organizerWithEvent();
+    await other.browser.call("GET", mine.base, undefined, 403);
+    await other.browser.call("GET", `${mine.base}/guests`, undefined, 403);
+    await new Browser().call("GET", "/v1/events", undefined, 401);
+  });
+
+  it("scopes staff PINs by role and revokes them when replaced", async () => {
+    const { browser, base, join } = await organizerWithEvent();
+    const { pin } = await browser.call("POST", `${base}/pins/CHECKIN`, {}, 201);
+    const staff = new Browser();
+    await staff.call("POST", `${join}/staff-login`, { pin });
+    await staff.call("GET", `${base}/guests`);
+    await staff.call("POST", `${base}/prizes`, tv(1), 403);
+    await browser.call("POST", `${base}/pins/CHECKIN`, {}, 201);
+    await staff.call("GET", `${base}/guests`, undefined, 403);
+  });
+
+  it("locks PIN guessing after ten wrong tries", async () => {
+    const { join } = await organizerWithEvent();
+    attempts.clear();
+    for (let i = 0; i < 10; i++) {
+      await new Browser().call("POST", `${join}/staff-login`, { pin: "000000" }, 401);
+    }
+    await new Browser().call("POST", `${join}/staff-login`, { pin: "000000" }, 429);
+    attempts.clear();
+  });
+});
+
+describe("guests", () => {
+  it("imports idempotently, updating people by code", async () => {
+    const { browser, base } = await organizerWithEvent();
+    const rows = [{ name: "May", code: "E1" }, { name: "Ann", department: "HR" }];
+    await browser.call("POST", `${base}/guests/import`, { rows });
+    rows[0] = { name: "May S.", code: "E1" };
+    expect(await browser.call("POST", `${base}/guests/import`, { rows })).toEqual({ received: 2, total: 2 });
+    const names = (await browser.call("GET", `${base}/guests`)).map((g: { name: string }) => g.name);
+    expect(names).toEqual(["Ann", "May S."]);
+  });
+
+  it("binds a guest to the first device until the desk resets it", async () => {
+    const { browser, base, join } = await organizerWithEvent({ checkinMode: "CODE" });
+    await browser.call("POST", `${base}/guests/import`, { rows: people(1) });
+    const phone = new Browser();
+    await phone.call("POST", `${join}/join`, { mode: "CODE", code: "g0" }, 201);
+    const me = await phone.call("GET", `${base}/me`);
+    expect(me.guest.checkedInAt).not.toBeNull();
+
+    const second = new Browser();
+    await second.call("POST", `${join}/join`, { mode: "CODE", code: "G0" }, 409);
+    await browser.call("DELETE", `${base}/guests/${me.guest.id}/device`);
+    await phone.call("GET", `${base}/me`, undefined, 403);
+    await second.call("POST", `${join}/join`, { mode: "CODE", code: "G0" }, 201);
+  });
+
+  it("shows a visitor the event and only a short name search", async () => {
+    const { browser, event, base, join } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(12) });
+    const visitor = new Browser();
+    expect((await visitor.call("GET", join)).id).toBe(event.id);
+    expect(await visitor.call("GET", `${join}/guests?q=g`)).toEqual([]);
+    const found = await visitor.call("GET", `${join}/guests?q=guest`);
+    expect(found).toHaveLength(8);
+    expect(Object.keys(found[0]).sort()).toEqual(["department", "id", "name"]);
+    await visitor.call("GET", "/v1/join/ZZZZZZ", undefined, 404);
+  });
+
+  it("refuses open join unless the event allows it", async () => {
+    const { join } = await organizerWithEvent();
+    await new Browser().call("POST", `${join}/join`, { mode: "OPEN", name: "X" }, 403);
+  });
+});
+
+describe("lucky draw", () => {
+  it("never draws a guest twice and stops when the prize runs out", async () => {
+    const { browser, base } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(12) });
+    const { id: prizeId } = await browser.call("POST", `${base}/prizes`, tv(10), 201);
+    const run = (count: number, status = 201) =>
+      browser.call("POST", `${base}/draws`, { prizeId, count, animation: "SLOT" }, status);
+    const winners = [...(await run(7)).winners, ...(await run(10)).winners];
+    expect(new Set(winners.map((w) => w.guestId)).size).toBe(10);
+    expect((await run(1, 409)).code).toBe("PRIZE_EXHAUSTED");
+  });
+
+  it("only draws checked-in guests by default", async () => {
+    const { browser, base } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(3) });
+    const { id: prizeId } = await browser.call("POST", `${base}/prizes`, tv(3, "CHECKED_IN"), 201);
+    const draw = { prizeId, count: 3, animation: "WHEEL" };
+    expect((await browser.call("POST", `${base}/draws`, draw, 409)).code).toBe("NO_CANDIDATES");
+    const [guest] = await browser.call("GET", `${base}/guests`);
+    await browser.call("PUT", `${base}/guests/${guest.id}/checkin`, { checkedIn: true });
+    const { winners } = await browser.call("POST", `${base}/draws`, draw, 201);
+    expect(winners.map((w: { guestId: string }) => w.guestId)).toEqual([guest.id]);
+  });
+
+  it("does not over-award when two consoles draw at once", async () => {
+    const { browser, base } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(40) });
+    const { id: prizeId } = await browser.call("POST", `${base}/prizes`, tv(1), 201);
+    const responses = await Promise.allSettled(
+      [1, 2, 3].map(() => browser.call("POST", `${base}/draws`, { prizeId, count: 1, animation: "CARD" }, 201))
+    );
+    expect(responses.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect((await browser.call("GET", `${base}/draws`)).winners).toHaveLength(1);
+  });
+
+  it("replaces a no-show, records it, and never draws them again", async () => {
+    const { browser, base } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(2) });
+    const { id: prizeId } = await browser.call("POST", `${base}/prizes`, tv(1), 201);
+    const first = await browser.call("POST", `${base}/draws`, { prizeId, count: 1, animation: "SLOT" }, 201);
+    const redraw = (id: string, status = 200) =>
+      browser.call("POST", `${base}/winners/${id}/redraw`, { reason: "NO_SHOW", animation: "SLOT" }, status);
+    const { result } = await redraw(first.winners[0].id);
+    expect(result.winners[0].guestId).not.toBe(first.winners[0].guestId);
+    await redraw(first.winners[0].id, 404);
+    // Nobody is left: the forfeit still counts, with no replacement
+    expect((await redraw(result.winners[0].id)).result).toBeNull();
+    const { audit } = await browser.call("GET", `${base}/draws`);
+    expect(audit.map((a: { action: string }) => a.action)).toEqual(["FORFEIT", "DRAW", "FORFEIT", "DRAW"]);
+    await browser.call("DELETE", `${base}/prizes/${prizeId}`, undefined, 409);
+  });
+});
+
+describe("costume vote", () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+  async function contestWith(guestCount: number, category: object = {}) {
+    const { browser, base, join } = await organizerWithEvent({ checkinMode: "CODE" });
+    await browser.call("POST", `${base}/guests/import`, { rows: people(guestCount) });
+    const phones = await Promise.all(
+      people(guestCount).map(async ({ code }) => {
+        const phone = new Browser();
+        await phone.call("POST", `${join}/join`, { mode: "CODE", code }, 201);
+        return phone;
+      })
+    );
+    for (const name of ["A", "B", "C", "D"]) {
+      await browser.call("POST", `${base}/contest/entries?name=${name}`, jpeg, 201);
+    }
+    const input = { name: { th: "ชุดเด่น", en: "Best" }, quota: 1, blind: true, ...category };
+    const { id } = await browser.call("POST", `${base}/contest/categories`, input, 201);
+    const { entries } = await browser.call("GET", `${base}/contest`);
+    const vote = (phone: Browser, i: number, status = 200, selected = true) =>
+      phone.call("PUT", `${base}/contest/me/votes`, { categoryId: id, entryId: entries[i].id, selected }, status);
+    const setStatus = (value: string, status = 200) =>
+      browser.call("PATCH", `${base}/contest/categories/${id}`, { status: value }, status);
+    const reveal = (step: number, status = 200) =>
+      browser.call("POST", `${base}/contest/categories/${id}/reveal`, { step }, status);
+    return { browser, base, phones, entries, id, vote, setStatus, reveal };
+  }
+
+  it("counts votes only while open and within the quota, even for parallel taps", async () => {
+    const { browser, base, phones, id, vote, setStatus } = await contestWith(1, { quota: 2, blind: false });
+    const [phone] = phones as [Browser];
+    await vote(phone, 0, 409);
+    await setStatus("OPEN");
+    const taps = await Promise.allSettled([0, 1, 2, 3].map((i) => vote(phone, i)));
+    expect(taps.filter((tap) => tap.status === "fulfilled")).toHaveLength(2);
+    const { votes } = await phone.call("GET", `${base}/contest/me`);
+    expect(votes).toHaveLength(2);
+    await phone.call("PUT", `${base}/contest/me/votes`, { ...votes[0], selected: false });
+    const tally = await browser.call("GET", `${base}/contest/categories/${id}/tally`);
+    expect(tally.voters).toBe(1);
+    expect(tally.scores.reduce((sum: number, s: { votes: number }) => sum + s.votes, 0)).toBe(1);
+    await setStatus("CLOSED");
+    await vote(phone, 3, 409);
+  });
+
+  it("reveals 3, 2, 1 once each, keeps blind scores hidden, and then locks the category", async () => {
+    const { browser, base, phones, id, vote, setStatus, reveal } = await contestWith(6);
+    await setStatus("OPEN");
+    // A: 3 votes, B: 2, C: 1
+    for (const [i, entry] of [0, 0, 0, 1, 1, 2].entries()) await vote(phones[i] as Browser, entry);
+    const tally = await browser.call("GET", `${base}/contest/categories/${id}/tally`);
+    expect(tally).toEqual({ voters: 6, scores: null });
+    await reveal(1, 409);
+    await setStatus("CLOSED");
+    const names = async (step: number) =>
+      (await reveal(step)).podium.map((p: { rank: number; name: string }) => `${p.rank}${p.name}`);
+    expect(await names(1)).toEqual(["3C"]);
+    expect(await names(1)).toEqual(["3C"]);
+    expect(await names(2)).toEqual(["3C", "2B"]);
+    expect((await reveal(3)).isFinal).toBe(true);
+    await setStatus("OPEN", 409);
+  });
+
+  it("holds guest photos for review and shows them only to their owner and the team", async () => {
+    const { browser, base, phones } = await contestWith(2);
+    const [owner, other] = phones as [Browser, Browser];
+    await owner.call("POST", `${base}/contest/me/entry`, new TextEncoder().encode("<svg>"), 400);
+    await owner.call("POST", `${base}/contest/me/entry`, jpeg, 201);
+    const { entry } = await owner.call("GET", `${base}/contest/me`);
+    expect(entry.status).toBe("PENDING");
+    expect((await browser.call("GET", `${base}/contest`)).entries).toHaveLength(4);
+    await other.call("GET", `${base}/contest/photos/${entry.photoId}`, undefined, 404);
+
+    await browser.call("PATCH", `${base}/contest/entries/${entry.id}`, { status: "APPROVED" });
+    expect((await other.call("GET", `${base}/contest`)).entries).toHaveLength(5);
+    await owner.call("POST", `${base}/contest/me/entry`, jpeg, 409);
+    await other.call("PATCH", `${base}/contest/entries/${entry.id}`, { status: "REJECTED" }, 403);
+  });
+});

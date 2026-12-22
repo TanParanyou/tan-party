@@ -1,0 +1,24 @@
+{
+  "name": "@tan-party/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --config ../../eslint.config.mjs src drizzle.config.ts",
+    "test": "drizzle-kit check"
+  },
+  "dependencies": {
+    "@tan-party/contracts": "workspace:*",
+    "drizzle-orm": "^0.41.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@tan-party/config-typescript": "workspace:*",
+    "@types/node": "^22.14.0",
+    "drizzle-kit": "^0.30.6"
+  }
+}
