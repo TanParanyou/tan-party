@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "api", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@tan-party/api", "dev"], "port": 8790 },
-    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@tan-party/web", "dev"], "port": 3100 }
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@tan-party/web", "dev"], "port": 3100 },
+    { "name": "mock-ui", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4173", "--bind", "127.0.0.1", "--directory", "mock-ui"], "port": 4173 }
   ]
 }
