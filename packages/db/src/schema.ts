@@ -4,6 +4,7 @@ import type {
   AuditEntry,
   CategoryStatus,
   CheckinMode,
+  CueAction,
   EntryStatus,
   GameView,
   Video,
@@ -93,6 +94,7 @@ export const events = sqliteTable(
     openJoin: integer("open_join", { mode: "boolean" }).notNull(),
     wallMode: text("wall_mode").$type<WallMode>().notNull().default("PRE_APPROVE"),
     logoId: text("logo_id"),
+    isRehearsal: integer("is_rehearsal", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },
   (table) => [index("events_owner_idx").on(table.ownerId)]
@@ -151,6 +153,7 @@ export const prizes = sqliteTable(
     quantity: integer("quantity").notNull(),
     pool: text("pool").$type<PrizePool>().notNull(),
     department: text("department"),
+    photoId: text("photo_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },
   (table) => [index("prizes_event_idx").on(table.eventId)]
@@ -172,7 +175,8 @@ export const drawWinners = sqliteTable(
     /** 1..quantity. Two MCs drawing at once cannot take the same unit of a prize. */
     slot: integer("slot").notNull(),
     status: text("status").$type<"WON" | "FORFEITED">().notNull(),
-    drawnAt: integer("drawn_at", { mode: "timestamp_ms" }).notNull()
+    drawnAt: integer("drawn_at", { mode: "timestamp_ms" }).notNull(),
+    claimedAt: integer("claimed_at", { mode: "timestamp_ms" })
   },
   (table) => [
     // A guest is drawn at most once per event, even after forfeiting
@@ -325,6 +329,21 @@ export const quizQuestions = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },
   (table) => [index("quiz_questions_event_idx").on(table.eventId)]
+);
+
+/** The run of show: what the MC starts, in order. */
+export const cues = sqliteTable(
+  "cues",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    title: text("title").notNull(),
+    action: text("action", { mode: "json" }).$type<CueAction>().notNull()
+  },
+  (table) => [index("cues_event_idx").on(table.eventId, table.position)]
 );
 
 /** Final standings of a finished game. Live play stays in the room. */

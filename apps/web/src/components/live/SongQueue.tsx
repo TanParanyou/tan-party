@@ -2,6 +2,7 @@
 
 import { songSchema, type Song, type SongAction } from "@tan-party/contracts";
 import { ArrowUpToLine, Check, Play, ThumbsUp, X } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
@@ -11,52 +12,60 @@ import { livePath } from "@/lib/live";
 import { SongAdd } from "./SongAdd";
 
 const listSchema = z.array(songSchema);
-/** Phones are not told about changes, so they look again now and then. */
-const GUEST_POLL_MS = 15_000;
 
-export function useSongs(eventId: string, refetchInterval?: number) {
-  return useApi(`${livePath(eventId)}/songs`, listSchema, refetchInterval ? { refetchInterval } : {});
+/** Read once; the room then sends every change (see useRoom). */
+export function useSongs(eventId: string) {
+  return useApi(`${livePath(eventId)}/songs`, listSchema);
 }
 
-export function GuestSongs({ eventId }: { eventId: string }) {
+export function GuestSongs({ eventId, guestName }: { eventId: string; guestName: string }) {
   const { t } = useI18n();
   const path = `${livePath(eventId)}/songs`;
-  const songs = useSongs(eventId, GUEST_POLL_MS);
-  const vote = useAction((id: string) => api("POST", `${path}/${id}/vote`), [path]);
+  const songs = useSongs(eventId);
+  const visible = songs.data?.filter((song) => song.status !== "PENDING" || song.mine);
+  const queryClient = useQueryClient();
+  // The thumb reacts at once; the refresh after the request corrects it if the server disagrees
+  const vote = useAction((id: string) => {
+    queryClient.setQueryData<Song[]>([path], (all) =>
+      all?.map((song) =>
+        song.id === id ? { ...song, voted: !song.voted, votes: song.votes + (song.voted ? -1 : 1) } : song
+      )
+    );
+    return api("POST", `${path}/${id}/vote`);
+  }, [path]);
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
         <h2 className="text-lg font-bold">{t.song.requestTitle}</h2>
-        <SongAdd eventId={eventId} forGuest />
+        <SongAdd eventId={eventId} forGuest singerName={guestName} />
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-bold">{t.song.queue}</h2>
         <ErrorText error={vote.error} />
-        {!songs.data ? (
+        {!visible ? (
           <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
-        ) : songs.data.length === 0 ? (
+        ) : visible.length === 0 ? (
           <p className="text-sm text-ink-muted">{t.song.empty}</p>
         ) : (
-          <ul className="flex flex-col gap-2">
-            {songs.data
-              .filter((song) => song.status !== "PENDING" || song.mine)
-              .map((song) => (
-                <li key={song.id} className="flex items-center justify-between gap-3 rounded-[18px] border border-carbon p-3">
-                  <SongLabel song={song} />
-                  {song.status === "QUEUED" ? (
-                    <Button
-                      variant={song.voted ? "primary" : "outline"}
-                      aria-pressed={song.voted}
-                      aria-label={fill(t.song.upvote, { title: song.title })}
-                      disabled={vote.isPending}
-                      onClick={() => vote.mutate(song.id)}
-                    >
-                      <ThumbsUp size={18} aria-hidden />
-                      <span className="tabular-nums">{song.votes}</span>
-                    </Button>
-                  ) : null}
-                </li>
-              ))}
+          <ul className="divide-y divide-carbon rounded-[18px] border border-carbon">
+            {visible.map((song) => (
+              <li key={song.id} className="flex items-center justify-between gap-3 p-3">
+                <SongLabel song={song} />
+                {song.status === "QUEUED" ? (
+                  <Button
+                    variant={song.voted ? "primary" : "outline"}
+                    aria-pressed={song.voted}
+                    aria-label={fill(t.song.upvote, { title: song.title })}
+                    className="shrink-0"
+                    disabled={vote.isPending}
+                    onClick={() => vote.mutate(song.id)}
+                  >
+                    <ThumbsUp size={18} aria-hidden />
+                    <span className="tabular-nums">{song.votes}</span>
+                  </Button>
+                ) : null}
+              </li>
+            ))}
           </ul>
         )}
       </section>
@@ -98,9 +107,9 @@ export function SongPanel({ eventId, canAdd }: { eventId: string; canAdd: boolea
       ) : songs.data.length === 0 ? (
         <p className="text-sm">{t.song.empty}</p>
       ) : (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-carbon rounded-[18px] border border-carbon">
           {songs.data.map((song) => (
-            <li key={song.id} className="flex flex-col gap-2 rounded-[18px] border border-carbon p-3">
+            <li key={song.id} className="flex flex-col gap-2 p-3">
               <SongLabel song={song} />
               <div className="flex flex-wrap items-center gap-2">
                 {song.status === "PENDING" ? (

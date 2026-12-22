@@ -10,12 +10,13 @@ import {
   type StaffRole,
   type WallMode
 } from "@tan-party/contracts";
-import { Check, Copy, MonitorPlay, Shirt, SlidersHorizontal, UserCheck } from "lucide-react";
+import { ChartNoAxesColumn, Check, Copy, MonitorPlay, Shirt, SlidersHorizontal, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { PhotoPicker } from "@/components/contest/PhotoPicker";
+import { CopyPanel } from "@/components/dashboard/CopyPanel";
 import { EventLogo } from "@/components/EventLogo";
 import { EventFields, readEventForm } from "@/components/EventFields";
 import { QrCode } from "@/components/QrCode";
@@ -23,6 +24,7 @@ import { Button, buttonClass } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Field";
+import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { decodeCsv, parseGuests } from "@/lib/guest-csv";
 import { readXlsx } from "@/lib/xlsx";
@@ -69,9 +71,16 @@ export default function EventPage() {
             <Shirt size={18} aria-hidden />
             {t.contest.entries}
           </Link>
+          <Link href={`/dashboard/${event.id}/summary`} className={buttonClass()}>
+            <ChartNoAxesColumn size={18} aria-hidden />
+            {t.summary.title}
+          </Link>
         </nav>
         <div className="grid items-start gap-6 lg:grid-cols-2">
-          <ImportPanel event={event} path={path} />
+          <div className="grid gap-6">
+            <CopyPanel event={event} path={path} />
+            <ImportPanel event={event} path={path} />
+          </div>
           <div className="grid gap-6">
             <SharePanel event={event} />
             <StaffPanel event={event} path={path} />
@@ -86,7 +95,6 @@ export default function EventPage() {
 
 function SharePanel({ event }: { event: EventDetail }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
   const url = `${window.location.origin}/e/${event.code}`;
   return (
     <Panel title={t.event.guestLink}>
@@ -95,13 +103,20 @@ function SharePanel({ event }: { event: EventDetail }) {
         <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
           <p className="font-display text-3xl">{event.code}</p>
           <p className="max-w-full text-sm break-all text-ink-muted">{url}</p>
-          <Button onClick={() => void navigator.clipboard.writeText(url).then(() => setCopied(true))}>
-            {copied ? <Check size={18} aria-hidden /> : <Copy size={18} aria-hidden />}
-            {copied ? t.common.copied : t.common.copy}
-          </Button>
+          <CopyButton text={url} />
         </div>
       </div>
     </Panel>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const { t } = useI18n();
+  return (
+    <Button onClick={() => void navigator.clipboard.writeText(text).then(() => toast(t.common.copied))}>
+      <Copy size={18} aria-hidden />
+      {t.common.copy}
+    </Button>
   );
 }
 
@@ -196,11 +211,10 @@ function StaffPanel({ event, path }: { event: EventDetail; path: string }) {
     },
     [path]
   );
+  const url = `${window.location.origin}/staff/${event.code}`;
   return (
-    <Panel title={t.event.staff}>
-      <p className="text-sm break-words text-ink-muted">
-        {fill(t.event.staffHint, { url: `${window.location.origin}/staff/${event.code}` })}
-      </p>
+    <Panel title={t.event.staff} action={<CopyButton text={url} />}>
+      <p className="text-sm break-words text-ink-muted">{fill(t.event.staffHint, { url })}</p>
       <ul className="flex flex-col divide-y divide-carbon/20">
         {staffRoleSchema.options.map((role) => {
           const active = event.staffRoles.includes(role);

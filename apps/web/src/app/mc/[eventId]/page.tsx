@@ -1,8 +1,9 @@
 "use client";
 
-import { sceneSchema, type PublicEvent } from "@tan-party/contracts";
+import { type PublicEvent, type Scene } from "@tan-party/contracts";
+import { Gamepad2, Gift, MessageSquareText, Mic, QrCode, Shirt, Star } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { CrewGate } from "@/components/CrewGate";
 import { GamePanel } from "@/components/game/GamePanel";
@@ -10,6 +11,8 @@ import { useFloating } from "@/components/live/Reactions";
 import { SongPanel } from "@/components/live/SongQueue";
 import { WallPanel } from "@/components/live/Wall";
 import { DrawPanel } from "@/components/mc/DrawPanel";
+import { NextBar } from "@/components/mc/NextBar";
+import { ShowPanel } from "@/components/mc/ShowPanel";
 import { VotePanel } from "@/components/mc/VotePanel";
 import { Soundboard } from "@/components/mc/Soundboard";
 import { RoomStatus } from "@/components/RoomStatus";
@@ -19,9 +22,21 @@ import { Segmented } from "@/components/ui/Field";
 import { fill, useI18n } from "@/lib/i18n";
 import { useRoom } from "@/lib/use-room";
 import { useStageNames } from "@/lib/use-stage-names";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { cn } from "@/lib/utils";
 
-const PANELS = ["draw", "vote", "karaoke", "wall", "game"] as const;
+const PANELS = ["show", "draw", "vote", "game", "karaoke", "wall"] as const;
+type PanelName = (typeof PANELS)[number];
+const isPanel = (name: string): name is PanelName => PANELS.some((panel) => panel === name);
+const SCENES: { scene: Scene; Icon: typeof Gift }[] = [
+  { scene: "welcome", Icon: QrCode },
+  { scene: "draw", Icon: Gift },
+  { scene: "vote", Icon: Shirt },
+  { scene: "game", Icon: Gamepad2 },
+  { scene: "karaoke", Icon: Mic },
+  { scene: "wall", Icon: MessageSquareText },
+  { scene: "scores", Icon: Star }
+];
 
 export default function McPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -35,13 +50,27 @@ export default function McPage() {
 function Console({ event }: { event: PublicEvent }) {
   const { t, loc } = useI18n();
   const { floating, add } = useFloating();
-  const { status, state, stats, isDrawing, send } = useRoom(event.id, "console", undefined, add);
+  const { status, state, stats, isDrawing, revealed, send } = useRoom(event.id, "console", undefined, add);
   const names = useStageNames(event.id);
-  const [panel, setPanel] = useState<(typeof PANELS)[number]>("draw");
+  const [panel, setPanel] = useState<PanelName>("show");
+  useWakeLock();
   const isLive = status === "live";
 
+  // The controls of whatever goes on stage open by themselves. From the run of show only a draw
+  // or a vote does that: they need another press, the rest runs on its own.
+  const scene = state?.scene;
+  const cueId = state?.cueId;
+  useEffect(() => {
+    if (!scene || !isPanel(scene)) return;
+    setPanel((now) => (now !== "show" || scene === "draw" || scene === "vote" ? scene : now));
+  }, [scene, cueId]);
+  const goTo = (next: Scene) => {
+    send({ type: "scene_change", scene: next });
+    if (isPanel(next)) setPanel(next);
+  };
+
   return (
-    <div data-theme={event.theme}>
+    <div data-theme={event.theme} className="pb-24">
       <AppHeader title={loc(event.name)}>
         <RoomStatus status={status} />
         {stats ? (
@@ -58,41 +87,46 @@ function Console({ event }: { event: PublicEvent }) {
       ) : !state ? (
         <QueryGate error={null} onRetry={() => undefined} />
       ) : (
-        <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="grid min-w-0 gap-6">
-            <Panel title={t.mc.onStage}>
-              <div className="overflow-hidden rounded-[10px]">
-                <StageCanvas
-                  event={event}
-                  state={state}
-                  isDrawing={isDrawing}
-                  checkedIn={stats?.checkedIn ?? 0}
-                  joinUrl={`${window.location.origin}/e/${event.code}`}
-                  names={names}
-                  reactions={floating}
-                />
-              </div>
-              <div role="group" aria-label={t.mc.scenes} className="grid grid-cols-3 gap-3">
-                {sceneSchema.options.map((scene) => (
-                  <button
-                    key={scene}
-                    type="button"
-                    aria-pressed={state.scene === scene}
-                    disabled={!isLive || isDrawing}
-                    onClick={() => send({ type: "scene_change", scene })}
-                    className={cn(
-                      "min-h-16 rounded-[18px] border border-carbon px-3 font-bold disabled:opacity-50",
-                      state.scene === scene && "bg-carbon text-paper"
-                    )}
-                  >
-                    {t.mc[scene]}
-                  </button>
-                ))}
-              </div>
-            </Panel>
-            <Soundboard eventId={event.id} bgmId={state.bgm?.soundId ?? null} isLive={isLive} send={send} />
-          </div>
-          <div className="grid min-w-0 gap-4">
+        <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]">
+          <Panel title={t.mc.onStage}>
+            <div className="overflow-hidden rounded-[10px]">
+              <StageCanvas
+                event={event}
+                state={state}
+                isDrawing={isDrawing}
+                revealed={revealed}
+                checkedIn={stats?.checkedIn ?? 0}
+                joinUrl={`${window.location.origin}/e/${event.code}`}
+                names={names}
+                reactions={floating}
+              />
+            </div>
+            <div role="group" aria-label={t.mc.scenes} className="grid grid-cols-4 gap-2">
+              {SCENES.map(({ scene, Icon }) => (
+                <button
+                  key={scene}
+                  type="button"
+                  aria-pressed={state.scene === scene}
+                  disabled={!isLive || isDrawing || (scene === "game" && !state.game)}
+                  onClick={() => goTo(scene)}
+                  className={cn(
+                    "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-[18px] border border-carbon px-1 text-sm font-bold disabled:opacity-50",
+                    state.scene === scene && "bg-accent"
+                  )}
+                >
+                  <Icon size={20} aria-hidden />
+                  {state.scene === scene ? (
+                    <span
+                      aria-hidden
+                      className="absolute top-2 right-2 size-3 animate-tally rounded-full border border-carbon bg-ember"
+                    />
+                  ) : null}
+                  {t.scene[scene]}
+                </button>
+              ))}
+            </div>
+          </Panel>
+          <div className="grid min-w-0 gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <div className="overflow-x-auto">
               <Segmented
                 label={t.mc.panel}
@@ -101,7 +135,9 @@ function Console({ event }: { event: PublicEvent }) {
                 options={PANELS.map((value) => ({ value, label: t.mc[value] }))}
               />
             </div>
-            {panel === "draw" ? (
+            {panel === "show" ? (
+              <ShowPanel eventId={event.id} cueId={state.cueId} disabled={!isLive || isDrawing} />
+            ) : panel === "draw" ? (
               <DrawPanel eventId={event.id} state={state} isDrawing={isDrawing} isLive={isLive} send={send} />
             ) : panel === "vote" ? (
               <VotePanel eventId={event.id} onStage={state.scene === "vote" ? state.vote : null} isDrawing={isDrawing} />
@@ -113,8 +149,10 @@ function Console({ event }: { event: PublicEvent }) {
               <GamePanel eventId={event.id} game={state.game} isLive={isLive} />
             )}
           </div>
+          <Soundboard eventId={event.id} bgmId={state.bgm?.soundId ?? null} isLive={isLive} send={send} />
         </main>
       )}
+      {state ? <NextBar eventId={event.id} cueId={state.cueId} disabled={!isLive || isDrawing} /> : null}
     </div>
   );
 }

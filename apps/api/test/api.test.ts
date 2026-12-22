@@ -14,6 +14,11 @@ const room: EventRoomPort = {
   publishCounts: vi.fn(async () => undefined),
   patchState: vi.fn(async () => undefined),
   notify: vi.fn(async () => undefined),
+  tellGuests: vi.fn(async () => undefined),
+  award: vi.fn(async () => undefined),
+  scores: vi.fn(async () => []),
+  setBots: vi.fn(async () => undefined),
+  destroy: vi.fn(async () => undefined),
   game: vi.fn(async () => null),
   disconnectControl: vi.fn(async () => undefined),
   allowAttempt: async (_event, key, limit) => {
@@ -347,5 +352,79 @@ describe("karaoke and wall", () => {
     await guest.call("POST", `${live}/game`, { action: "start_bingo" }, 403);
     await guest.call("GET", `${live}/quiz`, undefined, 403);
     await browser.call("POST", `${live}/quiz`, { question: "1+1?", options: ["1", "2"], correct: 2, seconds: 10 }, 400);
+  });
+});
+
+describe("run of show, hand-over and copies", () => {
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+
+  it("keeps the order, runs a step and stays inside the event", async () => {
+    const { browser, base } = await organizerWithEvent();
+    const other = await organizerWithEvent();
+    const prize = await browser.call("POST", `${base}/prizes`, tv(1), 201);
+    const cues = [
+      { title: "Welcome", action: { type: "scene", scene: "welcome" } },
+      { title: "TV", action: { type: "prize", prizeId: prize.id } }
+    ];
+    await browser.call("POST", `${base}/live/cues`, { cues }, 201);
+    const [first, second] = await browser.call("GET", `${base}/live/cues`);
+    await browser.call("PUT", `${base}/live/cues/order`, { ids: [second.id, first.id] });
+    expect((await browser.call("GET", `${base}/live/cues`)).map((c: { title: string }) => c.title)).toEqual([
+      "TV",
+      "Welcome"
+    ]);
+    await browser.call("POST", `${base}/live/cues/${second.id}/run`);
+    expect(room.patchState).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ scene: "draw", cueId: second.id })
+    );
+    await other.browser.call("POST", `${other.base}/live/cues/${second.id}/run`, undefined, 404);
+    await other.browser.call("DELETE", `${other.base}/live/cues/${second.id}`, undefined, 404);
+    await browser.call("DELETE", `${base}/prizes/${prize.id}`);
+    await browser.call("POST", `${base}/live/cues/${second.id}/run`, undefined, 404);
+  });
+
+  it("lets the desk mark a prize as handed over, and undo it", async () => {
+    const { browser, base, join } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(1) });
+    const prize = await browser.call("POST", `${base}/prizes`, tv(1), 201);
+    await browser.call("POST", `${base}/draws`, { prizeId: prize.id, count: 1, animation: "SLOT" }, 201);
+    const { pin } = await browser.call("POST", `${base}/pins/CHECKIN`, {}, 201);
+    const desk = new Browser();
+    await desk.call("POST", `${join}/staff-login`, { pin });
+    const [winner] = await desk.call("GET", `${base}/winners`);
+    expect(winner.claimedAt).toBeNull();
+    await desk.call("PUT", `${base}/winners/${winner.id}/claim`, { claimed: true });
+    const summary = await browser.call("GET", `${base}/summary`);
+    expect(summary.winners[0].claimedAt).toEqual(expect.any(String));
+    await desk.call("PUT", `${base}/winners/${winner.id}/claim`, { claimed: false });
+    expect((await desk.call("GET", `${base}/winners`))[0].claimedAt).toBeNull();
+    await desk.call("GET", `${base}/summary`, undefined, 403);
+  });
+
+  it("copies the setup with new ids but not the guests, and deletes only rehearsals", async () => {
+    const { browser, base, event } = await organizerWithEvent();
+    await browser.call("POST", `${base}/guests/import`, { rows: people(2) });
+    const prize = await browser.call("POST", `${base}/prizes`, tv(2), 201);
+    await browser.call("PUT", `${base}/prizes/${prize.id}/photo`, png);
+    const cues = [{ title: "TV", action: { type: "prize", prizeId: prize.id } }];
+    await browser.call("POST", `${base}/live/cues`, { cues }, 201);
+
+    const copy = await browser.call("POST", `${base}/clone`, { rehearsal: false }, 201);
+    const there = `/v1/events/${copy.id}`;
+    expect(copy.code).not.toBe(event.code);
+    expect(await browser.call("GET", `${there}/guests`)).toEqual([]);
+    const [copied] = await browser.call("GET", `${there}/prizes`);
+    expect(copied).toMatchObject({ name: { th: "ทีวี", en: "TV" }, quantity: 2, photoId: expect.any(String) });
+    expect(copied.id).not.toBe(prize.id);
+    const [cue] = await browser.call("GET", `${there}/live/cues`);
+    expect(cue.action).toEqual({ type: "prize", prizeId: copied.id });
+
+    const rehearsal = await browser.call("POST", `${base}/clone`, { rehearsal: true }, 201);
+    expect(rehearsal.isRehearsal).toBe(true);
+    expect(await browser.call("GET", `/v1/events/${rehearsal.id}/guests`)).toHaveLength(30);
+    await browser.call("DELETE", `/v1/events/${rehearsal.id}`);
+    await browser.call("DELETE", base, undefined, 409);
+    expect(await browser.call("GET", `${base}/guests`)).toHaveLength(2);
   });
 });

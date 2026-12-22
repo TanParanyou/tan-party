@@ -1,35 +1,36 @@
 "use client";
 
 import {
-  createLocalizedTextFromSingleInput,
   drawAnimationSchema,
   drawHistorySchema,
   drawResultSchema,
   forfeitReasonSchema,
   MAX_BATCH_DRAW,
-  prizePoolSchema,
   prizeSchema,
   type AuditEntry,
   type ClientMessage,
   type DrawAnimation,
   type ForfeitReason,
   type Prize,
-  type PrizePool,
   type RoomState,
-  type Winner
+  type Winner,
+  type WonPrize
 } from "@tan-party/contracts";
-import { Dices, Plus, Trash2 } from "lucide-react";
+import { Check, Dices, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
-import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
-import { Input, Segmented, Select } from "@/components/ui/Field";
+import { Input, Segmented } from "@/components/ui/Field";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
+import { prizePhotoUrl } from "@/lib/live";
 import { cn } from "@/lib/utils";
+import { AddPrizeDialog, PrizePhotoDialog } from "./PrizeDialogs";
 
 const prizeListSchema = z.array(prizeSchema);
+const QUICK_COUNTS = [1, 3, 5, MAX_BATCH_DRAW];
 const redrawResultSchema = z.object({ result: drawResultSchema.nullable() });
 
 interface DrawPanelProps {
@@ -37,7 +38,7 @@ interface DrawPanelProps {
   state: RoomState;
   isDrawing: boolean;
   isLive: boolean;
-  send: (message: ClientMessage) => void;
+  send: (message: ClientMessage) => boolean;
 }
 
 export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanelProps) {
@@ -51,6 +52,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
   const [count, setCount] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
   const [deleting, setDeleting] = useState<Prize | null>(null);
+  const [picturing, setPicturing] = useState<Prize | null>(null);
   const [redrawing, setRedrawing] = useState<Winner | null>(null);
   const [reason, setReason] = useState<ForfeitReason>("NO_SHOW");
 
@@ -77,10 +79,15 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
   const select = (prize: Prize) => {
     run.reset();
     redraw.reset();
-    send({ type: "prize_select", prize: { id: prize.id, name: prize.name, animation } });
+    send({ type: "prize_select", prize: { id: prize.id, name: prize.name, photoId: prize.photoId, animation } });
   };
 
-  const statusById = new Map(history.data?.winners.map((winner) => [winner.id, winner.status]));
+  const claim = useAction(
+    ({ id, claimed }: { id: string; claimed: boolean }) => api("PUT", `${base}/winners/${id}/claim`, { claimed }),
+    refresh
+  );
+
+  const wonById = new Map(history.data?.winners.map((winner) => [winner.id, winner]));
   const roundWinners = isDrawing ? [] : (state.draw?.winners ?? []);
 
   return (
@@ -112,7 +119,14 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                     prize.id === selected?.id && "bg-carbon text-paper disabled:opacity-100"
                   )}
                 >
-                  <span className="min-w-0">
+                  {prize.photoId ? (
+                    <img
+                      src={prizePhotoUrl(eventId, prize.photoId)}
+                      alt=""
+                      className="size-10 shrink-0 rounded-[10px] bg-paper object-cover"
+                    />
+                  ) : null}
+                  <span className="min-w-0 flex-1">
                     <span className="block font-bold break-words">{loc(prize.name)}</span>
                     <span className="block text-sm">{prize.department ?? t.draw[`pool${prize.pool}`]}</span>
                   </span>
@@ -120,6 +134,13 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                     {fill(t.draw.remaining, { n: prize.remaining, total: prize.quantity })}
                   </span>
                 </button>
+                <Button
+                  aria-label={fill(t.draw.photoFor, { name: loc(prize.name) })}
+                  onClick={() => setPicturing(prize)}
+                  className="shrink-0 px-0"
+                >
+                  <ImagePlus size={18} aria-hidden />
+                </Button>
                 {prize.remaining === prize.quantity ? (
                   <Button
                     aria-label={fill(t.draw.deletePrize, { name: loc(prize.name) })}
@@ -142,6 +163,19 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
           options={drawAnimationSchema.options.map((value) => ({ value, label: t.draw[value] }))}
         />
         <div className="flex flex-wrap items-end gap-3">
+          <div role="group" aria-label={t.draw.count} className="flex gap-1">
+            {QUICK_COUNTS.map((n) => (
+              <Button
+                key={n}
+                variant={n === count ? "primary" : "outline"}
+                aria-pressed={n === count}
+                className="min-h-12 min-w-12 px-0 tabular-nums"
+                onClick={() => setCount(n)}
+              >
+                {n}
+              </Button>
+            ))}
+          </div>
           <Input
             label={t.draw.count}
             type="number"
@@ -151,11 +185,11 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
             onChange={(event) =>
               setCount(Math.max(1, Math.min(MAX_BATCH_DRAW, Math.trunc(event.target.valueAsNumber) || 1)))
             }
-            wrapperClassName="w-36"
+            wrapperClassName="w-28"
           />
           <Button
             variant="primary"
-            className="min-h-12 flex-1 text-base"
+            className="min-h-14 w-full text-base"
             disabled={!selected || selected.remaining === 0 || !isLive || isDrawing}
             isLoading={run.isPending}
             onClick={() => selected && run.mutate(selected.id)}
@@ -164,7 +198,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
             {isDrawing ? t.draw.running : selected ? fill(t.draw.run, { n: batch }) : t.draw.selectFirst}
           </Button>
         </div>
-        <ErrorText error={run.error} />
+        <ErrorText error={run.error ?? claim.error} />
         {run.data && run.data.result.winners.length < run.data.requested && !isDrawing ? (
           <p role="status" className="text-sm font-bold">
             {fill(t.draw.fewer, { n: run.data.result.winners.length })}
@@ -184,7 +218,9 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                 <WinnerRow
                   key={winner.id}
                   winner={winner}
-                  forfeited={statusById.get(winner.id) === "FORFEITED"}
+                  forfeited={wonById.get(winner.id)?.status === "FORFEITED"}
+                  claimed={Boolean(wonById.get(winner.id)?.claimedAt)}
+                  onClaim={(claimed) => claim.mutate({ id: winner.id, claimed })}
                   onRedraw={() => {
                     redraw.reset();
                     setRedrawing(winner);
@@ -205,6 +241,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
             // The draw is saved before the reel stops; keep it hidden here until the stage shows it
             winners={isDrawing ? [] : history.data.winners}
             audit={isDrawing ? [] : history.data.audit}
+            onClaim={(id, claimed) => claim.mutate({ id, claimed })}
             onRedraw={(winner) => {
               redraw.reset();
               setRedrawing(winner);
@@ -213,6 +250,9 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
         )}
       </details>
 
+      {picturing ? (
+        <PrizePhotoDialog base={base} prize={picturing} onClose={() => setPicturing(null)} />
+      ) : null}
       {isAdding ? <AddPrizeDialog base={base} onClose={() => setIsAdding(false)} /> : null}
       {deleting ? (
         <ConfirmDialog
@@ -250,11 +290,15 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
 function WinnerRow({
   winner,
   forfeited,
+  claimed,
   detail,
+  onClaim,
   onRedraw
 }: {
   winner: Winner;
   forfeited: boolean;
+  claimed: boolean;
+  onClaim: (claimed: boolean) => void;
   detail?: string;
   onRedraw: () => void;
 }) {
@@ -269,7 +313,13 @@ function WinnerRow({
       {forfeited ? (
         <span className="shrink-0 text-sm font-bold">{t.draw.forfeited}</span>
       ) : (
-        <Button onClick={onRedraw}>{t.draw.redraw}</Button>
+        <span className="flex shrink-0 gap-2">
+          <Button variant={claimed ? "accent" : "outline"} aria-pressed={claimed} onClick={() => onClaim(!claimed)}>
+            {claimed ? <Check size={18} aria-hidden /> : null}
+            {claimed ? t.draw.claimed : t.draw.claim}
+          </Button>
+          {claimed ? null : <Button onClick={onRedraw}>{t.draw.redraw}</Button>}
+        </span>
       )}
     </li>
   );
@@ -278,8 +328,14 @@ function WinnerRow({
 function History({
   winners,
   audit,
+  onClaim,
   onRedraw
-}: z.infer<typeof drawHistorySchema> & { onRedraw: (winner: Winner) => void }) {
+}: {
+  winners: WonPrize[];
+  audit: AuditEntry[];
+  onClaim: (id: string, claimed: boolean) => void;
+  onRedraw: (winner: Winner) => void;
+}) {
   const { t, loc, locale } = useI18n();
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
   const describe = ({ action, detail }: AuditEntry) =>
@@ -300,6 +356,8 @@ function History({
             winner={winner}
             detail={loc(winner.prizeName)}
             forfeited={winner.status === "FORFEITED"}
+            claimed={winner.claimedAt !== null}
+            onClaim={(claimed) => onClaim(winner.id, claimed)}
             onRedraw={() => onRedraw(winner)}
           />
         ))}
@@ -317,53 +375,5 @@ function History({
         ))}
       </ol>
     </div>
-  );
-}
-
-function AddPrizeDialog({ base, onClose }: { base: string; onClose: () => void }) {
-  const { t } = useI18n();
-  const [pool, setPool] = useState<PrizePool>("CHECKED_IN");
-  const add = useAction(
-    async (form: FormData) => {
-      await api("POST", `${base}/prizes`, {
-        name: createLocalizedTextFromSingleInput(String(form.get("name"))),
-        quantity: Number(form.get("quantity")),
-        pool,
-        department: form.get("department")
-      });
-      onClose();
-    },
-    [`${base}/prizes`]
-  );
-  return (
-    <Dialog
-      title={t.draw.addPrize}
-      onClose={onClose}
-      footer={
-        <Button type="submit" form="add-prize" variant="primary" isLoading={add.isPending}>
-          {t.draw.addPrize}
-        </Button>
-      }
-    >
-      <form
-        id="add-prize"
-        onSubmit={(event) => {
-          event.preventDefault();
-          add.mutate(new FormData(event.currentTarget));
-        }}
-        className="flex flex-col gap-4 pb-2"
-      >
-        <Input label={t.draw.prizeName} name="name" required maxLength={120} />
-        <Input label={t.draw.quantity} name="quantity" type="number" min={1} max={500} defaultValue={1} required />
-        <Select
-          label={t.draw.pool}
-          value={pool}
-          onChange={(event) => setPool(prizePoolSchema.parse(event.target.value))}
-          options={prizePoolSchema.options.map((value) => ({ value, label: t.draw[`pool${value}`] }))}
-        />
-        {pool === "DEPARTMENT" ? <Input label={t.draw.department} name="department" required maxLength={80} /> : null}
-        <ErrorText error={add.error} />
-      </form>
-    </Dialog>
   );
 }

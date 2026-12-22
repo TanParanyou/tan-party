@@ -1,0 +1,167 @@
+"use client";
+
+import type { EventAccess, Points, RoomState } from "@tan-party/contracts";
+import { Check, Gift, Mic, Star, Trophy } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { fill, useI18n } from "@/lib/i18n";
+import { prizePhotoUrl } from "@/lib/live";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  access: EventAccess;
+  state: RoomState | null;
+  /** How many winners of the running draw may be shown. */
+  revealed: number;
+  points: Points | null;
+  onVote: () => void;
+}
+
+/** What is happening right now, then what this guest has collected. */
+export function PartyHome({ access: { event, guest, wins }, state, revealed, points, onVote }: Props) {
+  const { t, loc } = useI18n();
+  const karaoke = state?.karaoke;
+  const isDrawing = revealed < (state?.draw?.winners.length ?? 0);
+  return (
+    <>
+      <Now guestId={guest?.id} state={state} revealed={revealed} onVote={onVote} />
+
+      <section className="flex items-center gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+        <Star size={28} aria-hidden className="shrink-0 fill-accent" />
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">{t.points.mine}</p>
+          <p className="text-sm">
+            {points?.rank ? fill(t.points.rank, { n: points.rank }) : t.points.hint}
+          </p>
+        </div>
+        <p className="font-display text-4xl tabular-nums">{points?.score ?? 0}</p>
+      </section>
+
+      {wins.length > 0 && !isDrawing ? (
+        <section className="flex flex-col gap-3 rounded-[18px] border border-carbon p-4">
+          <h2 className="flex items-center gap-2 font-bold">
+            <Gift size={18} aria-hidden />
+            {t.guest.myPrizes}
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {wins.map((win) => (
+              <li key={win.id} className="flex items-center gap-3">
+                {win.photoId ? (
+                  <img
+                    src={prizePhotoUrl(event.id, win.photoId)}
+                    alt=""
+                    className="size-14 shrink-0 rounded-[10px] border border-carbon object-cover"
+                  />
+                ) : null}
+                <div className="min-w-0">
+                  <p className="font-bold break-words">{loc(win.prizeName)}</p>
+                  <p className="flex items-center gap-1 text-sm">
+                    {win.claimedAt ? <Check size={16} aria-hidden /> : null}
+                    {win.claimedAt ? t.guest.claimed : t.guest.claim}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {karaoke?.now ? (
+        <section className="flex items-center gap-3 rounded-[18px] border border-carbon p-4">
+          <Mic size={24} aria-hidden className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm">
+              {t.song.nowSinging} {karaoke.now.singer}
+            </p>
+            <p className="truncate font-bold">{karaoke.now.title}</p>
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+}
+
+function Now({
+  guestId,
+  state,
+  revealed,
+  onVote
+}: {
+  guestId: string | undefined;
+  state: RoomState | null;
+  revealed: number;
+  onVote: () => void;
+}) {
+  const { t, loc } = useI18n();
+  const draw = state?.scene === "draw" ? state.draw : null;
+  const shown = draw?.winners.slice(0, revealed) ?? [];
+  const isDrawing = draw !== null && shown.length < draw.winners.length;
+  const won = shown.some((winner) => winner.guestId === guestId);
+  const vote = state?.scene === "vote" ? state.vote : null;
+  return (
+    <section
+      role="status"
+      className={cn(
+        "flex flex-col items-center gap-3 rounded-[20px] px-5 py-10 text-center",
+        won ? "border border-carbon bg-accent" : "on-dark bg-stage text-paper"
+      )}
+    >
+      {draw && won ? (
+        <>
+          <Trophy size={48} aria-hidden />
+          <p className="text-4xl font-bold">{t.guest.youWon}</p>
+          <p className="text-xl font-bold">{loc(draw.prizeName)}</p>
+          <p>{t.guest.claim}</p>
+        </>
+      ) : draw ? (
+        <>
+          <p>{loc(draw.prizeName)}</p>
+          {isDrawing ? <p className="animate-tally text-2xl font-bold">{t.guest.drawing}</p> : null}
+          {shown.length > 0 ? (
+            <>
+              <h2 className="text-lg font-bold">{t.guest.winnersAre}</h2>
+              <ul className="flex flex-col gap-1 text-2xl font-bold">
+                {shown.map((winner) => (
+                  <li key={winner.id} className="animate-pop">
+                    {winner.name}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </>
+      ) : state?.scene === "draw" && state.prize ? (
+        <>
+          <p>{t.guest.nextPrize}</p>
+          <p className="text-3xl font-bold">{loc(state.prize.name)}</p>
+        </>
+      ) : vote ? (
+        <>
+          <p className="text-3xl font-bold">{loc(vote.name)}</p>
+          {vote.podium.length > 0 ? (
+            <ol className="flex flex-col gap-1 text-xl font-bold">
+              {vote.podium.map((entry) => (
+                <li key={entry.photoId}>
+                  {entry.rank === 1 ? t.stage.winner : fill(t.stage.place, { n: entry.rank })}: {entry.name}
+                </li>
+              ))}
+            </ol>
+          ) : vote.status === "OPEN" ? (
+            <>
+              <p>{t.contest.voteOpen}</p>
+              <Button variant="accent" className="min-h-14 px-8 text-base" onClick={onVote}>
+                {t.contest.goVote}
+              </Button>
+            </>
+          ) : (
+            <p>{t.stage.votingClosed}</p>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-3xl font-bold">{t.guest.waiting}</p>
+          <p>{t.guest.waitingHint}</p>
+        </>
+      )}
+    </section>
+  );
+}

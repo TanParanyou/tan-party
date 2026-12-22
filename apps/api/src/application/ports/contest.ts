@@ -48,4 +48,7 @@ export interface FileStoragePort {
   put(eventId: string, photoId: string, bytes: Uint8Array, type: string): Promise<void>;
   get(eventId: string, photoId: string): Promise<{ body: ReadableStream; type: string } | null>;
   remove(eventId: string, photoId: string): Promise<void>;
+  copy(fromEvent: string, fromId: string, toEvent: string, toId: string): Promise<void>;
+  /** Deletes every file of the event, in every folder. */
+  removeEvent(eventId: string): Promise<void>;
 }

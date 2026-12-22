@@ -40,7 +40,7 @@ export function Soundboard({
   eventId: string;
   bgmId: string | null;
   isLive: boolean;
-  send: (message: ClientMessage) => void;
+  send: (message: ClientMessage) => boolean;
 }) {
   const { t } = useI18n();
   const [output, setOutput] = useState<Output>("stage");
@@ -201,7 +201,7 @@ export function Soundboard({
             step={0.05}
             value={volume}
             onChange={(event) => setVolume(Number(event.target.value))}
-            className="h-6 w-full accent-carbon"
+            className="h-11 w-full accent-carbon"
           />
         </label>
       </div>

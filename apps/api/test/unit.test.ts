@@ -1,3 +1,4 @@
+import { mergeRacers, racePoints } from "../src/application/game-rules.js";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { applyClientMessage, applyDraw, INITIAL_ROOM_STATE } from "../src/application/room-reducer.js";
@@ -45,6 +46,7 @@ describe("room", () => {
     prizeId: "p",
     prizeName: { th: "ทีวี", en: "TV" },
     animation: "SLOT" as const,
+    photoId: null,
     winners: []
   };
   it("lets only the control role change the stage", () => {
@@ -57,7 +59,16 @@ describe("room", () => {
   it("moves to the draw scene on a draw and clears winners for the next prize", () => {
     const state = applyDraw(INITIAL_ROOM_STATE, draw);
     expect(state.scene).toBe("draw");
-    const next = { id: "q", name: draw.prizeName, animation: "CARD" as const };
+    const next = { id: "q", name: draw.prizeName, animation: "CARD" as const, photoId: null };
     expect(applyClientMessage(state, "CONTROL", { type: "prize_select", prize: next }).state.draw).toBeNull();
+  });
+});
+
+describe("party points", () => {
+  it("merges a reconnected phone and pays the podium, ties sharing the better place", () => {
+    const racer = (id: string, score: number) => ({ id, name: id, table: null, department: null, score });
+    const racers = mergeRacers([racer("a", 3), racer("b", 5), racer("a", 2), racer("c", 1)]);
+    expect(Object.fromEntries(racers.map((r) => [r.id, r.score]))).toEqual({ a: 5, b: 5, c: 1 });
+    expect(Object.fromEntries(racePoints(racers))).toEqual({ a: 100, b: 100, c: 50 });
   });
 });

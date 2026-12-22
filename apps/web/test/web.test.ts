@@ -1,9 +1,19 @@
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import en from "../messages/en.json";
 import th from "../messages/th.json";
+import { toCsv, zipFiles } from "../src/lib/export";
 import { parseGuests } from "../src/lib/guest-csv";
+import { mergePost, mergeSong } from "../src/lib/live";
 import { readXlsx } from "../src/lib/xlsx";
+
+/** An independent reader: names, the first corrupt file (none), and the first file's bytes. */
+const ZIP_CHECK =
+  "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); sys.stdout.reconfigure(encoding='utf-8'); print(z.namelist(), z.testzip(), list(z.read(z.namelist()[0])))";
 
 const keys = (value: object, prefix = ""): string[] =>
   Object.entries(value).flatMap(([key, child]) =>
@@ -82,5 +92,38 @@ describe("guest Excel file", () => {
   });
   it("rejects a file that is not a workbook", async () => {
     await expect(readXlsx(new TextEncoder().encode("name,code").buffer)).rejects.toThrow();
+  });
+});
+
+describe("exports", () => {
+  it("neutralizes formulas and quotes cells in CSV", () => {
+    expect(toCsv([["=1+1", 'a "b", c', -3]])).toBe('\uFEFF\'=1+1,"a ""b"", c",-3');
+  });
+  it("writes a zip whose files can be read back", async () => {
+    const photos = zipFiles([
+      { name: "001-เมย์.jpg", data: Uint8Array.of(1, 2, 3) },
+      { name: "002-Bo.jpg", data: Uint8Array.of(4) }
+    ]);
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "zip-")), "a.zip");
+    fs.writeFileSync(file, Buffer.from(await photos.arrayBuffer()));
+    expect(execFileSync("python3", ["-c", ZIP_CHECK, file], { encoding: "utf8" }).trim()).toBe(
+      "['001-เมย์.jpg', '002-Bo.jpg'] None [1, 2, 3]"
+    );
+    fs.rmSync(path.dirname(file), { recursive: true });
+  });
+});
+
+describe("live lists on a phone", () => {
+  const song = { id: "a", videoId: "v", title: "A", singer: "x", duet: false, status: "QUEUED" as const, votes: 1, bump: 0, createdAt: 1 };
+  it("re-sorts the queue and keeps what is personal", () => {
+    const list = [{ ...song, voted: true, mine: true }, { ...song, id: "b", votes: 0, createdAt: 2, voted: false, mine: false }];
+    const next = mergeSong(list, { ...song, id: "b", votes: 5, createdAt: 2 });
+    expect(next.map(({ id, mine }) => [id, mine])).toEqual([["b", false], ["a", true]]);
+    expect(mergeSong(next, { ...song, status: "PLAYING" })[0]).toMatchObject({ id: "a", voted: true });
+  });
+  it("puts a new post first and edits one in place", () => {
+    const post = (id: string, text = "") => ({ id, name: "n", text, photoId: null, status: "APPROVED" as const });
+    const list = mergePost([post("1")], post("2"));
+    expect(mergePost(list, post("1", "x")).map(({ id, text }) => id + text)).toEqual(["2", "1x"]);
   });
 });

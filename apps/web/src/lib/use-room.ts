@@ -4,20 +4,28 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DRAW_ANIMATION_MS,
+  REVEAL_STEP_MS,
   serverMessageSchema,
   WS_PING,
   WS_PONG,
   wsTicketSchema,
   type ClientMessage,
   type PlayerView,
+  type Points,
   type Reaction,
   type RoomState,
   type RoomStats,
-  type ServerMessage
+  type ServerMessage,
+  type Song,
+  type WallPost
 } from "@tan-party/contracts";
 import { api, ApiError } from "./api";
+import { syncClock } from "./clock";
+import { livePath, mergePost, mergeSong } from "./live";
 
 const PING_MS = 30_000;
+/** How long a phone that was just unlocked waits before it stops trusting its old connection. */
+const WAKE_CHECK_MS = 3_000;
 const MAX_RETRY_MS = 15_000;
 
 export type RoomStatus = "connecting" | "live" | "offline" | "denied";
@@ -34,8 +42,10 @@ export function useRoom(
   const [status, setStatus] = useState<RoomStatus>("connecting");
   const [state, setState] = useState<RoomState | null>(null);
   const [stats, setStats] = useState<RoomStats | null>(null);
-  /** True while names must stay hidden behind the draw animation. */
-  const [isDrawing, setIsDrawing] = useState(false);
+  const [points, setPoints] = useState<Points | null>(null);
+  /** How many winners of the running draw may be seen. A draw that was not watched live hides none. */
+  const [revealed, setRevealed] = useState(Infinity);
+  const isDrawing = revealed < (state?.draw?.winners.length ?? 0);
   const socketRef = useRef<WebSocket | null>(null);
   const onSoundRef = useRef(onSound);
   onSoundRef.current = onSound;
@@ -46,8 +56,12 @@ export function useRoom(
     let stopped = false;
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout>;
-    let drawTimer: ReturnType<typeof setTimeout>;
+    let drawTimers: ReturnType<typeof setTimeout>[] = [];
+    let wakeTimer: ReturnType<typeof setTimeout>;
     let answered = true;
+    let isConnecting = false;
+    let hasConnected = false;
+    let isFresh = true;
 
     const retry = () => {
       if (stopped) return;
@@ -57,13 +71,24 @@ export function useRoom(
       retryTimer = setTimeout(() => void connect(), delay);
     };
 
+    const wallKey = `${livePath(eventId)}/wall`;
+    const songsKey = `${livePath(eventId)}/songs`;
+    const refresh = (prefix: string) =>
+      void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith(prefix) });
+
     const handle = (message: ServerMessage) => {
+      if ((message.type === "state" || message.type === "draw") && message.now !== undefined) {
+        syncClock(message.now, isFresh);
+        isFresh = false;
+      }
       switch (message.type) {
         case "draw":
           setState(message.state);
-          setIsDrawing(true);
-          clearTimeout(drawTimer);
-          drawTimer = setTimeout(() => setIsDrawing(false), DRAW_ANIMATION_MS);
+          setRevealed(0);
+          drawTimers.forEach(clearTimeout);
+          drawTimers = (message.state.draw?.winners ?? []).map((_, i) =>
+            setTimeout(() => setRevealed(i + 1), DRAW_ANIMATION_MS + i * REVEAL_STEP_MS)
+          );
           break;
         case "state":
           setState(message.state);
@@ -81,24 +106,39 @@ export function useRoom(
         case "player":
           setPlayer(message.player);
           break;
-        case "refresh": {
-          const prefix = `/v1/events/${eventId}/live/${message.topic}`;
-          void queryClient.invalidateQueries({
-            predicate: (query) => String(query.queryKey[0]).startsWith(prefix)
-          });
+        case "points":
+          setPoints(message.points);
           break;
-        }
+        // One changed row, so a room full of phones never reads the whole list at once
+        case "wall_post":
+          queryClient.setQueryData<WallPost[]>([wallKey], (posts) => posts && mergePost(posts, message.post));
+          break;
+        case "wall_remove":
+          queryClient.setQueryData<WallPost[]>([wallKey], (posts) => posts?.filter(({ id }) => id !== message.id));
+          break;
+        case "song":
+          queryClient.setQueryData<Song[]>([songsKey], (songs) => songs && mergeSong(songs, message.song));
+          break;
+        case "song_remove":
+          queryClient.setQueryData<Song[]>([songsKey], (songs) => songs?.filter(({ id }) => id !== message.id));
+          break;
+        case "refresh":
+          refresh(`${livePath(eventId)}/${message.topic}`);
+          break;
         case "error":
           console.warn("room rejected a message:", message.code);
       }
     };
 
     const connect = async () => {
+      if (isConnecting) return;
+      isConnecting = true;
       let ticket: string;
       try {
         const response = await api("POST", `/v1/events/${eventId}/ws-ticket/${view}`);
         ticket = wsTicketSchema.parse(response).ticket;
       } catch (error) {
+        isConnecting = false;
         if (stopped) return;
         if (error instanceof ApiError && [401, 403, 404].includes(error.status)) setStatus("denied");
         else retry();
@@ -109,8 +149,13 @@ export function useRoom(
       const socket = new WebSocket(`${origin}/v1/events/${eventId}/ws?ticket=${ticket}`);
       socketRef.current = socket;
       socket.onopen = () => {
+        isConnecting = false;
         attempt = 0;
         answered = true;
+        isFresh = true;
+        // Whatever changed while this screen was away was not sent to it
+        if (hasConnected) refresh(livePath(eventId));
+        hasConnected = true;
         setStatus("live");
       };
       socket.onmessage = ({ data }) => {
@@ -120,17 +165,46 @@ export function useRoom(
         if (parsed.success) handle(parsed.data);
       };
       socket.onclose = () => {
-        if (socketRef.current === socket) retry();
+        if (socketRef.current !== socket) return;
+        isConnecting = false;
+        retry();
       };
     };
+
+    const drop = (socket: WebSocket) => {
+      socketRef.current = null;
+      socket.close();
+    };
+
+    /** A phone that was locked or changed network: check now instead of waiting for the next ping. */
+    const wake = () => {
+      if (document.visibilityState !== "visible" || stopped) return;
+      const socket = socketRef.current;
+      if (socket?.readyState !== WebSocket.OPEN) {
+        clearTimeout(retryTimer);
+        attempt = 0;
+        void connect();
+        return;
+      }
+      answered = false;
+      socket.send(WS_PING);
+      clearTimeout(wakeTimer);
+      wakeTimer = setTimeout(() => {
+        if (answered || socketRef.current !== socket) return;
+        drop(socket);
+        setStatus("offline");
+        void connect();
+      }, WAKE_CHECK_MS);
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("online", wake);
 
     // A silent socket (Wi-Fi dropped) never fires onclose, so an unanswered ping closes it
     const pingTimer = setInterval(() => {
       const socket = socketRef.current;
       if (socket?.readyState !== WebSocket.OPEN) return;
       if (!answered) {
-        socketRef.current = null;
-        socket.close();
+        drop(socket);
         retry();
         return;
       }
@@ -142,7 +216,10 @@ export function useRoom(
     return () => {
       stopped = true;
       clearTimeout(retryTimer);
-      clearTimeout(drawTimer);
+      clearTimeout(wakeTimer);
+      drawTimers.forEach(clearTimeout);
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
       clearInterval(pingTimer);
       const socket = socketRef.current;
       socketRef.current = null;
@@ -150,11 +227,12 @@ export function useRoom(
     };
   }, [eventId, view, queryClient]);
 
-  const send = useCallback((message: ClientMessage) => {
-    if (socketRef.current?.readyState === WebSocket.OPEN) {
-      socketRef.current.send(JSON.stringify(message));
-    }
+  /** False when there is no connection, so a tap that went nowhere is not shown as done. */
+  const send = useCallback((message: ClientMessage): boolean => {
+    if (socketRef.current?.readyState !== WebSocket.OPEN) return false;
+    socketRef.current.send(JSON.stringify(message));
+    return true;
   }, []);
 
-  return { status, state, stats, isDrawing, player, send };
+  return { status, state, stats, isDrawing, revealed, player, points, send };
 }

@@ -4,7 +4,7 @@ import { sfxIdSchema, soundSchema, type PublicEvent } from "@tan-party/contracts
 import { z } from "zod";
 import { MonitorPlay } from "lucide-react";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { CrewGate } from "@/components/CrewGate";
 import { RoomStatus } from "@/components/RoomStatus";
 import { useFloating } from "@/components/live/Reactions";
@@ -17,8 +17,8 @@ import { livePath, soundUrl } from "@/lib/live";
 import { loadClip, playClip, playSfx, setMusic, stopAllSfx, unlockAudio } from "@/lib/sfx";
 import { useRoom } from "@/lib/use-room";
 import { useStageNames } from "@/lib/use-stage-names";
-
-const AUTO_VOLUME = 0.8;
+import { useWakeLock } from "@/lib/use-wake-lock";
+import { useStageSounds } from "@/components/stage/useStageSounds";
 
 const soundsSchema = z.array(soundSchema);
 
@@ -34,6 +34,7 @@ export default function StagePage() {
 function Stage({ event }: { event: PublicEvent }) {
   const { t } = useI18n();
   const [started, setStarted] = useState(false);
+  useWakeLock();
   const names = useStageNames(event.id);
   const { floating, add } = useFloating();
   const room = useRoom(
@@ -74,19 +75,7 @@ function Stage({ event }: { event: PublicEvent }) {
     if (next) await api("PATCH", `${path}/${next.id}`, { action: "PLAY" }).catch(() => undefined);
   };
 
-  // Drumroll while the reel spins, fanfare the moment a name or a place is announced
-  const { isDrawing } = room;
-  const announced = room.state?.vote?.podium.length ?? 0;
-  const previous = useRef({ isDrawing, announced });
-  useEffect(() => {
-    const before = previous.current;
-    previous.current = { isDrawing, announced };
-    if (!started) return;
-    if (isDrawing && !before.isDrawing) playSfx("drumroll", AUTO_VOLUME);
-    if ((!isDrawing && before.isDrawing) || announced > before.announced) {
-      playSfx("fanfare", AUTO_VOLUME);
-    }
-  }, [isDrawing, announced, started]);
+  useStageSounds(room.state, room.isDrawing, room.revealed, started);
 
   return (
     <main
@@ -100,6 +89,7 @@ function Stage({ event }: { event: PublicEvent }) {
             event={event}
             state={room.state}
             isDrawing={room.isDrawing}
+            revealed={room.revealed}
             checkedIn={room.stats?.checkedIn ?? 0}
             joinUrl={`${window.location.origin}/e/${event.code}`}
             names={names}

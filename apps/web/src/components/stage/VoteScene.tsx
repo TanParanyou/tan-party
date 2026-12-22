@@ -10,7 +10,6 @@ import {
 } from "@tan-party/contracts";
 import { useEffect, useState } from "react";
 import { EntryPhoto } from "@/components/contest/EntryPhoto";
-import { QrCode } from "@/components/QrCode";
 import { useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,43 +19,9 @@ const REFRESH_MS = 4_000;
 const PAGE_MS = 7_000;
 const PAGE_SIZE = 5;
 
-export function VoteScene({
-  event,
-  vote,
-  joinUrl
-}: {
-  event: PublicEvent;
-  vote: StageVote | null;
-  joinUrl: string;
-}) {
-  const { t, loc } = useI18n();
-  const announced = vote !== null && vote.podium.length > 0;
-  return (
-    <div className="flex h-full flex-col gap-[1.6cqw] px-[3cqw] py-[2.5cqw]">
-      <header className="flex shrink-0 items-center justify-between gap-[2cqw]">
-        <div className="min-w-0">
-          <p className="font-display text-[2.4cqw] leading-none text-ribbon">{t.stage.costume}</p>
-          <h2 className="line-clamp-1 text-[4.2cqw] leading-[1.35] font-bold">
-            {vote ? loc(vote.name) : t.contest.title}
-          </h2>
-        </div>
-        {announced ? null : (
-          <div className="flex shrink-0 items-center gap-[1cqw] rounded-[1cqw] bg-paper p-[0.6cqw] pr-[1.4cqw] text-carbon">
-            <QrCode value={joinUrl} label={t.stage.qrAlt} className="w-[9cqw]" />
-            <div>
-              <p className="text-[1.6cqw] font-bold">{t.stage.scanToVote}</p>
-              <p className="font-display text-[2.6cqw] leading-tight">{event.code}</p>
-            </div>
-          </div>
-        )}
-      </header>
-      {announced ? (
-        <Podium eventId={event.id} vote={vote} />
-      ) : (
-        <Gallery key={vote?.categoryId} eventId={event.id} vote={vote} />
-      )}
-    </div>
-  );
+export function VoteScene({ event, vote }: { event: PublicEvent; vote: StageVote | null }) {
+  if (vote && vote.podium.length > 0) return <Podium eventId={event.id} vote={vote} />;
+  return <Gallery key={vote?.categoryId} eventId={event.id} vote={vote} />;
 }
 
 function Gallery({ eventId, vote }: { eventId: string; vote: StageVote | null }) {

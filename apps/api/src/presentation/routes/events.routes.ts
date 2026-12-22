@@ -1,16 +1,19 @@
 import { Hono, type Context } from "hono";
 import {
+  cloneEventSchema,
   createEventSchema,
   createPrizeSchema,
   importGuestsSchema,
   redrawSchema,
   runDrawSchema,
   setCheckinSchema,
+  setClaimedSchema,
   socketRoleSchema,
   staffRoleSchema,
   updateEventSchema,
   type EventAccess,
   type EventDetail,
+  type EventSummaryReport,
   type ImportResult,
   type IssuedPin,
   type SocketRole
@@ -22,8 +25,9 @@ import {
   UnauthorizedError
 } from "../../domain/errors/domain-error.js";
 import { createEventCode, createPin, hmac, signToken, verifyToken } from "../../application/utils/crypto.js";
+import { toPlayer } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
-import { readBody, readImage } from "../http.js";
+import { readBody, readImage, sendFile } from "../http.js";
 import { requireEventRole, requireOrganizer } from "../middleware/access.middleware.js";
 import { toPublicEvent } from "./public.routes.js";
 
@@ -41,7 +45,9 @@ const wsTicketPayloadSchema = z.object({
 const admin = requireEventRole("ADMIN");
 const control = requireEventRole("ADMIN", "MC");
 const desk = requireEventRole("ADMIN", "CHECKIN");
+const handOver = requireEventRole("ADMIN", "MC", "CHECKIN");
 const crew = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN");
+const everyone = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST");
 
 export const eventsRoutes = new Hono<HonoAppEnv>()
   .get("/", requireOrganizer, async (c) =>
@@ -53,6 +59,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
       ...input,
       wallMode: "PRE_APPROVE" as const,
       logoId: null,
+      isRehearsal: false,
       id: crypto.randomUUID(),
       code: createEventCode(),
       ownerId: c.get("userId"),
@@ -77,6 +84,37 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   .patch("/:eventId", admin, async (c) => {
     await c.get("container").events.update(c.get("event").id, await readBody(c, updateEventSchema));
     return c.json({ ok: true });
+  })
+  .post("/:eventId/clone", admin, async (c) => {
+    const { rehearsal } = await readBody(c, cloneEventSchema);
+    const event = await c.get("container").cloneEvent.execute(c.get("event"), rehearsal);
+    return c.json(toPublicEvent(event), 201);
+  })
+  .delete("/:eventId", admin, async (c) => {
+    const event = c.get("event");
+    if (!event.isRehearsal) {
+      throw new ConflictError(
+        "ลบได้เฉพาะงานซ้อม",
+        "Only a rehearsal can be deleted",
+        "NOT_A_REHEARSAL"
+      );
+    }
+    const { events, room, logoFiles } = c.get("container");
+    await events.remove(event.id);
+    await Promise.all([room.destroy(event.id), logoFiles.removeEvent(event.id)]);
+    return c.json({ ok: true });
+  })
+  .get("/:eventId/summary", admin, async (c) => {
+    const { guests, draws, live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const [counts, history, scores, games, photos] = await Promise.all([
+      guests.counts(eventId),
+      draws.history(eventId),
+      room.scores(eventId),
+      live.listResults(eventId),
+      live.listWallPhotos(eventId)
+    ]);
+    return c.json({ guests: counts, winners: history.winners, scores, games, photos } satisfies EventSummaryReport);
   })
   .put("/:eventId/logo", admin, async (c) => {
     const { events, logoFiles } = c.get("container");
@@ -135,6 +173,9 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   .get("/:eventId/guests", desk, async (c) =>
     c.json(await c.get("container").guests.list(c.get("event").id))
   )
+  .get("/:eventId/departments", control, async (c) =>
+    c.json(await c.get("container").guests.departments(c.get("event").id))
+  )
   .get("/:eventId/stage-names", crew, async (c) =>
     c.json(await c.get("container").guests.sampleNames(c.get("event").id, STAGE_NAMES))
   )
@@ -173,15 +214,43 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     return c.json({ id }, 201);
   })
   .delete("/:eventId/prizes/:prizeId", control, async (c) => {
-    const deleted = await c
-      .get("container")
-      .draws.deletePrize(c.get("event").id, c.req.param("prizeId"));
+    const { draws, prizeFiles } = c.get("container");
+    const eventId = c.get("event").id;
+    const prize = await draws.findPrize(eventId, c.req.param("prizeId"));
+    const deleted = await draws.deletePrize(eventId, c.req.param("prizeId"));
     if (!deleted) {
       throw new ConflictError(
         "ลบไม่ได้ เพราะรางวัลนี้มีผลการจับแล้ว",
         "This prize already has draw results and cannot be deleted",
         "PRIZE_IN_USE"
       );
+    }
+    if (prize?.photoId) await prizeFiles.remove(eventId, prize.photoId);
+    return c.json({ ok: true });
+  })
+  .put("/:eventId/prizes/:prizeId/photo", control, async (c) => {
+    const { draws, prizeFiles } = c.get("container");
+    const eventId = c.get("event").id;
+    const { bytes, type } = await readImage(c);
+    const photoId = crypto.randomUUID();
+    await prizeFiles.put(eventId, photoId, bytes, type);
+    const saved = await draws.setPrizePhoto(eventId, c.req.param("prizeId"), photoId);
+    const unused = saved ? saved.previous : photoId;
+    if (unused) await prizeFiles.remove(eventId, unused);
+    if (!saved) throw new NotFoundError("ไม่พบรางวัลนี้", "Prize not found");
+    return c.json({ ok: true });
+  })
+  .get("/:eventId/prize-photos/:photoId", everyone, async (c) =>
+    sendFile(c, await c.get("container").prizeFiles.get(c.get("event").id, c.req.param("photoId")))
+  )
+  .get("/:eventId/winners", handOver, async (c) =>
+    c.json((await c.get("container").draws.history(c.get("event").id)).winners)
+  )
+  .put("/:eventId/winners/:winnerId/claim", handOver, async (c) => {
+    const { claimed } = await readBody(c, setClaimedSchema);
+    const { draws } = c.get("container");
+    if (!(await draws.setClaimed(c.get("event").id, c.req.param("winnerId"), claimed, c.get("actor").label))) {
+      throw new NotFoundError("ไม่พบผู้โชคดีรายนี้ หรือสละสิทธิ์ไปแล้ว", "Winner not found or already forfeited");
     }
     return c.json({ ok: true });
   })
@@ -223,10 +292,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
 
 async function issueTicket(c: Context<HonoAppEnv>, role: SocketRole): Promise<Response> {
   const actor = c.get("actor");
-  const player =
-    actor.role === "GUEST"
-      ? { id: actor.guest.id, name: actor.guest.name, table: actor.guest.tableNo, department: actor.guest.department }
-      : undefined;
+  const player = actor.role === "GUEST" ? toPlayer(actor.guest) : undefined;
   const payload = { kind: "ws", eventId: c.get("event").id, role, player };
   return c.json({
     ticket: await signToken(c.get("container").secret, payload, WS_TICKET_TTL_SECONDS)

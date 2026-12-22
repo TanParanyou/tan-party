@@ -5,13 +5,17 @@ import {
   gameViewSchema,
   MAX_SHAKES_PER_BATCH,
   playerViewSchema,
+  pointsSchema,
   reactionSchema,
-  stageKaraokeSchema
+  scoreboardSchema,
+  sharedSongSchema,
+  stageKaraokeSchema,
+  wallPostSchema
 } from "./live.schema.js";
 import { localizedTextSchema } from "./localized-text.js";
 
 /** Grows with each module; only scenes the Big Screen can actually render belong here. */
-export const sceneSchema = z.enum(["welcome", "draw", "vote", "karaoke", "wall", "game"]);
+export const sceneSchema = z.enum(["welcome", "draw", "vote", "karaoke", "wall", "game", "scores"]);
 export type Scene = z.infer<typeof sceneSchema>;
 
 export const sfxIdSchema = z.enum([
@@ -30,7 +34,12 @@ export const roomStateSchema = z.object({
   scene: sceneSchema,
   /** Prize shown on stage before the draw starts. */
   prize: z
-    .object({ id: z.string(), name: localizedTextSchema, animation: drawAnimationSchema })
+    .object({
+      id: z.string(),
+      name: localizedTextSchema,
+      animation: drawAnimationSchema,
+      photoId: z.string().nullable().default(null)
+    })
     .nullable(),
   draw: drawResultSchema.nullable(),
   vote: stageVoteSchema.nullable(),
@@ -38,7 +47,11 @@ export const roomStateSchema = z.object({
   /** Panic button: takes every post off the big screen at once. */
   wallHidden: z.boolean(),
   bgm: z.object({ soundId: z.string(), volume: z.number() }).nullable(),
-  game: gameViewSchema.nullable()
+  game: gameViewSchema.nullable(),
+  /** Filled only while the scores are on stage. */
+  scores: scoreboardSchema.nullable().default(null),
+  /** The step of the run of show that was started last. */
+  cueId: z.string().nullable().default(null)
 });
 export type RoomState = z.infer<typeof roomStateSchema>;
 
@@ -68,7 +81,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     prize: z.object({
       id: z.string().uuid(),
       name: localizedTextSchema,
-      animation: drawAnimationSchema
+      animation: drawAnimationSchema,
+      photoId: z.string().uuid().nullable().default(null)
     })
   }),
   z.object({
@@ -95,14 +109,21 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
 export type ClientMessage = z.infer<typeof clientMessageSchema>;
 
 export const serverMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("state"), state: roomStateSchema }),
-  z.object({ type: z.literal("draw"), state: roomStateSchema }),
+  /** now is the server's clock: phones with a wrong clock still count down together. */
+  z.object({ type: z.literal("state"), state: roomStateSchema, now: z.number().optional() }),
+  z.object({ type: z.literal("draw"), state: roomStateSchema, now: z.number().optional() }),
   z.object({ type: z.literal("stats"), stats: roomStatsSchema }),
   z.object({ type: z.literal("sfx"), sfxId: soundRefSchema, volume: z.number() }),
   z.object({ type: z.literal("reaction"), emoji: reactionSchema }),
   z.object({ type: z.literal("player"), player: playerViewSchema }),
   /** Tells team screens to read a list again, instead of polling it. */
-  z.object({ type: z.literal("refresh"), topic: z.enum(["songs", "wall", "sounds"]) }),
+  z.object({ type: z.literal("refresh"), topic: z.enum(["songs", "wall", "sounds", "cues"]) }),
+  /* One changed row for guest phones: 500 of them must not all read the list again */
+  z.object({ type: z.literal("wall_post"), post: wallPostSchema }),
+  z.object({ type: z.literal("wall_remove"), id: z.string() }),
+  z.object({ type: z.literal("song"), song: sharedSongSchema }),
+  z.object({ type: z.literal("song_remove"), id: z.string() }),
+  z.object({ type: z.literal("points"), points: pointsSchema }),
   z.object({ type: z.literal("sfx_stop") }),
   z.object({ type: z.literal("error"), code: z.enum(["BAD_MESSAGE", "FORBIDDEN"]) })
 ]);

@@ -10,9 +10,11 @@ import {
   type VoteCategory
 } from "@tan-party/contracts";
 import { Check, Vote } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
+import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 import { EntryPhoto } from "./EntryPhoto";
@@ -77,7 +79,18 @@ function Ballot({
 }) {
   const { t, loc } = useI18n();
   const { base, me } = contestPaths(eventId);
-  const cast = useAction((input: CastVoteInput) => api("PUT", `${me}/votes`, input), [me, base]);
+  const queryClient = useQueryClient();
+  // Shown at once; the refresh after the request corrects it if the server disagrees
+  const cast = useAction((input: CastVoteInput) => {
+    void queryClient.cancelQueries({ queryKey: [me] });
+    queryClient.setQueryData<MyContest>([me], (mine) => {
+      if (!mine) return mine;
+      const { categoryId, entryId, selected } = input;
+      const others = mine.votes.filter((vote) => vote.categoryId !== categoryId || vote.entryId !== entryId);
+      return { ...mine, votes: selected ? [...others, { categoryId, entryId }] : others };
+    });
+    return api("PUT", `${me}/votes`, input);
+  }, [me, base]);
   const chosen = new Set(
     votes
       .filter((vote) => vote.categoryId === category.id)
@@ -108,7 +121,7 @@ function Ballot({
                   variant={selected ? "primary" : "outline"}
                   aria-pressed={selected}
                   aria-label={`${t.contest.vote} ${entry.name}`}
-                  disabled={cast.isPending || (!selected && left === 0)}
+                  disabled={!selected && left === 0}
                   onClick={() => cast.mutate({ categoryId: category.id, entryId: entry.id, selected: !selected })}
                 >
                   {selected ? <Check size={18} aria-hidden /> : <Vote size={18} aria-hidden />}
@@ -131,6 +144,7 @@ function MyEntry({ eventId, entry }: { eventId: string; entry: ContestEntry | nu
     async (blob: Blob) => {
       await api("POST", `${me}/entry`, blob);
       setPhoto(null);
+      toast(t.contest.sent);
     },
     [me]
   );

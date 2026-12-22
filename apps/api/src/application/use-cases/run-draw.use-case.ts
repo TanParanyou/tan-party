@@ -102,6 +102,7 @@ export class RunDrawUseCase {
       prizeId: prize.id,
       prizeName: prize.name,
       animation,
+      photoId: prize.photoId,
       winners: winners.map(({ slot: _slot, ...winner }) => winner)
     };
     await this.room.publishDraw(eventId, result);

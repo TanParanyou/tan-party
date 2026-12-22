@@ -41,12 +41,12 @@ describe("games", () => {
     expect(quizPoints(false, 0, 10_000)).toBe(0);
   });
 
-  it("adds up team scores", () => {
+  it("averages team scores so a big table has no head start", () => {
     const racer = (id: string, table: string | null, score: number) => ({ id, name: id, table, department: null, score });
     const racers = [racer("a", "1", 3), racer("b", "2", 5), racer("c", "1", 4), racer("d", null, 9)];
     expect(raceBoard(racers, "TABLE")).toEqual([
-      { name: "1", score: 7 },
-      { name: "2", score: 5 }
+      { name: "2", score: 5 },
+      { name: "1", score: 4 }
     ]);
     expect(raceBoard(racers, "SOLO")[0]).toEqual({ name: "d", score: 9 });
   });

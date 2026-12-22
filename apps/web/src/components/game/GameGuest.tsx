@@ -7,7 +7,8 @@ import {
   SHAKE_BATCH_MS,
   type ClientMessage,
   type GameView,
-  type PlayerView
+  type PlayerView,
+  type Points
 } from "@tan-party/contracts";
 import { Check, Vibrate, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -15,13 +16,15 @@ import { Bars } from "@/components/live/Bars";
 import { Button } from "@/components/ui/Button";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { OptionMark, optionColor } from "./OptionMark";
 import { useCountdown } from "./useCountdown";
 
 interface Props {
   game: GameView;
   player: PlayerView | null;
   guestId: string;
-  send: (message: ClientMessage) => void;
+  points: Points | null;
+  send: (message: ClientMessage) => boolean;
 }
 
 /** Takes over the whole phone while the MC runs a game. */
@@ -48,14 +51,37 @@ export function GameGuest(props: Props) {
 
 /** iOS only hands out motion data after a tap asks for it. */
 type MotionPermission = { requestPermission?: () => Promise<string> };
+const motionApi = () => window.DeviceMotionEvent as unknown as MotionPermission | undefined;
 
-function Race({ game, player, send }: Props & { game: Extract<GameView, { kind: "race" }> }) {
+/** 3, 2, 1: each number is a new element, so it pops again. */
+function GetReady({ left }: { left: number }) {
+  return (
+    <p key={left} role="timer" className="my-auto animate-pop font-display text-[10rem] leading-none text-accent tabular-nums">
+      {left}
+    </p>
+  );
+}
+
+/** What the party score is now that this round has been added to it. */
+function PartyPoints({ points }: { points: Points | null }) {
   const { t } = useI18n();
+  if (!points?.rank) return null;
+  return (
+    <p className="rounded-full border border-paper px-4 py-2 font-bold">
+      {fill(t.points.total, { n: points.score, rank: points.rank })}
+    </p>
+  );
+}
+
+function Race({ game, player, points, send }: Props & { game: Extract<GameView, { kind: "race" }> }) {
+  const { t } = useI18n();
+  const ready = useCountdown(game.startsAt);
   const left = useCountdown(game.endsAt);
   const pending = useRef(0);
   const [taps, setTaps] = useState(0);
   const [motion, setMotion] = useState(false);
-  const open = game.phase === "open" && left > 0;
+  const open = game.phase === "open" && ready === 0 && left > 0;
+  const score = player?.score ?? 0;
 
   const count = () => {
     pending.current += 1;
@@ -64,7 +90,11 @@ function Race({ game, player, send }: Props & { game: Extract<GameView, { kind: 
   const countRef = useRef(count);
   countRef.current = count;
 
-  useEffect(() => setTaps(0), [game.id]);
+  // After a reload or a lost connection, carry on from what the room already counted
+  useEffect(() => setTaps((n) => Math.max(n, score)), [score]);
+  useEffect(() => {
+    if (open) navigator.vibrate?.(200);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const timer = setInterval(() => {
@@ -92,15 +122,32 @@ function Race({ game, player, send }: Props & { game: Extract<GameView, { kind: 
   }, [open, motion]);
 
   const askMotion = () => {
-    const api = window.DeviceMotionEvent as unknown as MotionPermission | undefined;
-    void api?.requestPermission?.().then(() => setMotion(true)).catch(() => undefined);
+    void motionApi()?.requestPermission?.().then(() => setMotion(true)).catch(() => undefined);
   };
 
+  const motionButton =
+    motionApi()?.requestPermission && !motion ? (
+      <Button onClick={askMotion}>
+        <Vibrate size={18} aria-hidden />
+        {t.game.enableShake}
+      </Button>
+    ) : null;
+
+  if (game.phase === "open" && ready > 0) {
+    return (
+      <>
+        <h2 className="text-2xl font-bold">{t.game.shakeNow}</h2>
+        <GetReady left={ready} />
+        {motionButton}
+      </>
+    );
+  }
   if (!open) {
     return (
       <>
         <h2 className="text-3xl font-bold">{t.game.timeUp}</h2>
-        <p className="font-display text-7xl tabular-nums">{player?.score ?? taps}</p>
+        <p className="font-display text-7xl tabular-nums">{Math.max(score, taps)}</p>
+        <PartyPoints points={points} />
         <div className="w-full text-left">
           <Bars rows={game.leaders} />
         </div>
@@ -121,10 +168,7 @@ function Race({ game, player, send }: Props & { game: Extract<GameView, { kind: 
         <span className="font-display text-7xl tabular-nums">{taps}</span>
         <span className="text-lg font-bold">{t.game.tapOrShake}</span>
       </button>
-      <Button onClick={askMotion}>
-        <Vibrate size={18} aria-hidden />
-        {t.game.enableShake}
-      </Button>
+      {motionButton}
     </>
   );
 }
@@ -132,16 +176,24 @@ function Race({ game, player, send }: Props & { game: Extract<GameView, { kind: 
 function Choice({
   game,
   player,
+  points,
   send
 }: Props & { game: Extract<GameView, { kind: "quiz" | "poll" }> }) {
   const { t } = useI18n();
-  const chosen = player?.choice ?? null;
+  // Shown the moment it is tapped, without waiting for the room to confirm
+  const [tapped, setTapped] = useState<number | null>(null);
+  const chosen = player?.choice ?? tapped;
   const open = game.phase === "open";
+  const ready = useCountdown(game.kind === "quiz" ? game.startsAt : 0);
+  const left = useCountdown(game.kind === "quiz" ? game.endsAt : 0);
+  const isTimeUp = game.kind === "quiz" && left === 0;
   const revealed = game.kind === "quiz" && !open;
   return (
     <>
       <h2 className="text-2xl font-bold break-words">{game.question}</h2>
-      {revealed ? (
+      {open && ready > 0 ? (
+        <GetReady left={ready} />
+      ) : revealed ? (
         <div role="status" className="flex flex-col items-center gap-2">
           {player?.correct ? <Check size={48} aria-hidden /> : <X size={48} aria-hidden />}
           <p className="text-3xl font-bold">{player?.correct ? t.game.right : t.game.wrong}</p>
@@ -149,6 +201,7 @@ function Choice({
           <p>
             {t.game.answerIs} {game.options[game.correct ?? 0]}
           </p>
+          <PartyPoints points={points} />
         </div>
       ) : game.kind === "poll" && !open ? (
         <div className="w-full text-left">
@@ -156,24 +209,31 @@ function Choice({
         </div>
       ) : (
         <>
+          {game.kind === "quiz" ? <p className="font-display text-5xl tabular-nums">{left}</p> : null}
           <div role="group" aria-label={game.question} className="flex w-full flex-col gap-3">
             {game.options.map((option, i) => (
               <button
                 key={i}
                 type="button"
                 aria-pressed={chosen === i}
-                disabled={chosen !== null}
-                onClick={() => send({ type: "answer", gameId: game.id, option: i })}
+                disabled={chosen !== null || isTimeUp}
+                onClick={() => {
+                  if (send({ type: "answer", gameId: game.id, option: i })) setTapped(i);
+                }}
                 className={cn(
-                  "min-h-16 rounded-[18px] border border-paper px-4 text-lg font-bold break-words disabled:opacity-60",
-                  chosen === i ? "bg-accent text-carbon disabled:opacity-100" : "bg-stage-surface"
+                  "flex min-h-16 items-center gap-3 rounded-[18px] border-2 px-4 py-2 text-left text-lg font-bold text-carbon transition-transform active:scale-95",
+                  optionColor(i),
+                  chosen === i ? "border-paper outline-4 outline-ribbon" : "border-carbon",
+                  chosen !== null && chosen !== i && "opacity-40"
                 )}
               >
-                {option}
+                <OptionMark index={i} />
+                <span className="min-w-0 flex-1 break-words">{option}</span>
+                {chosen === i ? <Check aria-hidden /> : null}
               </button>
             ))}
           </div>
-          <p role="status">{chosen === null ? t.game.pickOne : t.game.locked}</p>
+          <p role="status">{chosen !== null ? t.game.locked : isTimeUp ? t.game.timeUp : t.game.pickOne}</p>
         </>
       )}
     </>

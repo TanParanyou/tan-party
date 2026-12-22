@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { serverNow } from "@/lib/clock";
 
-export function useCountdown(endsAt: number): number {
-  const [now, setNow] = useState(() => Date.now());
+/** Whole seconds until a moment on the server's clock; 0 once it has passed. */
+export function useCountdown(at: number): number {
+  const [now, setNow] = useState(serverNow);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 250);
+    const timer = setInterval(() => setNow(serverNow()), 100);
     return () => clearInterval(timer);
   }, []);
-  return Math.max(0, Math.ceil((endsAt - now) / 1000));
+  return Math.max(0, Math.ceil((at - now) / 1000));
 }

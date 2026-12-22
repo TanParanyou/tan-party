@@ -1,18 +1,17 @@
 "use client";
 
 import type { GameView } from "@tan-party/contracts";
-import { Bars } from "@/components/live/Bars";
+import { Bars, useTeamRows } from "@/components/live/Bars";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { OptionMark, optionColor } from "./OptionMark";
 import { useCountdown } from "./useCountdown";
 
 const BINGO_NUMBERS = Array.from({ length: 75 }, (_, i) => i + 1);
 
 export function GameStage({ game }: { game: GameView }) {
-  const { t } = useI18n();
   return (
-    <div className="flex h-full flex-col items-center gap-[1.5cqw] px-[5cqw] py-[3cqw] text-center">
-      <p className="shrink-0 font-display text-[2.6cqw] leading-none text-ribbon">{t.game[game.kind]}</p>
+    <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-[1.5cqw] px-[3cqw] text-center">
       {game.kind === "race" ? <Race game={game} /> : null}
       {game.kind === "quiz" ? <Quiz game={game} /> : null}
       {game.kind === "poll" ? <Poll game={game} /> : null}
@@ -26,8 +25,27 @@ function Countdown({ endsAt }: { endsAt: number }) {
   return <p className="font-display text-[6cqw] leading-none tabular-nums">{left}</p>;
 }
 
+/** 3, 2, 1: each number is a new element, so it pops again. */
+function GetReady({ left }: { left: number }) {
+  return (
+    <p key={left} className="m-auto animate-pop font-display text-[20cqw] leading-none text-accent tabular-nums">
+      {left}
+    </p>
+  );
+}
+
 function Race({ game }: { game: Extract<GameView, { kind: "race" }> }) {
   const { t } = useI18n();
+  const ready = useCountdown(game.startsAt);
+  const teams = useTeamRows(game.leaders);
+  if (game.phase === "open" && ready > 0) {
+    return (
+      <>
+        <h2 className="text-[4cqw] font-bold">{t.game.shakeNow}</h2>
+        <GetReady left={ready} />
+      </>
+    );
+  }
   return (
     <>
       {game.phase === "open" ? (
@@ -35,9 +53,9 @@ function Race({ game }: { game: Extract<GameView, { kind: "race" }> }) {
       ) : (
         <h2 className="text-[4cqw] font-bold">{t.game.timeUp}</h2>
       )}
-      <div className="w-full text-left text-[2.2cqw]">
+      <div className="w-full text-left text-[2.6cqw]">
         {game.leaders.length > 0 ? (
-          <Bars rows={game.leaders} />
+          <Bars rows={game.mode === "SOLO" ? game.leaders : teams} split />
         ) : (
           <p className="text-center">{t.game.shakeNow}</p>
         )}
@@ -48,12 +66,13 @@ function Race({ game }: { game: Extract<GameView, { kind: "race" }> }) {
 
 function Quiz({ game }: { game: Extract<GameView, { kind: "quiz" }> }) {
   const { t } = useI18n();
+  const ready = useCountdown(game.startsAt);
   if (game.phase === "board") {
     return (
       <>
         <h2 className="text-[3.6cqw] font-bold">{t.game.leaderboard}</h2>
-        <div className="w-full text-left text-[2.1cqw]">
-          <Bars rows={game.leaders} />
+        <div className="w-full text-left text-[2.6cqw]">
+          <Bars rows={game.leaders} split />
         </div>
       </>
     );
@@ -61,12 +80,21 @@ function Quiz({ game }: { game: Extract<GameView, { kind: "quiz" }> }) {
   return (
     <>
       <h2 className="line-clamp-3 text-[3.8cqw] leading-[1.35] font-bold">{game.question}</h2>
-      {game.phase === "open" ? (
+      {game.phase === "open" && ready > 0 ? (
+        <GetReady left={ready} />
+      ) : game.phase === "open" ? (
         <>
           <Countdown endsAt={game.endsAt} />
           <ol className="grid w-full grid-cols-2 gap-[1.2cqw] text-[2.6cqw]">
             {game.options.map((option, i) => (
-              <li key={i} className="rounded-[1.4cqw] bg-paper px-[2cqw] py-[1cqw] font-bold text-carbon">
+              <li
+                key={i}
+                className={cn(
+                  "flex items-center gap-[1.2cqw] rounded-[1.4cqw] px-[2cqw] py-[1.2cqw] text-left font-bold text-carbon",
+                  optionColor(i)
+                )}
+              >
+                <OptionMark index={i} />
                 {option}
               </li>
             ))}

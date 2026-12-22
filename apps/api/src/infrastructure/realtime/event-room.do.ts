@@ -7,6 +7,7 @@ import {
   type DrawResult,
   type GameCommand,
   type GameView,
+  type PersonScore,
   type QuizQuestion,
   type RoomState,
   type RoomStats,
@@ -15,9 +16,10 @@ import {
   type StageVote
 } from "@tan-party/contracts";
 import { applyClientMessage, applyDraw, applyVote, INITIAL_ROOM_STATE } from "../../application/room-reducer.js";
-import type { RoomPlayer, RoomTopic } from "../../application/ports/event-room.port.js";
+import type { GuestUpdate, PointAward, RoomPatch, RoomPlayer, RoomTopic } from "../../application/ports/event-room.port.js";
 import { ROOM_PLAYER_HEADER, ROOM_ROLE_HEADER } from "./event-room.adapter.js";
 import { RoomGames, type Attachment } from "./room-games.js";
+import { RoomScores } from "./room-scores.js";
 
 const ATTEMPT_WINDOW_MS = 10 * 60_000;
 const MAX_MESSAGE_LENGTH = 2_000;
@@ -28,6 +30,7 @@ type Counts = Omit<RoomStats, "online">;
 
 /** One room per event. Uses WebSocket hibernation, so nothing here may rely on timers or memory. */
 export class EventRoomDO extends DurableObject {
+  private readonly scores = new RoomScores(this.ctx.storage);
   private readonly games = new RoomGames(this.ctx, {
     load: async () => (await this.state()).game,
     save: async (game, show) => {
@@ -36,7 +39,8 @@ export class EventRoomDO extends DurableObject {
       await this.ctx.storage.put("state", { ...state, scene, game });
     },
     push: async (everyone) =>
-      this.broadcast({ type: "state", state: await this.state() }, everyone ? undefined : TEAM)
+      this.broadcast({ type: "state", state: await this.state() }, everyone ? undefined : TEAM),
+    award: (awards) => this.award(awards)
   });
 
   constructor(ctx: DurableObjectState, env: object) {
@@ -55,7 +59,10 @@ export class EventRoomDO extends DurableObject {
       server.serializeAttachment({ player: JSON.parse(decodeURIComponent(player)) as RoomPlayer });
     }
     send(server, { type: "state", state: await this.state() });
-    if (role === "GUEST") await this.games.tell(server);
+    if (role === "GUEST") {
+      await this.games.tell(server);
+      await this.tellPoints([server]);
+    }
     await this.broadcastStats();
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -73,17 +80,18 @@ export class EventRoomDO extends DurableObject {
     }
     const current = await this.state();
     const outcome = applyClientMessage(current, role, message);
-    if (outcome.state !== current) await this.ctx.storage.put("state", outcome.state);
-    if (outcome.toAll) this.broadcast(outcome.toAll);
+    if (outcome.state !== current) await this.publish(outcome.state);
     if (outcome.toStage) this.broadcast(outcome.toStage, ["STAGE"]);
     if (outcome.toSender) send(ws, outcome.toSender);
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
+    await this.games.leave(ws);
     await this.broadcastStats(ws);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.games.leave(ws);
     await this.broadcastStats(ws);
   }
 
@@ -94,15 +102,58 @@ export class EventRoomDO extends DurableObject {
   }
 
   async publishVote(vote: StageVote): Promise<void> {
-    const state = applyVote(await this.state(), vote);
+    await this.publish(applyVote(await this.state(), vote));
+  }
+
+  async patchState(patch: RoomPatch): Promise<void> {
+    const before = await this.state();
+    const state = { ...before, ...patch };
+    // An upvote far down the queue changes nothing on stage, so 500 phones need not hear of it
+    if (JSON.stringify(state) !== JSON.stringify(before)) await this.publish(state);
+  }
+
+  private async publish(next: RoomState): Promise<void> {
+    const state = { ...next, scores: next.scene === "scores" ? await this.scores.board() : null };
     await this.ctx.storage.put("state", state);
     this.broadcast({ type: "state", state });
   }
 
-  async patchState(patch: Partial<Pick<RoomState, "karaoke" | "wallHidden">>): Promise<void> {
-    const state = { ...(await this.state()), ...patch };
-    await this.ctx.storage.put("state", state);
-    this.broadcast({ type: "state", state });
+  async tellGuests(update: GuestUpdate): Promise<void> {
+    this.broadcast(update, ["GUEST"]);
+  }
+
+  async award(awards: PointAward[]): Promise<void> {
+    const changed = new Set(await this.scores.award(awards));
+    if (changed.size === 0) return;
+    // After a game everyone's place may have moved; a single vote only updates the voter
+    const everyone = awards.length > 1;
+    await this.tellPoints(
+      this.ctx.getWebSockets("GUEST").filter((ws) => everyone || changed.has(playerOf(ws)?.id ?? ""))
+    );
+    const state = await this.state();
+    if (state.scene === "scores") await this.publish(state);
+  }
+
+  async scoreList(): Promise<PersonScore[]> {
+    return this.scores.list();
+  }
+
+  async setBots(bots: RoomPlayer[]): Promise<void> {
+    await this.ctx.storage.put("bots", bots);
+  }
+
+  async destroy(): Promise<void> {
+    for (const ws of this.ctx.getWebSockets()) ws.close(4001, "event deleted");
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+
+  private async tellPoints(sockets: WebSocket[]): Promise<void> {
+    const points = await this.scores.pointsOf(sockets.flatMap((ws) => playerOf(ws)?.id ?? []));
+    for (const ws of sockets) {
+      const mine = points.get(playerOf(ws)?.id ?? "");
+      if (mine) send(ws, { type: "points", points: mine });
+    }
   }
 
   /** Team screens only: 500 phones reading a list at once would be a stampede. */
@@ -164,13 +215,23 @@ export class EventRoomDO extends DurableObject {
 
   private broadcast(message: ServerMessage, roles?: SocketRole[]): void {
     const sockets = roles ? roles.flatMap((role) => this.ctx.getWebSockets(role)) : this.ctx.getWebSockets();
-    for (const ws of sockets) send(ws, message);
+    const text = encode(message);
+    for (const ws of sockets) send(ws, text);
   }
 }
 
-function send(ws: WebSocket, message: ServerMessage): void {
+function playerOf(ws: WebSocket): RoomPlayer | undefined {
+  const attachment: Attachment | null = ws.deserializeAttachment();
+  return attachment?.player;
+}
+
+/** State carries the server's time, so every screen counts down by the same clock. */
+const encode = (message: ServerMessage): string =>
+  JSON.stringify(message.type === "state" || message.type === "draw" ? { ...message, now: Date.now() } : message);
+
+function send(ws: WebSocket, message: ServerMessage | string): void {
   try {
-    ws.send(JSON.stringify(message));
+    ws.send(typeof message === "string" ? message : encode(message));
   } catch {
     // The socket is already closing; webSocketClose updates the counts
   }

@@ -72,6 +72,9 @@ export function createEventRepository(db: AppDatabase): EventRepository {
         .select({ id: staffAccess.id, role: staffAccess.role })
         .from(staffAccess)
         .where(eq(staffAccess.eventId, eventId))
-        .orderBy(sql`${staffAccess.role}`)
+        .orderBy(sql`${staffAccess.role}`),
+    remove: async (eventId) => {
+      await db.delete(events).where(eq(events.id, eventId));
+    }
   };
 }

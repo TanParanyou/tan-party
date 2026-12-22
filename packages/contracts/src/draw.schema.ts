@@ -10,6 +10,10 @@ export type DrawAnimation = z.infer<typeof drawAnimationSchema>;
 /** How long the stage spins before the names appear. Every screen waits the same time. */
 export const DRAW_ANIMATION_MS = 4000;
 export const MAX_BATCH_DRAW = 10;
+/** In a batch, names stop one after another so each winner gets a moment. */
+export const REVEAL_STEP_MS = 900;
+export const drawDurationMs = (winners: number): number =>
+  DRAW_ANIMATION_MS + Math.max(0, winners - 1) * REVEAL_STEP_MS;
 
 export const createPrizeSchema = z
   .object({
@@ -35,7 +39,8 @@ export const prizeSchema = z.object({
   quantity: z.number().int(),
   remaining: z.number().int(),
   pool: prizePoolSchema,
-  department: z.string().nullable()
+  department: z.string().nullable(),
+  photoId: z.string().nullable()
 });
 export type Prize = z.infer<typeof prizeSchema>;
 
@@ -68,13 +73,14 @@ export const drawResultSchema = z.object({
   prizeId: z.string(),
   prizeName: localizedTextSchema,
   animation: drawAnimationSchema,
+  photoId: z.string().nullable().default(null),
   winners: z.array(winnerSchema)
 });
 export type DrawResult = z.infer<typeof drawResultSchema>;
 
 export const auditEntrySchema = z.object({
   id: z.string(),
-  action: z.enum(["DRAW", "FORFEIT", "PIN_ISSUED", "DEVICE_RESET", "WALL_DELETE"]),
+  action: z.enum(["DRAW", "FORFEIT", "PIN_ISSUED", "DEVICE_RESET", "WALL_DELETE", "CLAIM", "UNCLAIM"]),
   actor: z.string(),
   detail: z.object({
     prizeName: localizedTextSchema.optional(),
@@ -86,15 +92,19 @@ export const auditEntrySchema = z.object({
 });
 export type AuditEntry = z.infer<typeof auditEntrySchema>;
 
+export const wonPrizeSchema = winnerSchema.extend({
+  prizeId: z.string(),
+  prizeName: localizedTextSchema,
+  status: z.enum(["WON", "FORFEITED"]),
+  drawnAt: z.string(),
+  /** When the prize was handed over; null while it waits for its owner. */
+  claimedAt: z.string().nullable()
+});
+export type WonPrize = z.infer<typeof wonPrizeSchema>;
+export const setClaimedSchema = z.object({ claimed: z.boolean() });
+
 export const drawHistorySchema = z.object({
-  winners: z.array(
-    winnerSchema.extend({
-      prizeId: z.string(),
-      prizeName: localizedTextSchema,
-      status: z.enum(["WON", "FORFEITED"]),
-      drawnAt: z.string()
-    })
-  ),
+  winners: z.array(wonPrizeSchema),
   audit: z.array(auditEntrySchema)
 });
 export type DrawHistory = z.infer<typeof drawHistorySchema>;

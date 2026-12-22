@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { serverMessageSchema, type ServerMessage } from "@tan-party/contracts";
+import { GET_READY_MS, serverMessageSchema, type ServerMessage } from "@tan-party/contracts";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { unstable_startWorker } from "wrangler";
 
@@ -37,7 +37,7 @@ async function connect(eventId: string, view: string) {
     send: (message: object) => socket.send(JSON.stringify(message)),
     close: () => socket.close(),
     waitFor: (match: (message: ServerMessage) => boolean) =>
-      expect.poll(() => seen.some(match), { timeout: 8000 }).toBe(true)
+      expect.poll(() => seen.some(match), { timeout: 12_000 }).toBe(true)
   };
 }
 
@@ -105,7 +105,11 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   const question = await call("POST", `${live}/quiz`, { question: "1+1?", options: ["1", "2"], correct: 1, seconds: 30 });
   await call("POST", `${live}/game`, { action: "start_quiz", questionId: question.id });
   await player.waitFor((m) => m.type === "state" && m.state.game?.kind === "quiz");
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const quizId = player.seen.flatMap((m) => (m.type === "state" && m.state.game ? [m.state.game.id] : [])).at(-1);
+  // Answers during 3-2-1 are ignored
+  player.send({ type: "answer", gameId: quizId, option: 0 });
+  await sleep(GET_READY_MS + 200);
   player.send({ type: "answer", gameId: quizId, option: 1 });
   await player.waitFor((m) => m.type === "player" && m.player.choice === 1);
   await call("POST", `${live}/game`, { action: "close" });
@@ -117,17 +121,46 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   await call("POST", `${live}/game`, { action: "start_race", mode: "SOLO", seconds: 5 });
   await player.waitFor((m) => m.type === "state" && m.state.game?.kind === "race");
   const raceId = player.seen.flatMap((m) => (m.type === "state" && m.state.game ? [m.state.game.id] : [])).at(-1);
+  await sleep(GET_READY_MS + 200);
   player.send({ type: "shake_batch", gameId: raceId, count: 7 });
+  await player.waitFor((m) => m.type === "points" && m.points.score > 50);
+  // A phone that drops out keeps its score when it comes back
+  await sleep(300);
+  player.close();
+  const back = await connect(event.id, "guest");
+  await back.waitFor((m) => m.type === "player" && m.player.gameId === raceId && m.player.score === 7);
+  back.send({ type: "shake_batch", gameId: raceId, count: 3 });
   // The room ends the race by itself
   await stage.waitFor(
-    (m) => m.type === "state" && m.state.game?.kind === "race" && m.state.game.phase === "ended" && m.state.game.leaders[0]?.score === 7
+    (m) => m.type === "state" && m.state.game?.kind === "race" && m.state.game.phase === "ended" && m.state.game.leaders[0]?.score === 10
   );
 
-  player.send({ type: "reaction", emoji: "🎉" });
+  // Party points add up across games
+  mc.send({ type: "scene_change", scene: "scores" });
+  await stage.waitFor(
+    (m) => m.type === "state" && m.state.scene === "scores" && (m.state.scores?.people[0]?.score ?? 0) > 150
+  );
+
+  back.send({ type: "reaction", emoji: "🎉" });
   await stage.waitFor((m) => m.type === "reaction");
   await call("POST", `${live}/game`, { action: "end" });
   await stage.waitFor((m) => m.type === "state" && m.state.scene === "welcome" && m.state.game === null);
 
   const forged = await fetch(`${base}/v1/events/${event.id}/ws?ticket=x.y`, { headers: { upgrade: "websocket" } }).catch(() => null);
   expect(forged?.status ?? 401).toBe(401);
+}, 45_000);
+
+it("rehearses with simulated guests who play by themselves, and cleans up after", async () => {
+  const [real] = await call("GET", "/v1/events");
+  const event = await call("POST", `/v1/events/${real.id}/clone`, { rehearsal: true });
+  const stage = await connect(event.id, "stage");
+  await call("POST", `/v1/events/${event.id}/live/game`, { action: "start_race", mode: "TABLE", seconds: 5 });
+  await stage.waitFor(
+    (m) =>
+      m.type === "state" && m.state.game?.kind === "race" && m.state.game.phase === "ended" &&
+      m.state.game.players === 30 && m.state.game.leaders.length === 5
+  );
+  expect((await call("GET", `/v1/events/${event.id}/summary`)).scores).toHaveLength(30);
+  await call("DELETE", `/v1/events/${event.id}`);
+  expect((await call("GET", "/v1/events")).map((e: { id: string }) => e.id)).toEqual([real.id]);
 }, 45_000);

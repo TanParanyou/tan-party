@@ -16,7 +16,8 @@ import {
   NotFoundError,
   ValidationError
 } from "../../domain/errors/domain-error.js";
-import type { GuestRecord } from "../../application/ports/repositories.js";
+import { POINTS } from "../../application/game-rules.js";
+import { toPlayer, type GuestRecord } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
 import { readBody } from "../http.js";
 import { requireEventRole } from "../middleware/access.middleware.js";
@@ -73,13 +74,18 @@ export const contestRoutes = new Hono<HonoAppEnv>()
   })
   .put("/me/votes", guestOnly, async (c) => {
     const input = await readBody(c, castVoteSchema);
-    const { contest } = c.get("container");
-    if (!(await contest.castVote(c.get("event").id, guestOf(c).id, input))) {
+    const { contest, room } = c.get("container");
+    const guest = guestOf(c);
+    if (!(await contest.castVote(c.get("event").id, guest.id, input))) {
       throw new ConflictError(
         "โหวตไม่สำเร็จ หมวดนี้ปิดแล้วหรือคุณใช้สิทธิ์ครบแล้ว",
         "Vote not counted. This category is closed or you have used all your votes.",
         "VOTE_REJECTED"
       );
+    }
+    if (input.selected) {
+      const key = `vote:${input.categoryId}`;
+      await room.award(c.get("event").id, { player: toPlayer(guest), points: POINTS.vote, key });
     }
     return c.json({ ok: true });
   })

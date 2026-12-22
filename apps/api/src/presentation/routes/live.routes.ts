@@ -1,9 +1,12 @@
 import { Hono, type Context } from "hono";
 import {
+  addCuesSchema,
   createQuizQuestionSchema,
   createWallPostSchema,
   gameCommandSchema,
   MAX_AUDIO_BYTES,
+  MAX_CUES,
+  orderCuesSchema,
   parseVideoId,
   requestSongSchema,
   reviewWallSchema,
@@ -22,7 +25,8 @@ import {
 } from "../../domain/errors/domain-error.js";
 import { maskProfanity } from "../../domain/profanity.js";
 import { detectAudioType } from "../../application/utils/audio-type.js";
-import type { GuestRecord } from "../../application/ports/repositories.js";
+import { POINTS } from "../../application/game-rules.js";
+import { toPlayer, type GuestRecord } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
 import { readBody, readImage, readUpload, sendFile } from "../http.js";
 import { requireEventRole } from "../middleware/access.middleware.js";
@@ -110,7 +114,7 @@ export const liveRoutes = new Hono<HonoAppEnv>()
         "INVALID_VIDEO"
       );
     }
-    await live.addSong(eventId, {
+    const songId = await live.addSong(eventId, {
       ...video,
       guestId: guest?.id ?? null,
       singer: input.singer || guestLabel(guest),
@@ -118,20 +122,23 @@ export const liveRoutes = new Hono<HonoAppEnv>()
       // The team's own picks need no approval
       status: guest ? "PENDING" : "QUEUED"
     });
-    await refreshQueue(c);
+    await refreshQueue(c, [songId]);
     return c.json({ ok: true }, 201);
   })
   .patch("/songs/:songId", reviewer, async (c) => {
     const { action } = await readBody(c, updateSongSchema);
     const { live } = c.get("container");
-    if (!(await live.updateSong(c.get("event").id, c.req.param("songId"), action))) throw notFound();
-    await refreshQueue(c);
+    const eventId = c.get("event").id;
+    const songId = c.req.param("songId");
+    const replaced = action === "PLAY" ? (await live.stageQueue(eventId)).now?.songId : undefined;
+    if (!(await live.updateSong(eventId, songId, action))) throw notFound();
+    await refreshQueue(c, [songId, ...(replaced && replaced !== songId ? [replaced] : [])]);
     return c.json({ ok: true });
   })
   .post("/songs/:songId/vote", guestOnly, async (c) => {
     const { live } = c.get("container");
     if (!(await live.toggleSongVote(c.get("event").id, c.req.param("songId"), guestOf(c).id))) throw notFound();
-    await refreshQueue(c);
+    await refreshQueue(c, [c.req.param("songId")]);
     return c.json({ ok: true });
   })
 
@@ -164,10 +171,10 @@ export const liveRoutes = new Hono<HonoAppEnv>()
   })
   .patch("/wall/:postId", reviewer, async (c) => {
     const { status } = await readBody(c, reviewWallSchema);
-    const { live, room } = c.get("container");
+    const { live } = c.get("container");
     const eventId = c.get("event").id;
     if (!(await live.reviewWallPost(eventId, c.req.param("postId"), status))) throw notFound();
-    await room.notify(eventId, "wall");
+    await publishPost(c, c.req.param("postId"));
     return c.json({ ok: true });
   })
   .delete("/wall/:postId", reviewer, async (c) => {
@@ -176,6 +183,7 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     const removed = await live.deleteWallPost(eventId, c.req.param("postId"), c.get("actor").label);
     if (!removed) throw notFound();
     if (removed.photoId) await wallFiles.remove(eventId, removed.photoId);
+    await room.tellGuests(eventId, { type: "wall_remove", id: c.req.param("postId") });
     await room.notify(eventId, "wall");
     return c.json({ ok: true });
   })
@@ -184,6 +192,38 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     await c.get("container").room.patchState(c.get("event").id, { wallHidden: hidden });
     return c.json({ ok: true });
   })
+
+  /* ---------- Run of show ---------- */
+  .get("/cues", control, async (c) => c.json(await c.get("container").live.listCues(c.get("event").id)))
+  .post("/cues", control, async (c) => {
+    const { cues } = await readBody(c, addCuesSchema);
+    const { live, room } = c.get("container");
+    if (!(await live.addCues(c.get("event").id, cues))) {
+      throw new ValidationError(
+        `ลำดับงานมีได้ไม่เกิน ${MAX_CUES} ขั้นตอน`,
+        `The run of show can have up to ${MAX_CUES} steps`,
+        "TOO_MANY_CUES"
+      );
+    }
+    await room.notify(c.get("event").id, "cues");
+    return c.json({ ok: true }, 201);
+  })
+  .put("/cues/order", control, async (c) => {
+    const { ids } = await readBody(c, orderCuesSchema);
+    const { live, room } = c.get("container");
+    await live.orderCues(c.get("event").id, ids);
+    await room.notify(c.get("event").id, "cues");
+    return c.json({ ok: true });
+  })
+  .delete("/cues/:cueId", control, async (c) => {
+    const { live, room } = c.get("container");
+    if (!(await live.deleteCue(c.get("event").id, c.req.param("cueId")))) throw notFound();
+    await room.notify(c.get("event").id, "cues");
+    return c.json({ ok: true });
+  })
+  .post("/cues/:cueId/run", control, async (c) =>
+    c.json(await c.get("container").runCue.execute(c.get("event").id, c.req.param("cueId")))
+  )
 
   /* ---------- Games ---------- */
   .get("/quiz", control, async (c) => c.json(await c.get("container").live.listQuestions(c.get("event").id)))
@@ -221,20 +261,44 @@ async function addPost(c: Context<HonoAppEnv>, text: string, photo: { bytes: Uin
   }
   const photoId = photo ? crypto.randomUUID() : null;
   if (photo && photoId) await wallFiles.put(event.id, photoId, photo.bytes, photo.type);
-  await live.addWallPost(event.id, {
+  const { id } = await live.addWallPost(event.id, {
     guestId: guest.id,
     name: guest.name,
     text: maskProfanity(text),
     photoId,
     status: event.wallMode === "INSTANT" ? "APPROVED" : "PENDING"
   });
-  await room.notify(event.id, "wall");
+  await publishPost(c, id);
 }
 
-async function refreshQueue(c: Context<HonoAppEnv>) {
+/** Shows or removes one post on every phone, and pays its author once it is up. */
+async function publishPost(c: Context<HonoAppEnv>, postId: string) {
+  const { guests, live, room } = c.get("container");
+  const eventId = c.get("event").id;
+  const post = await live.findWallPost(eventId, postId);
+  if (!post) return;
+  await room.notify(eventId, "wall");
+  if (post.status === "PENDING") return;
+  if (post.status === "HIDDEN") return room.tellGuests(eventId, { type: "wall_remove", id: postId });
+  const { guestId: authorId, ...shown } = post;
+  await room.tellGuests(eventId, { type: "wall_post", post: shown });
+  const author = await guests.findById(eventId, authorId);
+  if (author) {
+    await room.award(eventId, { player: toPlayer(author), points: POINTS.wallPost, key: `wall:${postId}` });
+  }
+}
+
+/** Phones get only the songs that changed; the team reads its list again. */
+async function refreshQueue(c: Context<HonoAppEnv>, changed: string[]) {
   const { live, room } = c.get("container");
   const eventId = c.get("event").id;
   await room.patchState(eventId, { karaoke: await live.stageQueue(eventId) });
+  for (const id of changed) {
+    const song = await live.findSong(eventId, id);
+    if (song?.status === "PENDING") continue;
+    const isQueued = song?.status === "QUEUED" || song?.status === "PLAYING";
+    await room.tellGuests(eventId, isQueued ? { type: "song", song } : { type: "song_remove", id });
+  }
   await room.notify(eventId, "songs");
 }
 

@@ -8,19 +8,16 @@ import { PhotoPicker } from "@/components/contest/PhotoPicker";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 import { livePath, wallPhotoUrl } from "@/lib/live";
 
 const listSchema = z.array(wallPostSchema);
-const GUEST_POLL_MS = 15_000;
 
-export function useWall(eventId: string, scope: "" | "/all", refetchInterval?: number) {
-  return useApi(
-    `${livePath(eventId)}/wall${scope}`,
-    listSchema,
-    refetchInterval ? { refetchInterval } : {}
-  );
+/** Read once; the room then sends every change (see useRoom). */
+export function useWall(eventId: string, scope: "" | "/all", enabled = true) {
+  return useApi(`${livePath(eventId)}/wall${scope}`, listSchema, { enabled });
 }
 
 export function PostCard({ eventId, post }: { eventId: string; post: WallPost }) {
@@ -30,6 +27,7 @@ export function PostCard({ eventId, post }: { eventId: string; post: WallPost })
       {post.photoId ? (
         <img
           src={wallPhotoUrl(eventId, post.photoId)}
+          loading="lazy"
           alt={fill(t.wall.photoBy, { name: post.name })}
           className="max-h-[1000px] min-h-0 w-full flex-1 bg-mist object-cover"
         />
@@ -42,10 +40,10 @@ export function PostCard({ eventId, post }: { eventId: string; post: WallPost })
   );
 }
 
-export function GuestWall({ eventId }: { eventId: string }) {
+export function GuestWall({ eventId, isActive }: { eventId: string; isActive: boolean }) {
   const { t } = useI18n();
   const base = `${livePath(eventId)}/wall`;
-  const posts = useWall(eventId, "", GUEST_POLL_MS);
+  const posts = useWall(eventId, "", isActive);
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const send = useAction(async () => {
@@ -53,7 +51,8 @@ export function GuestWall({ eventId }: { eventId: string }) {
     else await api("POST", base, { text });
     setText("");
     setPhoto(null);
-  }, [base]);
+    toast(t.wall.sent);
+  });
 
   return (
     <div className="flex flex-col gap-6">
@@ -69,7 +68,8 @@ export function GuestWall({ eventId }: { eventId: string }) {
           <textarea
             value={text}
             maxLength={200}
-            rows={3}
+            rows={2}
+            placeholder={t.wall.invite}
             onChange={(e) => setText(e.target.value)}
             className="w-full rounded-[18px] border border-carbon bg-paper p-4 text-base font-medium"
           />
@@ -80,11 +80,6 @@ export function GuestWall({ eventId }: { eventId: string }) {
           <Send size={18} aria-hidden />
           {t.wall.send}
         </Button>
-        {send.isSuccess ? (
-          <p role="status" className="text-sm font-bold">
-            {t.wall.sent}
-          </p>
-        ) : null}
       </form>
       {!posts.data ? (
         <QueryGate error={posts.error} onRetry={() => void posts.refetch()} />

@@ -12,7 +12,8 @@
     "copy": "Copy",
     "copied": "Copied",
     "denied": "Only this event's team can open this page. Use a PIN or the organizer account.",
-    "eventCode": "Event code"
+    "eventCode": "Event code",
+    "done": "Done"
   },
   "home": {
     "title": "Join the party",
@@ -110,7 +111,6 @@
     "checkin": "Check in",
     "openTitle": "Not on the list?",
     "openName": "Name to show at the party",
-    "checkedIn": "Checked in",
     "table": "Table {n}",
     "waiting": "You're in",
     "waitingHint": "Keep this page open. Draw results appear here right away.",
@@ -119,7 +119,10 @@
     "youWon": "You won!",
     "claim": "Head to the stage to collect it",
     "winnersAre": "Winners",
-    "myPrizes": "My prizes"
+    "myPrizes": "My prizes",
+    "gotIt": "Got it",
+    "claimed": "Prize collected",
+    "watchDraw": "A draw is on. Watch live"
   },
   "room": {
     "live": "Connected",
@@ -144,7 +147,9 @@
     "panel": "Control panel",
     "karaoke": "Karaoke",
     "wall": "Wall",
-    "game": "Games"
+    "game": "Games",
+    "show": "Run of show",
+    "scores": "Party score"
   },
   "sfx": {
     "drumroll": "Drumroll",
@@ -196,7 +201,13 @@
     "auditFORFEIT": "{names} lost {prize} ({reason})",
     "auditPIN_ISSUED": "Issued a new PIN ({role})",
     "auditDEVICE_RESET": "Released the device of {names}",
-    "auditWALL_DELETE": "Deleted a wall post"
+    "auditWALL_DELETE": "Deleted a wall post",
+    "photoFor": "Photo of {name}",
+    "added": "Added {name}",
+    "claim": "Hand over",
+    "claimed": "Collected",
+    "auditCLAIM": "{names} collected {prize}",
+    "auditUNCLAIM": "Undid collection of {prize} by {names}"
   },
   "desk": {
     "title": "Check-in desk",
@@ -210,7 +221,11 @@
     "resetTitle": "Release the device of {name}?",
     "resetBody": "The old device leaves the event, and {name} can check in on a new one.",
     "none": "No guests match your search",
-    "more": "Showing the first {n}. Search to find others."
+    "more": "Showing the first {n}. Search to find others.",
+    "prizes": "Prizes",
+    "handOver": "Hand over",
+    "undoClaim": "Undo",
+    "noWinners": "No winners match yet"
   },
   "stage": {
     "start": "Start the big screen",
@@ -222,11 +237,15 @@
     "congrats": "Congratulations",
     "qrAlt": "QR code for event check-in",
     "costume": "BEST DRESSED",
-    "scanToVote": "Scan to vote",
     "votingClosed": "Voting is closed. Results are coming.",
     "place": "Place {n}",
     "votes": "{n} votes",
-    "winner": "Winner"
+    "winner": "Winner",
+    "join": "Join in",
+    "race": "SHAKE RACE",
+    "quiz": "QUIZ",
+    "poll": "POLL",
+    "bingo": "BINGO"
   },
   "contest": {
     "title": "Costume contest",
@@ -260,7 +279,8 @@
     "votesLeft": "{n} of {total} votes left",
     "goVote": "Vote now",
     "voteOpen": "Voting is open",
-    "notOpen": "Voting is not open yet. Take a look at the entries."
+    "notOpen": "Voting is not open yet. Take a look at the entries.",
+    "sent": "Photo sent. The team will check it"
   },
   "vote": {
     "categories": "Award categories",
@@ -292,7 +312,9 @@
     "party": "Party",
     "song": "Songs",
     "wall": "Wall",
-    "title": "Costume"
+    "title": "Costume",
+    "label": "Main menu",
+    "waiting": "Something is waiting for you"
   },
   "sound": {
     "add": "Add sound",
@@ -310,11 +332,10 @@
     "singer": "Who sings",
     "duet": "Looking for a duet partner",
     "duetTag": "Duet",
-    "search": "Search songs",
+    "search": "Search, or paste a YouTube link",
     "noSearch": "Search is unavailable. Open YouTube and paste a link instead.",
     "openYouTube": "Open in YouTube",
     "pick": "Pick",
-    "link": "YouTube link",
     "request": "Send song",
     "sent": "Sent. Waiting for the team.",
     "added": "Added to the queue",
@@ -332,7 +353,8 @@
     "remove": "Remove",
     "stageIdle": "Scan the QR code and request a song",
     "nowSinging": "Now singing",
-    "upNext": "UP NEXT"
+    "upNext": "UP NEXT",
+    "next": "Next"
   },
   "wall": {
     "title": "PARTY WALL",
@@ -350,7 +372,8 @@
     "delete": "Delete post from {name}",
     "deleteBody": "The post and its photo are removed and cannot be restored.",
     "deleteConfirm": "Delete",
-    "invite": "Send a message or photo from your phone"
+    "invite": "Send a message or photo from your phone",
+    "first": "Be the first on the wall"
   },
   "game": {
     "title": "Mini games",
@@ -381,7 +404,7 @@
     "deleteQuestion": "Delete question {name}",
     "deleteTitle": "Delete this question?",
     "deleteBody": "The question is removed and cannot be restored.",
-    "correctOption": "Correct option number",
+    "correctOption": "Select the circle next to the right answer",
     "timeUp": "Time is up!",
     "shakeNow": "Shake your phone or tap fast",
     "answered": "{n} answered",
@@ -397,6 +420,83 @@
     "lastNumber": "Last number {n}",
     "free": "Free space",
     "marked": "drawn",
-    "youBingo": "You got bingo!"
+    "youBingo": "You got bingo!",
+    "nextQuestion": "Next question",
+    "questionAdded": "Question added",
+    "markCorrect": "Option {n} is the right answer"
+  },
+  "points": {
+    "board": "PARTY SCORE",
+    "people": "Top guests",
+    "teams": "Team average",
+    "empty": "Play, vote or post to earn the first points",
+    "mine": "My points",
+    "rank": "Number {n} at the party",
+    "hint": "Play, vote or post to earn points",
+    "total": "{n} points, number {rank}"
+  },
+  "scene": {
+    "welcome": "Welcome",
+    "draw": "Draw",
+    "vote": "Contest",
+    "game": "Game",
+    "karaoke": "Karaoke",
+    "wall": "Wall",
+    "scores": "Score"
+  },
+  "show": {
+    "started": "Started",
+    "now": "Step {n}/{total}: {title}",
+    "notStarted": "Not started. First up",
+    "finished": "That was the last step",
+    "next": "Next",
+    "begin": "Start",
+    "add": "Add step",
+    "addHint": "Tap to add to the end. Tap as many as you like",
+    "added": "Added {name}",
+    "empty": "Line up the evening once, then run it with one button",
+    "fill": "Build it from what is ready",
+    "quizStep": "Quiz: {name}",
+    "voteStep": "Contest: {name}",
+    "drawStep": "Draw: {name}",
+    "up": "Move {name} up",
+    "down": "Move {name} down",
+    "remove": "Remove {name}",
+    "run": "Start {name}",
+    "saveForLater": "Save to run of show"
+  },
+  "copy": {
+    "title": "Rehearse and reuse",
+    "hint": "Run through the evening with 30 simulated guests who play along, or copy the setup for the next party. This event is not touched",
+    "rehearse": "Start a rehearsal",
+    "clone": "Copy event",
+    "badge": "Rehearsal",
+    "isRehearsal": "This is a rehearsal",
+    "isRehearsalHint": "The guests here are simulated. Delete it when you are done; the real event is not affected",
+    "delete": "Delete rehearsal",
+    "deleteTitle": "Delete this rehearsal?",
+    "deleteBody": "{name}, with its results and photos, will be deleted for good"
+  },
+  "summary": {
+    "title": "Event summary",
+    "arrived": "Arrived",
+    "prizesGiven": "Prizes handed over",
+    "gamesPlayed": "Games played",
+    "photos": "Wall photos",
+    "games": "Game results",
+    "noGames": "No finished games yet",
+    "noWinner": "No winner",
+    "csv": "Download CSV",
+    "name": "Name",
+    "table": "Table",
+    "status": "Status",
+    "drawnAt": "Drawn at",
+    "claimedAt": "Collected at",
+    "waiting": "Not collected",
+    "points": "Points",
+    "album": "Wall album",
+    "downloadAll": "Download all",
+    "noPhotos": "No photos on the wall yet",
+    "winners": "Prize winners"
   }
 }

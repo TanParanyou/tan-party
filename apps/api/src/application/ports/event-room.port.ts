@@ -2,8 +2,10 @@ import type {
   DrawResult,
   GameCommand,
   GameView,
+  PersonScore,
   QuizQuestion,
   RoomState,
+  ServerMessage,
   SocketRole,
   StageVote
 } from "@tan-party/contracts";
@@ -16,16 +18,39 @@ export interface RoomPlayer {
   department: string | null;
 }
 
-export type RoomTopic = "songs" | "wall" | "sounds";
+export type RoomTopic = "songs" | "wall" | "sounds" | "cues";
+
+/** What the API may change in the room directly. */
+export type RoomPatch = Partial<
+  Pick<RoomState, "karaoke" | "wallHidden" | "scene" | "prize" | "draw" | "cueId">
+>;
+
+export interface PointAward {
+  player: RoomPlayer;
+  points: number;
+  /** The same key never earns twice. */
+  key: string;
+}
+
+/** One changed list row, for guest phones that keep the list in memory. */
+export type GuestUpdate = Extract<ServerMessage, { type: "wall_post" | "wall_remove" | "song" | "song_remove" }>;
 
 /** Live side of an event. Implemented by the EventRoomDO Durable Object. */
 export interface EventRoomPort {
   publishDraw(eventId: string, draw: DrawResult): Promise<void>;
   /** Puts a vote category on stage. */
   publishVote(eventId: string, vote: StageVote): Promise<void>;
-  /** Updates the karaoke queue or the wall switch without changing the scene. */
-  patchState(eventId: string, patch: Partial<Pick<RoomState, "karaoke" | "wallHidden">>): Promise<void>;
+  patchState(eventId: string, patch: RoomPatch): Promise<void>;
+  /** Tells team screens to read a list again. */
   notify(eventId: string, topic: RoomTopic): Promise<void>;
+  tellGuests(eventId: string, update: GuestUpdate): Promise<void>;
+  award(eventId: string, award: PointAward): Promise<void>;
+  /** Everyone with party points, best first. */
+  scores(eventId: string): Promise<PersonScore[]>;
+  /** Simulated guests of a rehearsal: they play by themselves. */
+  setBots(eventId: string, bots: RoomPlayer[]): Promise<void>;
+  /** Forgets everything about a deleted event. */
+  destroy(eventId: string): Promise<void>;
   /** Runs one MC game command. Returns the game after it, or the one that just ended. */
   game(eventId: string, command: GameCommand, question?: QuizQuestion): Promise<GameView | null>;
   publishCounts(eventId: string, counts: { total: number; checkedIn: number }): Promise<void>;

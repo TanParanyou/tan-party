@@ -8,6 +8,8 @@ import { cn } from "@/lib/utils";
 interface Props {
   draw: DrawResult;
   names: string[];
+  /** Winners already announced; in a batch they stop one after another. */
+  revealed: number;
 }
 
 const REEL_TICK_MS = 90;
@@ -20,7 +22,7 @@ const SECTOR_COLORS = [
 ];
 
 /** The server has already picked the winners; this only builds suspense until they show. */
-export function DrawAnimation({ draw, names }: Props) {
+export function DrawAnimation({ draw, names, revealed }: Props) {
   const { t } = useI18n();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   return (
@@ -28,18 +30,19 @@ export function DrawAnimation({ draw, names }: Props) {
       <p role="status" className={reduced ? "text-[5cqw] font-bold" : "sr-only"}>
         {t.guest.drawing}
       </p>
-      {reduced ? null : draw.animation === "WHEEL" ? (
+      {reduced ? null : draw.animation === "WHEEL" && draw.winners.length === 1 ? (
         <Wheel draw={draw} names={names} />
       ) : draw.animation === "CARD" ? (
-        <Cards count={draw.winners.length} />
+        <Cards draw={draw} revealed={revealed} />
       ) : (
-        <Reels count={draw.winners.length} names={names} />
+        <Reels draw={draw} names={names} revealed={revealed} />
       )}
     </div>
   );
 }
 
-function Reels({ count, names }: { count: number; names: string[] }) {
+function Reels({ draw, names, revealed }: Props) {
+  const count = draw.winners.length;
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setTick((n) => n + 1), REEL_TICK_MS);
@@ -47,41 +50,49 @@ function Reels({ count, names }: { count: number; names: string[] }) {
   }, []);
   return (
     <div aria-hidden className={cn("grid w-full gap-[1.2cqw]", count > 4 && "grid-cols-2")}>
-      {Array.from({ length: count }, (_, i) => (
+      {draw.winners.map((winner, i) => (
         <p
-          key={i}
+          key={winner.id}
           className={cn(
-            "truncate rounded-[1.4cqw] bg-paper px-[2cqw] text-center leading-[1.6] font-bold text-carbon",
+            "truncate rounded-[1.4cqw] px-[2cqw] text-center leading-[1.6] font-bold text-carbon",
+            i < revealed ? "animate-pop bg-accent" : "bg-paper",
             count === 1 ? "text-[8cqw]" : "text-[3cqw]"
           )}
         >
-          {names[(tick + i * 7) % names.length] ?? "?"}
+          {i < revealed ? winner.name : (names[(tick + i * 7) % names.length] ?? "?")}
         </p>
       ))}
     </div>
   );
 }
 
-function Cards({ count }: { count: number }) {
+function Cards({ draw, revealed }: Omit<Props, "names">) {
+  const count = draw.winners.length;
   return (
     <div aria-hidden className="flex flex-wrap items-center justify-center gap-[1.6cqw]">
-      {Array.from({ length: count }, (_, i) => (
+      {draw.winners.map((winner, i) => (
         <span
-          key={i}
-          style={{ animation: `flip 500ms ease-in-out ${i * 130}ms infinite alternate` }}
+          // A new element for the opened card, so it plays its own flip
+          key={`${winner.id}${i < revealed}`}
+          style={{
+            animation: i < revealed ? "flip 300ms ease-out" : `flip 500ms ease-in-out ${i * 130}ms infinite alternate`
+          }}
           className={cn(
-            "flex items-center justify-center rounded-[1.4cqw] border-[0.3cqw] border-paper bg-accent font-display text-carbon",
-            count === 1 ? "h-[28cqw] w-[20cqw] text-[14cqw]" : "h-[15cqw] w-[11cqw] text-[7cqw]"
+            "flex items-center justify-center overflow-hidden rounded-[1.4cqw] border-[0.3cqw] border-paper p-[0.6cqw] text-center text-carbon",
+            count === 1 ? "h-[28cqw] w-[20cqw]" : "h-[15cqw] w-[15cqw]",
+            i < revealed
+              ? "bg-paper text-[1.9cqw] leading-[1.35] font-bold break-words"
+              : cn("bg-accent font-display", count === 1 ? "text-[14cqw]" : "text-[7cqw]")
           )}
         >
-          ?
+          {i < revealed ? winner.name : "?"}
         </span>
       ))}
     </div>
   );
 }
 
-function Wheel({ draw, names }: Props) {
+function Wheel({ draw, names }: Omit<Props, "revealed">) {
   const winner = draw.winners[0]?.name ?? "";
   const others = names.filter((name) => name !== winner);
   // Sector 0 is the winner, and the wheel stops with sector 0 under the pointer

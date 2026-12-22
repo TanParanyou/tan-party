@@ -49,7 +49,9 @@ export const publicEventSchema = z.object({
   checkinMode: checkinModeSchema,
   openJoin: z.boolean(),
   wallMode: wallModeSchema,
-  logoId: z.string().nullable()
+  logoId: z.string().nullable(),
+  /** A throwaway copy with simulated guests. The only kind of event that can be deleted. */
+  isRehearsal: z.boolean()
 });
 export type PublicEvent = z.infer<typeof publicEventSchema>;
 
@@ -65,6 +67,8 @@ export const eventDetailSchema = eventSummarySchema.extend({
   staffRoles: z.array(staffRoleSchema)
 });
 export type EventDetail = z.infer<typeof eventDetailSchema>;
+
+export const cloneEventSchema = z.object({ rehearsal: z.boolean() });
 
 export const staffLoginSchema = z.object({ pin: z.string().regex(/^\d{6}$/) });
 export const staffLoginResultSchema = z.object({ eventId: z.string(), role: staffRoleSchema });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { wonPrizeSchema } from "./draw.schema.js";
 
 /* ---------- Sounds and branding ---------- */
 
@@ -39,9 +40,19 @@ export const songSchema = z.object({
   status: songStatusSchema,
   votes: z.number().int(),
   voted: z.boolean(),
-  mine: z.boolean()
+  mine: z.boolean(),
+  /** What the MC pushed up, as a time; 0 when untouched. */
+  bump: z.number(),
+  createdAt: z.number()
 });
 export type Song = z.infer<typeof songSchema>;
+/** The part of a song that is the same for everyone. */
+export const sharedSongSchema = songSchema.omit({ voted: true, mine: true });
+export type SharedSong = z.infer<typeof sharedSongSchema>;
+
+/** The order of the queue: what the MC pushed up, then upvotes, then first come. */
+export const compareSongs = (a: SharedSong, b: SharedSong): number =>
+  b.bump - a.bump || b.votes - a.votes || a.createdAt - b.createdAt;
 
 export const videoSchema = z.object({ videoId: z.string(), title: z.string() });
 export type Video = z.infer<typeof videoSchema>;
@@ -105,6 +116,8 @@ export const raceModeSchema = z.enum(["SOLO", "TABLE", "DEPARTMENT"]);
 export type RaceMode = z.infer<typeof raceModeSchema>;
 export const MAX_SHAKES_PER_BATCH = 10;
 export const SHAKE_BATCH_MS = 250;
+/** Everyone sees 3, 2, 1 before a race counts or a quiz question opens. */
+export const GET_READY_MS = 3000;
 
 const optionsSchema = z.array(z.string().trim().min(1).max(80)).min(2).max(4);
 
@@ -161,6 +174,7 @@ export const gameViewSchema = z.discriminatedUnion("kind", [
     id: z.string(),
     mode: raceModeSchema,
     phase: z.enum(["open", "ended"]),
+    startsAt: z.number().default(0),
     endsAt: z.number(),
     players: z.number().int(),
     leaders: leadersSchema
@@ -171,6 +185,7 @@ export const gameViewSchema = z.discriminatedUnion("kind", [
     question: z.string(),
     options: z.array(z.string()),
     phase: z.enum(["open", "reveal", "board"]),
+    startsAt: z.number().default(0),
     endsAt: z.number(),
     answered: z.number().int(),
     /** Both null until the reveal. */
@@ -195,6 +210,58 @@ export const gameViewSchema = z.discriminatedUnion("kind", [
   })
 ]);
 export type GameView = z.infer<typeof gameViewSchema>;
+
+export const gameResultSchema = z.object({ id: z.string(), result: gameViewSchema, createdAt: z.string() });
+export type GameResult = z.infer<typeof gameResultSchema>;
+
+/* ---------- Party points: one score across games, votes and the wall ---------- */
+
+export const scoreboardSchema = z.object({
+  people: leadersSchema,
+  /** Average per scoring member, so a big table has no head start. */
+  teams: leadersSchema
+});
+export type Scoreboard = z.infer<typeof scoreboardSchema>;
+export const pointsSchema = z.object({ score: z.number().int(), rank: z.number().int().nullable() });
+export type Points = z.infer<typeof pointsSchema>;
+export const personScoreSchema = z.object({
+  name: z.string(),
+  table: z.string().nullable(),
+  department: z.string().nullable(),
+  score: z.number().int()
+});
+export type PersonScore = z.infer<typeof personScoreSchema>;
+
+/* ---------- Run of show ---------- */
+
+export const cueActionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("scene"), scene: z.enum(["welcome", "karaoke", "wall", "scores"]) }),
+  z.object({ type: z.literal("prize"), prizeId: z.string().uuid() }),
+  z.object({ type: z.literal("vote"), categoryId: z.string().uuid() }),
+  z.object({
+    type: z.literal("game"),
+    command: gameCommandSchema.refine((command) => command.action.startsWith("start_"), "must start a game")
+  })
+]);
+export type CueAction = z.infer<typeof cueActionSchema>;
+export const newCueSchema = z.object({ title: z.string().trim().min(1).max(200), action: cueActionSchema });
+export type NewCue = z.infer<typeof newCueSchema>;
+export const cueSchema = newCueSchema.extend({ id: z.string() });
+export type Cue = z.infer<typeof cueSchema>;
+export const MAX_CUES = 100;
+export const addCuesSchema = z.object({ cues: z.array(newCueSchema).min(1).max(MAX_CUES) });
+export const orderCuesSchema = z.object({ ids: z.array(z.string().uuid()).max(MAX_CUES) });
+
+/* ---------- After the party ---------- */
+
+export const eventSummaryReportSchema = z.object({
+  guests: z.object({ total: z.number().int(), checkedIn: z.number().int() }),
+  winners: z.array(wonPrizeSchema),
+  scores: z.array(personScoreSchema),
+  games: z.array(gameResultSchema),
+  photos: z.array(z.object({ photoId: z.string(), name: z.string() }))
+});
+export type EventSummaryReport = z.infer<typeof eventSummaryReportSchema>;
 
 /** What only this phone needs to know about the running game. */
 export const playerViewSchema = z.object({

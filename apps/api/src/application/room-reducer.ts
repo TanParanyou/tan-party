@@ -15,7 +15,9 @@ export const INITIAL_ROOM_STATE: RoomState = {
   karaoke: null,
   wallHidden: false,
   bgm: null,
-  game: null
+  game: null,
+  scores: null,
+  cueId: null
 };
 
 export interface RoomOutcome {
@@ -55,7 +57,7 @@ export function applyDraw(state: RoomState, draw: DrawResult): RoomState {
   return {
     ...state,
     scene: "draw",
-    prize: { id: draw.prizeId, name: draw.prizeName, animation: draw.animation },
+    prize: { id: draw.prizeId, name: draw.prizeName, animation: draw.animation, photoId: draw.photoId },
     draw
   };
 }

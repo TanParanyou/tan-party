@@ -12,6 +12,7 @@ import type {
   StaffRole,
   UpdateEventInput
 } from "@tan-party/contracts";
+import type { RoomPlayer } from "./event-room.port.js";
 
 export interface EventRecord extends PublicEvent {
   ownerId: string;
@@ -21,6 +22,13 @@ export interface EventRecord extends PublicEvent {
 export interface GuestRecord extends Guest {
   deviceId: string | null;
 }
+
+export const toPlayer = (guest: GuestRecord): RoomPlayer => ({
+  id: guest.id,
+  name: guest.name,
+  table: guest.tableNo,
+  department: guest.department
+});
 
 export type NewAudit = Pick<AuditEntry, "action" | "actor" | "detail">;
 
@@ -42,11 +50,24 @@ export interface EventRepository {
   replaceStaffPin(eventId: string, role: StaffRole, pinHash: string, actor: string): Promise<void>;
   findStaffByPin(eventId: string, pinHash: string): Promise<{ id: string; role: StaffRole } | null>;
   listStaff(eventId: string): Promise<{ id: string; role: StaffRole }[]>;
+  /** Deletes the event and everything in it. */
+  remove(eventId: string): Promise<void>;
+}
+
+export interface EventSetupRepository {
+  /** Creates `event` with the source's prizes, vote categories, questions, sounds and run of show. */
+  copy(
+    fromId: string,
+    event: EventRecord
+  ): Promise<{ sounds: { from: string; to: string }[]; prizePhotos: string[] }>;
+  /** Simulated guests, already checked in, with one wall post each for the first few. */
+  addBots(eventId: string, bots: RoomPlayer[], posts: string[]): Promise<void>;
 }
 
 export interface GuestRepository {
   importRows(eventId: string, rows: GuestImportRow[]): Promise<void>;
   list(eventId: string): Promise<Guest[]>;
+  departments(eventId: string): Promise<string[]>;
   counts(eventId: string): Promise<{ total: number; checkedIn: number }>;
   /** Random names for the spinning reel and wheel. Decoration only, never the draw itself. */
   sampleNames(eventId: string, limit: number): Promise<string[]>;
@@ -69,6 +90,8 @@ export interface DrawRepository {
   ): Promise<string>;
   /** False when the prize does not exist or already has winners. */
   deletePrize(eventId: string, prizeId: string): Promise<boolean>;
+  /** Returns the replaced photo, or false when the prize does not exist. */
+  setPrizePhoto(eventId: string, prizeId: string, photoId: string): Promise<{ previous: string | null } | false>;
   usedSlots(eventId: string, prizeId: string): Promise<number[]>;
   /** Guests in the prize's pool who have never been drawn in this event. */
   eligible(eventId: string, prize: Prize): Promise<EligibleGuest[]>;
@@ -82,7 +105,12 @@ export interface DrawRepository {
     audits: NewAudit[];
   }): Promise<boolean>;
   history(eventId: string): Promise<DrawHistory>;
-  winsOf(eventId: string, guestId: string): Promise<{ id: string; prizeName: LocalizedText }[]>;
+  /** False when the winner does not exist or gave the prize up. */
+  setClaimed(eventId: string, winnerId: string, claimed: boolean, actor: string): Promise<boolean>;
+  winsOf(
+    eventId: string,
+    guestId: string
+  ): Promise<{ id: string; prizeName: LocalizedText; photoId: string | null; claimedAt: string | null }[]>;
 }
 
 export interface EligibleGuest {

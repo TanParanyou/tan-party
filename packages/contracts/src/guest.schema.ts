@@ -58,6 +58,13 @@ export const eventAccessSchema = z.object({
   event: publicEventSchema,
   role: eventRoleSchema,
   guest: guestSchema.nullable(),
-  wins: z.array(z.object({ id: z.string(), prizeName: localizedTextSchema }))
+  wins: z.array(
+    z.object({
+      id: z.string(),
+      prizeName: localizedTextSchema,
+      photoId: z.string().nullable(),
+      claimedAt: z.string().nullable()
+    })
+  )
 });
 export type EventAccess = z.infer<typeof eventAccessSchema>;

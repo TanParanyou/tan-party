@@ -43,6 +43,13 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
       return rows.length > 0;
     },
 
+    setPrizePhoto: async (eventId, prizeId, photoId) => {
+      const prize = await db.select({ previous: prizes.photoId }).from(prizes).where(inEvent(eventId, prizeId)).get();
+      if (!prize) return false;
+      await db.update(prizes).set({ photoId }).where(inEvent(eventId, prizeId));
+      return prize;
+    },
+
     usedSlots: async (eventId, prizeId) => {
       const rows = await db
         .select({ slot: drawWinners.slot })
@@ -142,7 +149,8 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
             prizeId: drawWinners.prizeId,
             prizeName: prizes.name,
             status: drawWinners.status,
-            drawnAt: drawWinners.drawnAt
+            drawnAt: drawWinners.drawnAt,
+            claimedAt: drawWinners.claimedAt
           })
           .from(drawWinners)
           .innerJoin(guests, eq(guests.id, drawWinners.guestId))
@@ -157,16 +165,51 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
           .limit(AUDIT_LIMIT)
       ]);
       return {
-        winners: winners.map((row) => ({ ...row, drawnAt: row.drawnAt.toISOString() })),
+        winners: winners.map((row) => ({
+          ...row,
+          drawnAt: row.drawnAt.toISOString(),
+          claimedAt: row.claimedAt?.toISOString() ?? null
+        })),
         audit: audit.map(({ eventId: _event, createdAt, ...entry }) => ({
           ...entry,
           createdAt: createdAt.toISOString()
         }))
       };
     },
-    winsOf: async (eventId, guestId) =>
-      db
-        .select({ id: drawWinners.id, prizeName: prizes.name })
+    setClaimed: async (eventId, winnerId, claimed, actor) => {
+      const winner = await db
+        .select({ name: guests.name, prizeName: prizes.name })
+        .from(drawWinners)
+        .innerJoin(guests, eq(guests.id, drawWinners.guestId))
+        .innerJoin(prizes, eq(prizes.id, drawWinners.prizeId))
+        .where(and(eq(drawWinners.eventId, eventId), eq(drawWinners.id, winnerId), eq(drawWinners.status, "WON")))
+        .get();
+      if (!winner) return false;
+      const now = new Date();
+      await db.batch([
+        db
+          .update(drawWinners)
+          .set({ claimedAt: claimed ? now : null })
+          .where(and(eq(drawWinners.eventId, eventId), eq(drawWinners.id, winnerId))),
+        db.insert(auditLogs).values({
+          id: crypto.randomUUID(),
+          eventId,
+          action: claimed ? "CLAIM" : "UNCLAIM",
+          actor,
+          detail: { prizeName: winner.prizeName, names: [winner.name] },
+          createdAt: now
+        })
+      ]);
+      return true;
+    },
+    winsOf: async (eventId, guestId) => {
+      const rows = await db
+        .select({
+          id: drawWinners.id,
+          prizeName: prizes.name,
+          photoId: prizes.photoId,
+          claimedAt: drawWinners.claimedAt
+        })
         .from(drawWinners)
         .innerJoin(prizes, eq(prizes.id, drawWinners.prizeId))
         .where(
@@ -175,7 +218,9 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
             eq(drawWinners.guestId, guestId),
             eq(drawWinners.status, "WON")
           )
-        )
+        );
+      return rows.map((row) => ({ ...row, claimedAt: row.claimedAt?.toISOString() ?? null }));
+    }
   };
 }
 
@@ -186,6 +231,7 @@ function toPrize({ prize, won }: { prize: typeof prizes.$inferSelect; won: numbe
     quantity: prize.quantity,
     remaining: prize.quantity - won,
     pool: prize.pool,
-    department: prize.department
+    department: prize.department,
+    photoId: prize.photoId
   };
 }

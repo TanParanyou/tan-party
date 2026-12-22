@@ -64,7 +64,14 @@ export default function DashboardPage() {
                   href={`/dashboard/${event.id}`}
                   className="flex h-full flex-col gap-6 rounded-[18px] border border-carbon bg-wash p-5"
                 >
-                  <span className="text-xl font-bold">{loc(event.name)}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-xl font-bold">{loc(event.name)}</span>
+                    {event.isRehearsal ? (
+                      <span className="rounded-full border border-carbon bg-accent px-3 text-sm font-bold">
+                        {t.copy.badge}
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="mt-auto flex flex-wrap items-end justify-between gap-2">
                     <span className="text-sm">
                       {fill(t.dashboard.checkedInOf, { n: event.checkedInCount, total: event.guestCount })}

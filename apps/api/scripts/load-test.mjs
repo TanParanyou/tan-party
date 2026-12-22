@@ -101,6 +101,7 @@ try {
   const question = await host("POST", `${live}/quiz`, { question: "1+1?", options: ["1", "2"], correct: 1, seconds: 60 });
   await host("POST", `${live}/game`, { action: "start_quiz", questionId: question.id });
   await until("question reaches every phone", all((p) => p.state?.game?.kind === "quiz"));
+  await sleep(3200); // 3-2-1
   send({ type: "answer", gameId: phones[0].state.game.id, option: 1 });
   await until("every answer counted", () => stage.state?.game?.answered === GUESTS);
   await host("POST", `${live}/game`, { action: "close" });
@@ -109,6 +110,7 @@ try {
   await host("POST", `${live}/game`, { action: "start_race", mode: "SOLO", seconds: 10 });
   await until("race reaches every phone", all((p) => p.state?.game?.kind === "race"));
   const raceId = phones[0].state.game.id;
+  await sleep(3200);
   for (let i = 0; i < 20; i++) {
     send({ type: "shake_batch", gameId: raceId, count: 2 });
     await sleep(250);

@@ -1,6 +1,8 @@
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, max, count, sql } from "drizzle-orm";
+import { MAX_CUES } from "@tan-party/contracts";
 import {
   auditLogs,
+  cues,
   gameResults,
   quizQuestions,
   songs,
@@ -18,6 +20,24 @@ export function createLiveRepository(db: AppDatabase): LiveRepository {
   const votes = sql<number>`(select count(*) from song_votes v where v.song_id = songs.id)`;
   // The order of the queue: what the MC pushed up, then what guests upvoted, then first come
   const queueOrder = [desc(songs.bump), desc(votes), asc(songs.createdAt)] as const;
+  const songFields = {
+    id: songs.id,
+    videoId: songs.videoId,
+    title: songs.title,
+    singer: songs.singer,
+    duet: songs.duet,
+    status: songs.status,
+    bump: songs.bump,
+    createdAt: songs.createdAt,
+    votes
+  };
+  const wallFields = {
+    id: wallPosts.id,
+    name: wallPosts.name,
+    text: wallPosts.text,
+    photoId: wallPosts.photoId,
+    status: wallPosts.status
+  };
   const songIn = (eventId: string, songId: string) => and(eq(songs.eventId, eventId), eq(songs.id, songId));
   const postIn = (eventId: string, postId: string) =>
     and(eq(wallPosts.eventId, eventId), eq(wallPosts.id, postId));
@@ -38,14 +58,8 @@ export function createLiveRepository(db: AppDatabase): LiveRepository {
     listSongs: async (eventId, guestId) => {
       const rows = await db
         .select({
-          id: songs.id,
-          videoId: songs.videoId,
-          title: songs.title,
-          singer: songs.singer,
-          duet: songs.duet,
-          status: songs.status,
+          ...songFields,
           guestId: songs.guestId,
-          votes,
           voted: sql<number>`exists(select 1 from song_votes v where v.song_id = songs.id and v.guest_id = ${guestId})`
         })
         .from(songs)
@@ -53,12 +67,19 @@ export function createLiveRepository(db: AppDatabase): LiveRepository {
         .orderBy(...queueOrder);
       return rows.map(({ guestId: owner, voted, ...song }) => ({
         ...song,
+        createdAt: song.createdAt.getTime(),
         voted: Boolean(voted),
         mine: owner !== null && owner === guestId
       }));
     },
+    findSong: async (eventId, songId) => {
+      const row = await db.select(songFields).from(songs).where(songIn(eventId, songId)).get();
+      return row ? { ...row, createdAt: row.createdAt.getTime() } : null;
+    },
     addSong: async (eventId, song) => {
-      await db.insert(songs).values({ ...song, id: crypto.randomUUID(), eventId, createdAt: new Date() });
+      const id = crypto.randomUUID();
+      await db.insert(songs).values({ ...song, id, eventId, createdAt: new Date() });
+      return id;
     },
     updateSong: async (eventId, songId, action) => {
       const found = await db.select({ id: songs.id }).from(songs).where(songIn(eventId, songId)).get();
@@ -131,21 +152,31 @@ export function createLiveRepository(db: AppDatabase): LiveRepository {
 
     listWall: (eventId, approvedOnly) =>
       db
-        .select({
-          id: wallPosts.id,
-          name: wallPosts.name,
-          text: wallPosts.text,
-          photoId: wallPosts.photoId,
-          status: wallPosts.status
-        })
+        .select(wallFields)
         .from(wallPosts)
         .where(
           and(eq(wallPosts.eventId, eventId), approvedOnly ? eq(wallPosts.status, "APPROVED") : undefined)
         )
         .orderBy(desc(wallPosts.createdAt))
         .limit(WALL_LIMIT),
-    addWallPost: async (eventId, post) => {
-      await db.insert(wallPosts).values({ ...post, id: crypto.randomUUID(), eventId, createdAt: new Date() });
+    findWallPost: async (eventId, postId) =>
+      (await db
+        .select({ ...wallFields, guestId: wallPosts.guestId })
+        .from(wallPosts)
+        .where(postIn(eventId, postId))
+        .get()) ?? null,
+    listWallPhotos: async (eventId) => {
+      const rows = await db
+        .select({ photoId: wallPosts.photoId, name: wallPosts.name })
+        .from(wallPosts)
+        .where(and(eq(wallPosts.eventId, eventId), eq(wallPosts.status, "APPROVED"), isNotNull(wallPosts.photoId)))
+        .orderBy(asc(wallPosts.createdAt));
+      return rows.flatMap(({ photoId, name }) => (photoId ? [{ photoId, name }] : []));
+    },
+    addWallPost: async (eventId, { guestId, ...post }) => {
+      const id = crypto.randomUUID();
+      await db.insert(wallPosts).values({ ...post, id, guestId, eventId, createdAt: new Date() });
+      return { ...post, id };
     },
     reviewWallPost: async (eventId, postId, status) =>
       (await db.update(wallPosts).set({ status }).where(postIn(eventId, postId)).returning()).length > 0,
@@ -198,6 +229,44 @@ export function createLiveRepository(db: AppDatabase): LiveRepository {
       ).length > 0,
     saveResult: async (eventId, result) => {
       await db.insert(gameResults).values({ id: crypto.randomUUID(), eventId, result, createdAt: new Date() });
+    },
+    listResults: async (eventId) => {
+      const rows = await db
+        .select({ id: gameResults.id, result: gameResults.result, createdAt: gameResults.createdAt })
+        .from(gameResults)
+        .where(eq(gameResults.eventId, eventId))
+        .orderBy(asc(gameResults.createdAt));
+      return rows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }));
+    },
+
+    listCues: (eventId) =>
+      db
+        .select({ id: cues.id, title: cues.title, action: cues.action })
+        .from(cues)
+        .where(eq(cues.eventId, eventId))
+        .orderBy(asc(cues.position)),
+    addCues: async (eventId, added) => {
+      const now = await db
+        .select({ total: count(), last: max(cues.position) })
+        .from(cues)
+        .where(eq(cues.eventId, eventId))
+        .get();
+      if ((now?.total ?? 0) + added.length > MAX_CUES) return false;
+      const rows = added.map((cue, i) => ({ ...cue, id: crypto.randomUUID(), position: (now?.last ?? 0) + i + 1 }));
+      // One statement: D1 caps the bound parameters per query
+      await db.run(sql`
+        INSERT INTO cues (id, event_id, position, title, action)
+        SELECT r.value ->> 'id', ${eventId}, r.value ->> 'position', r.value ->> 'title', r.value -> 'action'
+        FROM json_each(${JSON.stringify(rows)}) AS r`);
+      return true;
+    },
+    deleteCue: async (eventId, cueId) =>
+      (await db.delete(cues).where(and(eq(cues.eventId, eventId), eq(cues.id, cueId))).returning()).length > 0,
+    orderCues: async (eventId, ids) => {
+      await db.run(sql`
+        UPDATE cues SET position = o.key + 1
+        FROM json_each(${JSON.stringify(ids)}) AS o
+        WHERE cues.id = o.value AND cues.event_id = ${eventId}`);
     }
   };
 }

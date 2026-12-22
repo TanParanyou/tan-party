@@ -42,6 +42,14 @@ export function createGuestRepository(db: AppDatabase): GuestRepository {
         return guest;
       });
     },
+    departments: async (eventId) => {
+      const rows = await db
+        .selectDistinct({ department: guests.department })
+        .from(guests)
+        .where(eq(guests.eventId, eventId))
+        .orderBy(asc(guests.department));
+      return rows.flatMap((row) => row.department ?? []);
+    },
     counts: async (eventId) =>
       (await db
         .select({ total: count(), checkedIn: count(guests.checkedInAt) })
