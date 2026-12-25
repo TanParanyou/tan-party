@@ -93,11 +93,11 @@ function Join({ event }: { event: PublicEvent }) {
 
   return (
     <div data-theme={event.theme}>
-      <AppHeader title={loc(event.name)} />
+      <AppHeader />
       <section className="border-b border-carbon bg-wash px-4 py-6">
         <div className="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
           <EventLogo event={event} className="max-h-16 max-w-[65%] object-contain" />
-          <h2 className="text-2xl font-bold break-words">{loc(event.name)}</h2>
+          <h1 className="text-2xl font-bold break-words">{loc(event.name)}</h1>
           <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
             {event.eventDate ? (
               <span className="rounded-full border border-carbon bg-paper px-3 py-1">
@@ -122,7 +122,7 @@ function Join({ event }: { event: PublicEvent }) {
               className="h-14 text-lg"
             />
             {results.data && results.data.length > 0 ? (
-              <ul className="overflow-hidden rounded-[18px] border border-carbon">
+              <ul className="overflow-hidden rounded-card border border-carbon">
                 {results.data.map((guest) => (
                   <li key={guest.id} className="border-b border-carbon/20 last:border-0">
                     <button
@@ -168,7 +168,7 @@ function Join({ event }: { event: PublicEvent }) {
               submit.preventDefault();
               join.mutate({ mode: "OPEN", name: String(new FormData(submit.currentTarget).get("name")) });
             }}
-            className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4"
+            className="flex flex-col gap-3 rounded-card border border-carbon bg-wash p-4"
           >
             <h2 className="font-bold">{t.guest.openTitle}</h2>
             <Input label={t.guest.openName} name="name" autoComplete="name" required maxLength={120} />

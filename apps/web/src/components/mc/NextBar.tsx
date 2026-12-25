@@ -25,7 +25,7 @@ export function NextBar({ eventId, cueId, disabled }: { eventId: string; cueId: 
           <ErrorText error={run.error} />
         </div>
         <Button
-          variant="accent"
+          variant="primary"
           className="min-h-14 shrink-0 px-6 text-base"
           disabled={disabled || !next}
           isLoading={run.isPending}

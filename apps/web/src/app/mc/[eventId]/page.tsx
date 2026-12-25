@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { PageHead } from "@/components/admin/PageHead";
 import { StaffBar } from "@/components/admin/StaffBar";
 import { usePending } from "@/components/admin/usePending";
 import { CrewGate } from "@/components/CrewGate";
@@ -78,37 +79,14 @@ function Console({ event, role }: { event: PublicEvent; role: EventRole }) {
     <div className="pb-24">
       <AppHeader title={loc(event.name)}>
         <StaffBar event={event} role={role} />
-        <Link href={`/stage/${event.id}`} target="_blank" className={buttonClass("outline")}>
-          <MonitorPlay size={18} aria-hidden />
-          {t.event.openStage}
-        </Link>
-        <Button
-          disabled={!isLive}
-          onClick={() => {
-            stopAllSfx();
-            if (send({ type: "soundboard_stop" })) toast(t.admin.soundStopped);
-          }}
-        >
-          <VolumeX size={18} aria-hidden />
-          {t.admin.stopSound}
-        </Button>
-        <Button
-          variant={wallHidden ? "primary" : "outline"}
-          isLoading={panic.isPending}
-          onClick={() => panic.mutate(!wallHidden)}
-        >
-          {panic.isPending ? null : wallHidden ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
-          {wallHidden ? t.wall.restore : t.admin.hideWall}
-        </Button>
         <RoomStatus status={status} />
         {stats ? (
-          <span className="text-sm font-bold tabular-nums">
+          <span className="font-mono text-xs font-medium text-ink-muted tabular-nums">
             {fill(t.mc.online, { n: stats.online })}
-            <span className="ml-4">{fill(t.mc.checkedIn, { n: stats.checkedIn, total: stats.total })}</span>
+            <span className="ml-3">{fill(t.mc.checkedIn, { n: stats.checkedIn, total: stats.total })}</span>
           </span>
         ) : null}
       </AppHeader>
-      <ErrorText error={panic.error} />
       {status === "denied" ? (
         <p role="alert" className="p-8 text-center">
           {t.common.denied}
@@ -116,9 +94,35 @@ function Console({ event, role }: { event: PublicEvent; role: EventRole }) {
       ) : !state ? (
         <QueryGate error={null} onRetry={() => undefined} />
       ) : (
-        <main className="mx-auto grid max-w-6xl items-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]">
-          <Panel title={t.mc.onStage}>
-            <div className="overflow-hidden rounded-[10px]">
+        <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6">
+          <PageHead title={t.admin.console}>
+            <Link href={`/stage/${event.id}`} target="_blank" className={buttonClass("outline")}>
+              <MonitorPlay size={18} aria-hidden />
+              {t.event.openStage}
+            </Link>
+            <Button
+              disabled={!isLive}
+              onClick={() => {
+                stopAllSfx();
+                if (send({ type: "soundboard_stop" })) toast(t.admin.soundStopped);
+              }}
+            >
+              <VolumeX size={18} aria-hidden />
+              {t.admin.stopSound}
+            </Button>
+            <Button
+              variant={wallHidden ? "primary" : "outline"}
+              isLoading={panic.isPending}
+              onClick={() => panic.mutate(!wallHidden)}
+            >
+              {panic.isPending ? null : wallHidden ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
+              {wallHidden ? t.wall.restore : t.admin.hideWall}
+            </Button>
+          </PageHead>
+          <ErrorText error={panic.error} />
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:grid-rows-[auto_1fr]">
+            <Panel title={t.mc.onStage}>
+              <div className="overflow-hidden rounded-card">
               <StageCanvas
                 event={event}
                 state={state}
@@ -182,6 +186,7 @@ function Console({ event, role }: { event: PublicEvent; role: EventRole }) {
             )}
           </div>
           <Soundboard eventId={event.id} bgmId={state.bgm?.soundId ?? null} isLive={isLive} send={send} />
+          </div>
         </main>
       )}
       {state ? <NextBar eventId={event.id} cueId={state.cueId} disabled={!isLive || isDrawing} /> : null}

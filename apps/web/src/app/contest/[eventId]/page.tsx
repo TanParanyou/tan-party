@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { PageHead } from "@/components/admin/PageHead";
 import { StaffBar } from "@/components/admin/StaffBar";
 import { usePending } from "@/components/admin/usePending";
 import { CrewGate } from "@/components/CrewGate";
@@ -68,17 +69,18 @@ function ModerationConsole({ event, role }: { event: PublicEvent; role: EventRol
       <AppHeader title={loc(event.name)}>
         <StaffBar event={event} role={role} />
         <RoomStatus status={status} />
-        <Button
-          variant={wallHidden ? "primary" : "outline"}
-          isLoading={panic.isPending}
-          onClick={() => panic.mutate(!wallHidden)}
-        >
-          {panic.isPending ? null : wallHidden ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
-          {wallHidden ? t.wall.restore : t.admin.hideWall}
-        </Button>
       </AppHeader>
       <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6">
-        <h2 className="text-2xl font-bold">{t.desk.moderatorTitle}</h2>
+        <PageHead title={t.desk.moderatorTitle}>
+          <Button
+            variant={wallHidden ? "primary" : "outline"}
+            isLoading={panic.isPending}
+            onClick={() => panic.mutate(!wallHidden)}
+          >
+            {panic.isPending ? null : wallHidden ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
+            {wallHidden ? t.wall.restore : t.admin.hideWall}
+          </Button>
+        </PageHead>
         <ErrorText error={panic.error} />
         <div className="overflow-x-auto">
           <Segmented

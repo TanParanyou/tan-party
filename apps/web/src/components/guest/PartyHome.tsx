@@ -31,7 +31,7 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
     <>
       <Now guestId={guest?.id} state={state} revealed={revealed} onTab={onTab} />
 
-      <section className="flex items-center gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+      <section className="flex items-center gap-3 rounded-card border border-carbon bg-wash p-4">
         <Star size={28} aria-hidden className="shrink-0 fill-accent" />
         <div className="min-w-0 flex-1">
           <p className="font-bold">{t.points.mine}</p>
@@ -43,7 +43,7 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
       </section>
 
       {wins.length > 0 && !isDrawing ? (
-        <section className="flex flex-col gap-3 rounded-[18px] border border-carbon p-4">
+        <section className="flex flex-col gap-3 rounded-card border border-carbon p-4">
           <h2 className="flex items-center gap-2 font-bold">
             <Gift size={18} aria-hidden />
             {t.guest.myPrizes}
@@ -72,7 +72,7 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
       ) : null}
 
       {karaoke?.now ? (
-        <section className="flex items-center gap-3 rounded-[18px] border border-carbon p-4">
+        <section className="flex items-center gap-3 rounded-card border border-carbon p-4">
           <Mic size={24} aria-hidden className="shrink-0" />
           <div className="min-w-0">
             <p className="text-sm">
@@ -84,12 +84,12 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
       ) : null}
 
       {cues.data && cues.data.length > 0 ? (
-        <section className="flex flex-col gap-2 rounded-[18px] border border-carbon p-4">
+        <section className="flex flex-col gap-2 rounded-card border border-carbon p-4">
           <h2 className="flex items-center gap-2 font-bold">
             <CalendarDays size={18} aria-hidden />
             {t.guest.schedule}
           </h2>
-          <ol className="divide-y divide-carbon/15">
+          <ol className="divide-y divide-carbon/20">
             {cues.data.map((cue, index) => {
               const isCurrent = cue.id === state?.cueId;
               return (
@@ -146,7 +146,7 @@ function Now({
     <section
       role="status"
       className={cn(
-        "flex flex-col items-center gap-3 rounded-[20px] px-5 py-10 text-center",
+        "flex flex-col items-center gap-3 rounded-panel px-5 py-10 text-center",
         won ? "border border-carbon bg-accent" : "on-dark bg-stage text-paper"
       )}
     >
@@ -209,25 +209,31 @@ function Now({
             <button
               type="button"
               onClick={() => onTab("wall")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
             >
-              <MessageSquareText size={18} aria-hidden />
+              <span className="flex size-9 items-center justify-center rounded-full bg-accent text-carbon">
+                <MessageSquareText size={18} aria-hidden />
+              </span>
               <span className="truncate">{t.guest.quickWall}</span>
             </button>
             <button
               type="button"
               onClick={() => onTab("song")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
             >
-              <Mic size={18} aria-hidden />
+              <span className="flex size-9 items-center justify-center rounded-full bg-accent-2 text-carbon">
+                <Mic size={18} aria-hidden />
+              </span>
               <span className="truncate">{t.guest.quickSong}</span>
             </button>
             <button
               type="button"
               onClick={() => onTab("title")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
             >
-              <Shirt size={18} aria-hidden />
+              <span className="flex size-9 items-center justify-center rounded-full bg-highlight text-carbon">
+                <Shirt size={18} aria-hidden />
+              </span>
               <span className="truncate">{t.guest.quickVote}</span>
             </button>
           </div>

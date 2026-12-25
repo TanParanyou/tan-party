@@ -33,7 +33,7 @@ export default function StaffLoginPage() {
     <>
       <AppHeader title={loc(event.data.name)} />
       <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
-        <h2 className="text-3xl font-bold">{t.staff.title}</h2>
+        <h1 className="text-2xl font-semibold">{t.staff.title}</h1>
         <form
           onSubmit={(submit) => {
             submit.preventDefault();
@@ -52,7 +52,7 @@ export default function StaffLoginPage() {
             className="h-16 text-center font-mono text-3xl tracking-[0.3em]"
           />
           <ErrorText error={login.error} />
-          <Button type="submit" variant="accent" isLoading={login.isPending} className="min-h-12">
+          <Button type="submit" variant="primary" isLoading={login.isPending}>
             {t.staff.submit}
           </Button>
         </form>

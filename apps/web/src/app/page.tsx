@@ -34,7 +34,7 @@ export default function HomePage() {
       </AppHeader>
       <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
         <div className="flex flex-col gap-2">
-          <h2 className="text-4xl font-bold">{t.home.title}</h2>
+          <h1 className="text-4xl font-bold">{t.home.title}</h1>
           <p className="text-ink-muted">{t.home.hint}</p>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -60,22 +60,22 @@ export default function HomePage() {
             {t.home.staff}
           </Button>
         </form>
-        <ul className="grid gap-3 border-t border-carbon/15 pt-6 text-sm">
-          <li className="flex items-start gap-3">
+        <ul className="divide-y divide-carbon/20 overflow-hidden rounded-card border border-carbon bg-wash text-sm">
+          <li className="flex items-start gap-3 px-4 py-3">
             <QrCode size={18} aria-hidden className="mt-0.5 shrink-0" />
             <div>
               <p className="font-bold">{t.home.guideGuest}</p>
               <p className="text-ink-muted">{t.home.guideGuestHint}</p>
             </div>
           </li>
-          <li className="flex items-start gap-3">
+          <li className="flex items-start gap-3 px-4 py-3">
             <KeyRound size={18} aria-hidden className="mt-0.5 shrink-0" />
             <div>
               <p className="font-bold">{t.home.guideStaff}</p>
               <p className="text-ink-muted">{t.home.guideStaffHint}</p>
             </div>
           </li>
-          <li className="flex items-start gap-3">
+          <li className="flex items-start gap-3 px-4 py-3">
             <LayoutDashboard size={18} aria-hidden className="mt-0.5 shrink-0" />
             <div>
               <p className="font-bold">{t.home.guideOrganizer}</p>

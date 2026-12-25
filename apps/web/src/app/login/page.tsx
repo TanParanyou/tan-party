@@ -37,7 +37,7 @@ export default function LoginPage() {
     <>
       <AppHeader />
       <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
-        <h2 className="text-3xl font-bold">{isSignUp ? t.login.signUp : t.login.signIn}</h2>
+        <h1 className="text-2xl font-semibold">{isSignUp ? t.login.signUp : t.login.signIn}</h1>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -56,7 +56,7 @@ export default function LoginPage() {
             required
           />
           <ErrorText error={submit.error} />
-          <Button type="submit" variant="accent" isLoading={submit.isPending} className="min-h-12">
+          <Button type="submit" variant="primary" isLoading={submit.isPending}>
             {isSignUp ? t.login.signUp : t.login.signIn}
           </Button>
         </form>

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
+import { PageHead } from "@/components/admin/PageHead";
 import { useSignOut } from "@/components/admin/useSignOut";
 import { EventFields, readEventForm } from "@/components/EventFields";
 import { Button } from "@/components/ui/Button";
@@ -70,10 +71,7 @@ export default function DashboardPage() {
       </AppHeader>
       <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8">
         <ErrorText error={signOut.error} />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-2xl font-semibold">{t.admin.allEvents}</h2>
-          {createButton}
-        </div>
+        <PageHead title={t.admin.allEvents}>{createButton}</PageHead>
         {!events.data ? (
           <QueryGate error={events.error} onRetry={() => void events.refetch()} />
         ) : events.data.length === 0 ? (

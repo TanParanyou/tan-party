@@ -107,7 +107,7 @@ export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId
         <div className="flex flex-col items-center gap-4 rounded-card border border-dashed border-line p-6 text-center">
           <p>{t.show.empty}</p>
           <Button
-            variant="accent"
+            variant="primary"
             disabled={!steps.isReady}
             isLoading={add.isPending}
             onClick={() => add.mutate(steps.suggested.slice(0, MAX_CUES))}

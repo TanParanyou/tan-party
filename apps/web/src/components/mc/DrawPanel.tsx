@@ -123,7 +123,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                     <img
                       src={prizePhotoUrl(eventId, prize.photoId)}
                       alt=""
-                      className="size-10 shrink-0 rounded-[10px] bg-paper object-cover"
+                      className="size-10 shrink-0 rounded-lg bg-paper object-cover"
                     />
                   ) : null}
                   <span className="min-w-0 flex-1">
@@ -171,7 +171,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                 key={n}
                 variant={n === count ? "primary" : "outline"}
                 aria-pressed={n === count}
-                className="min-h-12 min-w-12 px-0 tabular-nums"
+                className="h-(--field) min-w-(--field) px-0 tabular-nums"
                 onClick={() => setCount(n)}
               >
                 {n}
