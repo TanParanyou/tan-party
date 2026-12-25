@@ -120,7 +120,7 @@ function Readiness() {
             ok={steps > 0}
             title={t.mc.show}
             detail={steps > 0 ? fill(t.admin.showReady, { n: steps }) : t.admin.showMissing}
-            href={steps > 0 ? `${base}/monitor` : `/mc/${event.id}`}
+            href={steps > 0 ? `${base}/monitor` : `${base}/program`}
             action={steps > 0 ? t.admin.openMonitor : t.admin.arrangeShow}
           />
         )}

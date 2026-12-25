@@ -19,7 +19,13 @@
     "join": "Join the party",
     "staff": "I'm on the team",
     "organizer": "Organizer sign in",
-    "invalidCode": "Event codes are 6 letters or numbers"
+    "invalidCode": "Event codes are 6 letters or numbers",
+    "guideGuest": "Guests",
+    "guideGuestHint": "Scan the QR on the big screen or enter the 6-character code",
+    "guideStaff": "Event crew",
+    "guideStaffHint": "Sign in with a 6-digit PIN for MC, moderator, or check-in desk",
+    "guideOrganizer": "Organizers",
+    "guideOrganizerHint": "Prepare guests, prizes, games, and watch the live monitor"
   },
   "login": {
     "signIn": "Sign in",
@@ -89,7 +95,8 @@
   "staff": {
     "title": "Team sign in",
     "pin": "6-digit PIN",
-    "submit": "Start working"
+    "submit": "Start working",
+    "switchPin": "Switch PIN"
   },
   "guest": {
     "findName": "Type your name",
@@ -113,7 +120,12 @@
     "myPrizes": "My prizes",
     "gotIt": "Got it",
     "claimed": "Prize collected",
-    "watchDraw": "A draw is on. Watch live"
+    "watchDraw": "A draw is on. Watch live",
+    "schedule": "Event schedule",
+    "nowPlaying": "Now",
+    "quickWall": "Post to wall",
+    "quickSong": "Request song",
+    "quickVote": "Vote costume"
   },
   "room": {
     "live": "Connected",
@@ -198,7 +210,10 @@
     "claim": "Hand over",
     "claimed": "Collected",
     "auditCLAIM": "{names} collected {prize}",
-    "auditUNCLAIM": "Undid collection of {prize} by {names}"
+    "auditUNCLAIM": "Undid collection of {prize} by {names}",
+    "eligible": "{n} eligible",
+    "eligiblePool": "Eligible guests in this pool: {n}",
+    "eligibleLow": "Only {n} eligible left"
   },
   "desk": {
     "title": "Check-in desk",
@@ -216,7 +231,10 @@
     "prizes": "Prizes",
     "handOver": "Hand over",
     "undoClaim": "Undo",
-    "noWinners": "No winners match yet"
+    "noWinners": "No winners match yet",
+    "addWalkIn": "Add walk-in",
+    "backToDesk": "Back to desk",
+    "moderatorTitle": "Moderation console"
   },
   "stage": {
     "start": "Start the big screen",
@@ -663,6 +681,26 @@
     "log_wall_hidden": "Wall hidden",
     "log_wall_shown": "Wall shown again",
     "logo": "Event logo",
-    "logoHint": "Shown on the big screen and guests' phones. Saved separately from the settings above"
+    "logoHint": "Shown on the big screen and guests' phones. Saved separately from the settings above",
+    "groupPrep": "Prepare",
+    "groupLive": "Live day",
+    "groupPost": "After event",
+    "program": "Program & prizes",
+    "programShort": "Program",
+    "programHint": "Prepare run of show, prizes, costume categories, quiz questions, and sounds before the event",
+    "desk": "Check-in desk",
+    "addGuest": "Add guest",
+    "guestName": "Guest name",
+    "guestCode": "Employee / ticket code (optional)",
+    "guestCheckinNow": "Check in right away",
+    "guestAdded": "Added {name}",
+    "csvTemplate": "CSV template",
+    "copyInvite": "Copy crew invite",
+    "pinShareText": "Crew link for {event}\nRole: {role}\nLink: {url}\nPIN: {pin}",
+    "starterTitle": "No activities set up yet",
+    "starterHint": "Fill sample prizes, a costume category, quiz questions, and a run of show in one click to try and customize.",
+    "starterButton": "Fill starter template",
+    "starterSeeded": "Starter template added",
+    "tabQueue": "Approval queue ({n})"
   }
 }

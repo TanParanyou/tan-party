@@ -1,18 +1,20 @@
 "use client";
 
 import type { Guest, PublicEvent } from "@tan-party/contracts";
-import { Check, Search, Smartphone } from "lucide-react";
+import { Check, Plus, Search, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { AddGuestDialog } from "@/components/admin/AddGuestDialog";
 import { ResetDeviceDialog } from "@/components/admin/ResetDeviceDialog";
+import { StaffBar } from "@/components/admin/StaffBar";
 import { matchesGuest, useGuests } from "@/components/admin/useGuests";
 import { CrewGate } from "@/components/CrewGate";
 import { PrizeDesk } from "@/components/dashboard/PrizeDesk";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
-import { Input, Segmented } from "@/components/ui/Field";
+import { Input, Segmented, Select } from "@/components/ui/Field";
 import { fill, useI18n } from "@/lib/i18n";
 
 const VISIBLE_LIMIT = 100;
@@ -22,22 +24,30 @@ export default function DeskPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
     <CrewGate eventId={eventId} roles={["ADMIN", "CHECKIN"]}>
-      {(event) => <Desk event={event} />}
+      {(event, role) => <Desk event={event} role={role} />}
     </CrewGate>
   );
 }
 
-function Desk({ event }: { event: PublicEvent }) {
+function Desk({ event, role }: { event: PublicEvent; role: "ADMIN" | "MC" | "MODERATOR" | "CHECKIN" | "GUEST" }) {
   const { t, loc } = useI18n();
   const { guests, checkin, reset } = useGuests(event.id);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [department, setDepartment] = useState("");
+  const [isAdding, setIsAdding] = useState(false);
   const [resetting, setResetting] = useState<Guest | null>(null);
   const needle = useDeferredValue(query).trim().toLowerCase();
+
+  const departments = useMemo(
+    () => [...new Set((guests.data ?? []).flatMap((guest) => guest.department ?? []))].sort((a, b) => a.localeCompare(b)),
+    [guests.data]
+  );
 
   const matches = (guests.data ?? []).filter(
     (guest) =>
       (filter === "all" || (filter === "arrived") === Boolean(guest.checkedInAt)) &&
+      (!department || guest.department === department) &&
       matchesGuest(guest, needle)
   );
   const arrived = guests.data?.filter((guest) => guest.checkedInAt).length ?? 0;
@@ -45,6 +55,7 @@ function Desk({ event }: { event: PublicEvent }) {
   return (
     <>
       <AppHeader title={loc(event.name)}>
+        <StaffBar event={event} role={role} />
         <span className="text-sm font-bold">
           {fill(t.mc.checkedIn, { n: arrived, total: guests.data?.length ?? 0 })}
         </span>
@@ -53,17 +64,41 @@ function Desk({ event }: { event: PublicEvent }) {
         </Link>
       </AppHeader>
       <main className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-6">
-        <h2 className="flex items-center gap-2 text-2xl font-bold">
-          <Search size={22} aria-hidden />
-          {t.desk.title}
-        </h2>
-        <Input
-          label={t.desk.search}
-          type="search"
-          value={query}
-          onChange={(change) => setQuery(change.target.value)}
-          autoComplete="off"
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-2xl font-bold">
+            <Search size={22} aria-hidden />
+            {t.desk.title}
+          </h2>
+          <Button variant="primary" onClick={() => setIsAdding(true)}>
+            <Plus size={18} aria-hidden />
+            {t.desk.addWalkIn}
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <div className="min-w-48 flex-1">
+            <Input
+              label={t.desk.search}
+              type="search"
+              value={query}
+              onChange={(change) => setQuery(change.target.value)}
+              autoComplete="off"
+            />
+          </div>
+          {departments.length > 0 && filter !== "prizes" ? (
+            <div className="w-full self-end sm:w-48">
+              <Select
+                label={t.admin.department}
+                hideLabel
+                value={department}
+                onChange={(change) => setDepartment(change.target.value)}
+                options={[
+                  { value: "", label: t.admin.allDepartments },
+                  ...departments.map((value) => ({ value, label: value }))
+                ]}
+              />
+            </div>
+          ) : null}
+        </div>
         <Segmented
           label={t.desk.title}
           value={filter}
@@ -111,6 +146,7 @@ function Desk({ event }: { event: PublicEvent }) {
           <p className="text-center text-sm">{fill(t.desk.more, { n: VISIBLE_LIMIT })}</p>
         ) : null}
       </main>
+      {isAdding ? <AddGuestDialog eventId={event.id} defaultCheckedIn onClose={() => setIsAdding(false)} /> : null}
       {resetting ? (
         <ResetDeviceDialog guest={resetting} reset={reset} onClose={() => setResetting(null)} />
       ) : null}

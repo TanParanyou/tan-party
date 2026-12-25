@@ -1,13 +1,14 @@
 "use client";
 
 import { importResultSchema, MAX_IMPORT_ROWS } from "@tan-party/contracts";
-import { FileUp } from "lucide-react";
+import { Download, FileUp } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { ErrorText } from "@/components/ui/Feedback";
 import { toast } from "@/components/ui/Toast";
 import { api, useAction } from "@/lib/api";
+import { download, toCsv } from "@/lib/export";
 import { decodeCsv, parseGuests } from "@/lib/guest-csv";
 import { fill, useI18n } from "@/lib/i18n";
 import { readXlsx } from "@/lib/xlsx";
@@ -41,29 +42,46 @@ export function ImportDialog({ path, onClose }: { path: string; onClose: () => v
     >
       <div className="flex flex-col gap-4 pb-2">
         <p className="text-ink-muted">{t.event.importHint}</p>
-        <label
-          className={buttonClass("outline", "relative cursor-pointer self-start focus-within:outline-2 focus-within:outline-offset-2")}
-        >
-          <FileUp size={18} aria-hidden />
-          {t.event.chooseFile}
-          <input
-            type="file"
-            accept=".xlsx,.csv,text/csv,text/plain"
-            className="absolute inset-0 cursor-pointer opacity-0"
-            onChange={async (change) => {
-              const file = change.target.files?.[0];
-              change.target.value = "";
-              if (!file) return;
-              setUnreadable(false);
-              try {
-                const buffer = await file.arrayBuffer();
-                setText(/\.xlsx$/i.test(file.name) ? await readXlsx(buffer) : decodeCsv(buffer));
-              } catch {
-                setUnreadable(true);
-              }
-            }}
-          />
-        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <label
+            className={buttonClass("outline", "relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2")}
+          >
+            <FileUp size={18} aria-hidden />
+            {t.event.chooseFile}
+            <input
+              type="file"
+              accept=".xlsx,.csv,text/csv,text/plain"
+              className="absolute inset-0 cursor-pointer opacity-0"
+              onChange={async (change) => {
+                const file = change.target.files?.[0];
+                change.target.value = "";
+                if (!file) return;
+                setUnreadable(false);
+                try {
+                  const buffer = await file.arrayBuffer();
+                  setText(/\.xlsx$/i.test(file.name) ? await readXlsx(buffer) : decodeCsv(buffer));
+                } catch {
+                  setUnreadable(true);
+                }
+              }}
+            />
+          </label>
+          <Button
+            onClick={() =>
+              download(
+                "guests-template.csv",
+                toCsv([
+                  ["ชื่อ", "รหัส", "แผนก", "โต๊ะ"],
+                  ["สมชาย ใจดี", "EMP001", "Engineering", "A1"],
+                  ["สุดา รักงาน", "EMP002", "Marketing", "B2"]
+                ])
+              )
+            }
+          >
+            <Download size={18} aria-hidden />
+            {t.admin.csvTemplate}
+          </Button>
+        </div>
         {unreadable ? (
           <p role="alert" className="font-semibold text-bad">
             {t.event.unreadable}

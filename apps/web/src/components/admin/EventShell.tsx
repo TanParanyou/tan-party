@@ -5,6 +5,7 @@ import {
   Activity,
   ChartNoAxesColumn,
   ChevronsUpDown,
+  Clapperboard,
   Copy,
   Ellipsis,
   FlaskConical,
@@ -36,16 +37,22 @@ import { useEvent, useStageStatus } from "./EventContext";
 import { useClone } from "./useClone";
 import { useSignOut } from "./useSignOut";
 
-const PAGES = [
+const PREP_PAGES = [
   { slug: "overview", Icon: LayoutDashboard },
-  { slug: "monitor", Icon: Activity },
   { slug: "guests", Icon: Users },
+  { slug: "program", Icon: Clapperboard },
   { slug: "contest", Icon: Shirt },
   { slug: "staff", Icon: KeyRound },
-  { slug: "summary", Icon: ChartNoAxesColumn },
   { slug: "settings", Icon: Settings }
 ] as const;
-const ON_PHONE = PAGES.slice(0, 4);
+const LIVE_PAGES = [
+  { slug: "monitor", Icon: Activity }
+] as const;
+const POST_PAGES = [
+  { slug: "summary", Icon: ChartNoAxesColumn }
+] as const;
+const PAGES = [...PREP_PAGES, ...LIVE_PAGES, ...POST_PAGES] as const;
+const ON_PHONE = ["overview", "monitor", "guests", "program"] as const;
 const DRAWER = "event-drawer";
 const eventsSchema = z.array(eventSummarySchema);
 
@@ -135,15 +142,24 @@ export function EventShell({ children }: { children: ReactNode }) {
           aria-label={t.admin.mainMenu}
           className="sticky bottom-0 z-10 grid grid-cols-5 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden"
         >
-          {nav
-            .filter(({ slug }) => ON_PHONE.some((page) => page.slug === slug))
-            .map(({ slug, href, Icon, isCurrent }) => (
+          {ON_PHONE.map((slug) => {
+            const item = nav.find((page) => page.slug === slug);
+            if (!item) return null;
+            const { href, Icon, isCurrent } = item;
+            const label =
+              slug === "monitor"
+                ? t.admin.monitorShort
+                : slug === "program"
+                  ? t.admin.programShort
+                  : t.admin[slug];
+            return (
               <Link key={slug} href={href} aria-current={isCurrent ? "page" : undefined} className={tabClass(isCurrent)}>
                 <Icon size={20} strokeWidth={isCurrent ? 2.6 : 2} aria-hidden />
-                <span className="max-w-full truncate">{slug === "monitor" ? t.admin.monitorShort : slug === "contest" ? t.admin.kind_entry : t.admin[slug]}</span>
+                <span className="max-w-full truncate">{label}</span>
               </Link>
-            ))}
-          <button type="button" popoverTarget={DRAWER} className={tabClass(!ON_PHONE.some(({ slug }) => slug === current?.slug))}>
+            );
+          })}
+          <button type="button" popoverTarget={DRAWER} className={tabClass(!ON_PHONE.some((slug) => slug === current?.slug))}>
             <Ellipsis size={20} aria-hidden />
             {t.admin.more}
           </button>
@@ -171,30 +187,116 @@ function Rail() {
         {t.common.appName}
       </Link>
       <EventSwitcher />
-      <nav aria-label={t.admin.menu}>
-        <ul className="flex flex-col gap-0.5">
-          {nav.map(({ slug, href, Icon, isCurrent }) => (
-            <li key={slug}>
+      <nav aria-label={t.admin.menu} className="flex flex-col gap-3">
+        <div>
+          <p className="px-3.5 pb-1 text-xs font-medium text-ink-muted">{t.admin.groupPrep}</p>
+          <ul className="flex flex-col gap-0.5">
+            {PREP_PAGES.map(({ slug }) => {
+              const item = nav.find((page) => page.slug === slug);
+              if (!item) return null;
+              const { href, Icon, isCurrent } = item;
+              return (
+                <li key={slug}>
+                  <Link
+                    href={href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium",
+                      isCurrent ? "bg-carbon text-paper" : "text-ink-muted hover:bg-mist hover:text-carbon"
+                    )}
+                  >
+                    <Icon size={18} aria-hidden />
+                    {t.admin[slug]}
+                    {slug === "contest" && waiting > 0 ? (
+                      <Tag tone="warn" className="ml-auto">
+                        {waiting}
+                        <span className="sr-only">{t.admin.pending}</span>
+                      </Tag>
+                    ) : null}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div>
+          <p className="px-3.5 pb-1 text-xs font-medium text-ink-muted">{t.admin.groupLive}</p>
+          <ul className="flex flex-col gap-0.5">
+            {LIVE_PAGES.map(({ slug }) => {
+              const item = nav.find((page) => page.slug === slug);
+              if (!item) return null;
+              const { href, Icon, isCurrent } = item;
+              return (
+                <li key={slug}>
+                  <Link
+                    href={href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium",
+                      isCurrent ? "bg-carbon text-paper" : "text-ink-muted hover:bg-mist hover:text-carbon"
+                    )}
+                  >
+                    <Icon size={18} aria-hidden />
+                    {t.admin[slug]}
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
               <Link
-                href={href}
-                aria-current={isCurrent ? "page" : undefined}
-                className={cn(
-                  "flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium",
-                  isCurrent ? "bg-carbon text-paper" : "text-ink-muted hover:bg-mist hover:text-carbon"
-                )}
+                href={`/mc/${event.id}`}
+                className="flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium text-ink-muted hover:bg-mist hover:text-carbon"
               >
-                <Icon size={18} aria-hidden />
-                {t.admin[slug]}
-                {slug === "contest" && waiting > 0 ? (
-                  <Tag tone="warn" className="ml-auto">
-                    {waiting}
-                    <span className="sr-only">{t.admin.pending}</span>
-                  </Tag>
-                ) : null}
+                <SlidersHorizontal size={18} aria-hidden />
+                {t.admin.console}
               </Link>
             </li>
-          ))}
-        </ul>
+            <li>
+              <Link
+                href={`/desk/${event.id}`}
+                className="flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium text-ink-muted hover:bg-mist hover:text-carbon"
+              >
+                <UserCheck size={18} aria-hidden />
+                {t.admin.desk}
+              </Link>
+            </li>
+            <li>
+              <Link
+                href={`/stage/${event.id}`}
+                target="_blank"
+                className="flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium text-ink-muted hover:bg-mist hover:text-carbon"
+              >
+                <MonitorPlay size={18} aria-hidden />
+                {t.event.openStage}
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <p className="px-3.5 pb-1 text-xs font-medium text-ink-muted">{t.admin.groupPost}</p>
+          <ul className="flex flex-col gap-0.5">
+            {POST_PAGES.map(({ slug }) => {
+              const item = nav.find((page) => page.slug === slug);
+              if (!item) return null;
+              const { href, Icon, isCurrent } = item;
+              return (
+                <li key={slug}>
+                  <Link
+                    href={href}
+                    aria-current={isCurrent ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-(--ctl) items-center gap-2.5 rounded-full px-3.5 font-medium",
+                      isCurrent ? "bg-carbon text-paper" : "text-ink-muted hover:bg-mist hover:text-carbon"
+                    )}
+                  >
+                    <Icon size={18} aria-hidden />
+                    {t.admin[slug]}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
       <div className="mt-auto flex flex-col border-t border-line pt-2.5">
         <ColorModeButton showLabel className="justify-start gap-2.5 px-3.5 font-medium" />

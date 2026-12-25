@@ -1,11 +1,13 @@
 "use client";
 
-import { type PublicEvent, type Scene } from "@tan-party/contracts";
-import { LayoutDashboard } from "lucide-react";
+import { type EventRole, type PublicEvent, type Scene } from "@tan-party/contracts";
+import { Eye, EyeOff, MonitorPlay, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { StaffBar } from "@/components/admin/StaffBar";
+import { usePending } from "@/components/admin/usePending";
 import { CrewGate } from "@/components/CrewGate";
 import { GamePanel } from "@/components/game/GamePanel";
 import { useFloating } from "@/components/live/Reactions";
@@ -19,10 +21,14 @@ import { VotePanel } from "@/components/mc/VotePanel";
 import { Soundboard } from "@/components/mc/Soundboard";
 import { RoomStatus } from "@/components/RoomStatus";
 import { StageCanvas } from "@/components/stage/StageCanvas";
-import { buttonClass } from "@/components/ui/Button";
-import { Panel, QueryGate } from "@/components/ui/Feedback";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Field";
+import { toast } from "@/components/ui/Toast";
+import { api, useAction } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
+import { livePath } from "@/lib/live";
+import { stopAllSfx } from "@/lib/sfx";
 import { useRoom } from "@/lib/use-room";
 import { useStageNames } from "@/lib/use-stage-names";
 import { useWakeLock } from "@/lib/use-wake-lock";
@@ -36,19 +42,24 @@ export default function McPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
     <CrewGate eventId={eventId} roles={["ADMIN", "MC"]}>
-      {(event, role) => <Console event={event} canManage={role === "ADMIN"} />}
+      {(event, role) => <Console event={event} role={role} />}
     </CrewGate>
   );
 }
 
-function Console({ event, canManage }: { event: PublicEvent; canManage: boolean }) {
+function Console({ event, role }: { event: PublicEvent; role: EventRole }) {
   const { t, loc } = useI18n();
   const { floating, add } = useFloating();
   const { status, state, stats, isDrawing, revealed, send } = useRoom(event.id, "console", undefined, add);
   const names = useStageNames(event.id);
+  const pending = usePending(event.id);
+  const panic = useAction((hidden: boolean) => api("POST", `${livePath(event.id)}/wall/panic`, { hidden }));
   const [panel, setPanel] = useState<PanelName>("show");
   useWakeLock();
   const isLive = status === "live";
+  const wallWaiting = pending.items.filter((item) => item.kind === "wall").length;
+  const songWaiting = pending.items.filter((item) => item.kind === "song").length;
+  const wallHidden = state?.wallHidden ?? false;
 
   // The controls of whatever goes on stage open by themselves. From the run of show only a draw
   // or a vote does that: they need another press, the rest runs on its own.
@@ -66,12 +77,29 @@ function Console({ event, canManage }: { event: PublicEvent; canManage: boolean 
   return (
     <div className="pb-24">
       <AppHeader title={loc(event.name)}>
-        {canManage ? (
-          <Link href={`/dashboard/${event.id}/monitor`} className={buttonClass()}>
-            <LayoutDashboard size={18} aria-hidden />
-            {t.admin.backToEvent}
-          </Link>
-        ) : null}
+        <StaffBar event={event} role={role} />
+        <Link href={`/stage/${event.id}`} target="_blank" className={buttonClass("outline")}>
+          <MonitorPlay size={18} aria-hidden />
+          {t.event.openStage}
+        </Link>
+        <Button
+          disabled={!isLive}
+          onClick={() => {
+            stopAllSfx();
+            if (send({ type: "soundboard_stop" })) toast(t.admin.soundStopped);
+          }}
+        >
+          <VolumeX size={18} aria-hidden />
+          {t.admin.stopSound}
+        </Button>
+        <Button
+          variant={wallHidden ? "primary" : "outline"}
+          isLoading={panic.isPending}
+          onClick={() => panic.mutate(!wallHidden)}
+        >
+          {panic.isPending ? null : wallHidden ? <Eye size={18} aria-hidden /> : <EyeOff size={18} aria-hidden />}
+          {wallHidden ? t.wall.restore : t.admin.hideWall}
+        </Button>
         <RoomStatus status={status} />
         {stats ? (
           <span className="text-sm font-bold tabular-nums">
@@ -80,6 +108,7 @@ function Console({ event, canManage }: { event: PublicEvent; canManage: boolean 
           </span>
         ) : null}
       </AppHeader>
+      <ErrorText error={panic.error} />
       {status === "denied" ? (
         <p role="alert" className="p-8 text-center">
           {t.common.denied}
@@ -132,7 +161,10 @@ function Console({ event, canManage }: { event: PublicEvent; canManage: boolean 
                 label={t.mc.panel}
                 value={panel}
                 onChange={setPanel}
-                options={PANELS.map((value) => ({ value, label: t.mc[value] }))}
+                options={PANELS.map((value) => {
+                  const badge = value === "wall" ? wallWaiting : value === "karaoke" ? songWaiting : 0;
+                  return { value, label: badge > 0 ? `${t.mc[value]} (${badge})` : t.mc[value] };
+                })}
               />
             </div>
             {panel === "show" ? (

@@ -14,7 +14,7 @@ import { api, useAction } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 
 export default function StaffPage() {
-  const { t } = useI18n();
+  const { t, loc } = useI18n();
   const { event, path } = useEvent();
   const [replacing, setReplacing] = useState<StaffRole | null>(null);
   const issue = useAction(
@@ -44,10 +44,21 @@ export default function StaffPage() {
               </Cell>
               <Cell>
                 {issue.data?.role === role ? (
-                  <p role="status">
-                    <span className="block font-mono text-xl font-semibold tracking-widest">{issue.data.pin}</span>
-                    <span className="text-ink-muted">{t.event.pinOnce}</span>
-                  </p>
+                  <div role="status" className="flex flex-col items-start gap-2">
+                    <div>
+                      <span className="block font-mono text-xl font-semibold tracking-widest">{issue.data.pin}</span>
+                      <span className="text-ink-muted">{t.event.pinOnce}</span>
+                    </div>
+                    <CopyButton
+                      label={t.admin.copyInvite}
+                      text={fill(t.admin.pinShareText, {
+                        event: loc(event.name),
+                        role: t.roles[role],
+                        url: `${window.location.origin}/staff/${event.code}`,
+                        pin: issue.data.pin
+                      })}
+                    />
+                  </div>
                 ) : (
                   <Tag tone={isActive ? "ok" : "warn"}>{isActive ? t.admin.pinOn : t.event.pinNone}</Tag>
                 )}

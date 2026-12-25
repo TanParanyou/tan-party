@@ -1,9 +1,10 @@
 "use client";
 
 import type { Guest } from "@tan-party/contracts";
-import { Smartphone, Upload, UserCheck } from "lucide-react";
+import { Plus, Smartphone, Upload, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useMemo, useState } from "react";
+import { AddGuestDialog } from "@/components/admin/AddGuestDialog";
 import { useEvent } from "@/components/admin/EventContext";
 import { ImportDialog } from "@/components/admin/ImportDialog";
 import { PageHead } from "@/components/admin/PageHead";
@@ -27,6 +28,7 @@ export default function GuestsPage() {
   const [filter, setFilter] = useState<Filter>("all");
   const [department, setDepartment] = useState("");
   const [isImporting, setIsImporting] = useState(false);
+  const [isAdding, setIsAdding] = useState(false);
   const [resetting, setResetting] = useState<Guest | null>(null);
   const needle = useDeferredValue(query).trim().toLowerCase();
 
@@ -65,6 +67,10 @@ export default function GuestsPage() {
           <UserCheck size={18} aria-hidden />
           {t.event.openDesk}
         </Link>
+        <Button onClick={() => setIsAdding(true)}>
+          <Plus size={18} aria-hidden />
+          {t.admin.addGuest}
+        </Button>
         {importButton}
       </PageHead>
       <ErrorText error={checkin.error} />
@@ -163,6 +169,7 @@ export default function GuestsPage() {
           <Pager {...pager} />
         </>
       )}
+      {isAdding ? <AddGuestDialog eventId={event.id} onClose={() => setIsAdding(false)} /> : null}
       {isImporting ? <ImportDialog path={path} onClose={() => setIsImporting(false)} /> : null}
       {resetting ? <ResetDeviceDialog guest={resetting} reset={reset} onClose={() => setResetting(null)} /> : null}
     </>

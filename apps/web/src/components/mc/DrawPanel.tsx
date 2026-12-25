@@ -128,7 +128,9 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                   ) : null}
                   <span className="min-w-0 flex-1">
                     <span className="block font-bold break-words">{loc(prize.name)}</span>
-                    <span className="block text-sm">{prize.department ?? t.draw[`pool${prize.pool}`]}</span>
+                    <span className="block text-sm">
+                      {prize.department ?? t.draw[`pool${prize.pool}`]} · {fill(t.draw.eligible, { n: prize.eligibleCount })}
+                    </span>
                   </span>
                   <span className="shrink-0 text-sm font-bold tabular-nums">
                     {fill(t.draw.remaining, { n: prize.remaining, total: prize.quantity })}
@@ -187,6 +189,23 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
             }
             wrapperClassName="w-28"
           />
+          {selected ? (
+            <p
+              role="status"
+              className={cn(
+                "w-full text-sm font-semibold",
+                selected.eligibleCount === 0
+                  ? "text-bad"
+                  : selected.eligibleCount < batch
+                    ? "text-warn"
+                    : "text-ink-muted"
+              )}
+            >
+              {selected.eligibleCount < batch && selected.eligibleCount > 0
+                ? fill(t.draw.eligibleLow, { n: selected.eligibleCount })
+                : fill(t.draw.eligiblePool, { n: selected.eligibleCount })}
+            </p>
+          ) : null}
           <Button
             variant="primary"
             className="min-h-14 w-full text-base"
