@@ -1,12 +1,15 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   clientMessageSchema,
+  MAX_LOG_ENTRIES,
   socketRoleSchema,
   WS_PING,
   WS_PONG,
   type DrawResult,
   type GameCommand,
   type GameView,
+  type LogEntry,
+  type NewLogEntry,
   type PersonScore,
   type QuizQuestion,
   type RoomState,
@@ -24,9 +27,12 @@ import { RoomScores } from "./room-scores.js";
 const ATTEMPT_WINDOW_MS = 10 * 60_000;
 const MAX_MESSAGE_LENGTH = 2_000;
 const REACTION_GAP_MS = 800;
+const EVENT_DELETED = 4004;
+/** Browsers slow a background tab to one ping a minute; past this the screen is really gone. */
+const STAGE_SILENT_MS = 150_000;
 const TEAM: SocketRole[] = ["CONTROL", "STAGE", "STAFF"];
 
-type Counts = Omit<RoomStats, "online">;
+type Counts = Omit<RoomStats, "online" | "stages">;
 
 /** One room per event. Uses WebSocket hibernation, so nothing here may rely on timers or memory. */
 export class EventRoomDO extends DurableObject {
@@ -37,6 +43,7 @@ export class EventRoomDO extends DurableObject {
       const state = await this.state();
       const scene = show ? "game" : !game && state.scene === "game" ? "welcome" : state.scene;
       await this.ctx.storage.put("state", { ...state, scene, game });
+      await this.logChanges(state, { ...state, scene });
     },
     push: async (everyone) =>
       this.broadcast({ type: "state", state: await this.state() }, everyone ? undefined : TEAM),
@@ -59,6 +66,8 @@ export class EventRoomDO extends DurableObject {
       server.serializeAttachment({ player: JSON.parse(decodeURIComponent(player)) as RoomPlayer });
     }
     send(server, { type: "state", state: await this.state() });
+    if (role === "CONTROL") send(server, { type: "log", entries: await this.entries() });
+    if (role === "STAGE") await this.log({ kind: "stage_on" });
     if (role === "GUEST") {
       await this.games.tell(server);
       await this.tellPoints([server]);
@@ -85,19 +94,26 @@ export class EventRoomDO extends DurableObject {
     if (outcome.toSender) send(ws, outcome.toSender);
   }
 
-  override async webSocketClose(ws: WebSocket): Promise<void> {
-    await this.games.leave(ws);
-    await this.broadcastStats(ws);
+  override async webSocketClose(ws: WebSocket, code: number): Promise<void> {
+    // Writing now would bring back the storage of an event that was just deleted
+    if (code !== EVENT_DELETED) await this.leave(ws);
   }
 
   override async webSocketError(ws: WebSocket): Promise<void> {
+    await this.leave(ws);
+  }
+
+  private async leave(ws: WebSocket): Promise<void> {
     await this.games.leave(ws);
+    if (this.ctx.getTags(ws)[0] === "STAGE") await this.log({ kind: "stage_off" });
     await this.broadcastStats(ws);
   }
 
   async publishDraw(draw: DrawResult): Promise<void> {
     const state = applyDraw(await this.state(), draw);
     await this.ctx.storage.put("state", state);
+    // The prize only: the names must not be read here before the reel stops
+    await this.log({ kind: "draw", text: draw.prizeName });
     this.broadcast({ type: "draw", state });
   }
 
@@ -113,9 +129,28 @@ export class EventRoomDO extends DurableObject {
   }
 
   private async publish(next: RoomState): Promise<void> {
+    const before = await this.state();
     const state = { ...next, scores: next.scene === "scores" ? await this.scores.board() : null };
     await this.ctx.storage.put("state", state);
     this.broadcast({ type: "state", state });
+    await this.logChanges(before, state);
+  }
+
+  private async logChanges(before: RoomState, after: RoomState): Promise<void> {
+    if (before.scene !== after.scene) await this.log({ kind: "scene", text: after.scene });
+    if (before.wallHidden !== after.wallHidden) {
+      await this.log({ kind: after.wallHidden ? "wall_hidden" : "wall_shown" });
+    }
+  }
+
+  async log({ kind, text = "", actor = null }: NewLogEntry): Promise<void> {
+    const entry: LogEntry = { id: crypto.randomUUID(), at: Date.now(), kind, text, actor };
+    await this.ctx.storage.put("log", [entry, ...(await this.entries())].slice(0, MAX_LOG_ENTRIES));
+    this.broadcast({ type: "log", entries: [entry] }, ["CONTROL"]);
+  }
+
+  private async entries(): Promise<LogEntry[]> {
+    return (await this.ctx.storage.get<LogEntry[]>("log")) ?? [];
   }
 
   async tellGuests(update: GuestUpdate): Promise<void> {
@@ -143,7 +178,7 @@ export class EventRoomDO extends DurableObject {
   }
 
   async destroy(): Promise<void> {
-    for (const ws of this.ctx.getWebSockets()) ws.close(4001, "event deleted");
+    for (const ws of this.ctx.getWebSockets()) ws.close(EVENT_DELETED, "event deleted");
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
   }
@@ -207,10 +242,14 @@ export class EventRoomDO extends DurableObject {
   /** Guests do not need live counts; skipping them keeps a 500-person check-in rush cheap. */
   private async broadcastStats(leaving?: WebSocket): Promise<void> {
     const counts = (await this.ctx.storage.get<Counts>("counts")) ?? { checkedIn: 0, total: 0 };
-    const online = this.ctx
-      .getWebSockets("GUEST")
-      .filter((ws) => ws !== leaving && ws.readyState === WebSocket.OPEN).length;
-    this.broadcast({ type: "stats", stats: { ...counts, online } }, ["CONTROL", "STAGE", "STAFF"]);
+    const open = (role: SocketRole) =>
+      this.ctx.getWebSockets(role).filter((ws) => ws !== leaving && ws.readyState === WebSocket.OPEN);
+    const online = open("GUEST").length;
+    const heardSince = Date.now() - STAGE_SILENT_MS;
+    const stages = open("STAGE").filter(
+      (ws) => (this.ctx.getWebSocketAutoResponseTimestamp(ws)?.getTime() ?? Infinity) > heardSince
+    ).length;
+    this.broadcast({ type: "stats", stats: { ...counts, online, stages } }, ["CONTROL", "STAGE", "STAFF"]);
   }
 
   private broadcast(message: ServerMessage, roles?: SocketRole[]): void {

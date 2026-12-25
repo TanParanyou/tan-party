@@ -104,7 +104,7 @@ export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId
       {!cues.data ? (
         <QueryGate error={cues.error} onRetry={() => void cues.refetch()} />
       ) : list.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-[18px] border border-dashed border-carbon p-6 text-center">
+        <div className="flex flex-col items-center gap-4 rounded-card border border-dashed border-line p-6 text-center">
           <p>{t.show.empty}</p>
           <Button
             variant="accent"
@@ -117,7 +117,7 @@ export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId
           </Button>
         </div>
       ) : (
-        <ol className="divide-y divide-carbon rounded-[18px] border border-carbon">
+        <ol className="divide-y divide-line rounded-card border border-line">
           {list.map((cue, i) => (
             <CueRow
               key={cue.id}
@@ -195,7 +195,7 @@ function CueRow({
   return (
     <li
       aria-current={isCurrent ? "step" : undefined}
-      className={cn("flex flex-wrap items-center gap-1 p-2 first:rounded-t-[17px] last:rounded-b-[17px]", isCurrent && "bg-accent")}
+      className={cn("flex flex-wrap items-center gap-1 p-2 first:rounded-t-[calc(var(--radius-card)-1px)] last:rounded-b-[calc(var(--radius-card)-1px)]", isCurrent && "bg-accent in-[.admin]:bg-wash")}
     >
       <span className="w-8 shrink-0 text-center font-display text-lg tabular-nums">{number}</span>
       <span className="min-w-32 flex-1 font-bold break-words">{cue.title}</span>

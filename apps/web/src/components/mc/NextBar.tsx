@@ -15,7 +15,7 @@ export function NextBar({ eventId, cueId, disabled }: { eventId: string; cueId: 
   const at = list.findIndex((cue) => cue.id === cueId);
   const next = list[at + 1];
   return (
-    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-carbon bg-paper pb-[env(safe-area-inset-bottom)]">
+    <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm">

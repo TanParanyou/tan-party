@@ -132,6 +132,13 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     const songId = c.req.param("songId");
     const replaced = action === "PLAY" ? (await live.stageQueue(eventId)).now?.songId : undefined;
     if (!(await live.updateSong(eventId, songId, action))) throw notFound();
+    if (action === "APPROVE" || action === "REJECT") {
+      await c.get("container").room.log(eventId, {
+        kind: action === "APPROVE" ? "approved" : "rejected",
+        text: (await live.findSong(eventId, songId))?.title ?? "",
+        actor: c.get("actor").label
+      });
+    }
     await refreshQueue(c, [songId, ...(replaced && replaced !== songId ? [replaced] : [])]);
     return c.json({ ok: true });
   })
@@ -171,9 +178,14 @@ export const liveRoutes = new Hono<HonoAppEnv>()
   })
   .patch("/wall/:postId", reviewer, async (c) => {
     const { status } = await readBody(c, reviewWallSchema);
-    const { live } = c.get("container");
+    const { live, room } = c.get("container");
     const eventId = c.get("event").id;
     if (!(await live.reviewWallPost(eventId, c.req.param("postId"), status))) throw notFound();
+    await room.log(eventId, {
+      kind: status === "APPROVED" ? "approved" : "rejected",
+      text: (await live.findWallPost(eventId, c.req.param("postId")))?.name ?? "",
+      actor: c.get("actor").label
+    });
     await publishPost(c, c.req.param("postId"));
     return c.json({ ok: true });
   })
@@ -247,6 +259,7 @@ export const liveRoutes = new Hono<HonoAppEnv>()
         : undefined;
     if (command.action === "start_quiz" && !question) throw notFound();
     const game = await room.game(eventId, command, question);
+    if (command.action.startsWith("start_") && game) await room.log(eventId, { kind: "game", text: game.kind });
     // Keep the final standings once the game leaves the screens
     if (command.action === "end" && game) await live.saveResult(eventId, game);
     return c.json({ ok: true });

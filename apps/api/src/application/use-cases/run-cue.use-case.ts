@@ -47,6 +47,7 @@ export class RunCueUseCase {
       await this.room.game(eventId, command, question);
       await this.room.patchState(eventId, { cueId });
     }
+    await this.room.log(eventId, { kind: "cue", text: cue.title });
     return cue;
   }
 

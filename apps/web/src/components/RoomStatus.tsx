@@ -12,7 +12,7 @@ export function RoomStatus({ status }: { status: Status }) {
       <span
         aria-hidden
         className={cn(
-          "size-2.5 rounded-full border border-carbon",
+          "size-2.5 rounded-full border border-line",
           status === "live" ? "bg-mint" : "animate-tally bg-ember"
         )}
       />

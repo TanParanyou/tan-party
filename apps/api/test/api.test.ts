@@ -14,6 +14,7 @@ const room: EventRoomPort = {
   publishCounts: vi.fn(async () => undefined),
   patchState: vi.fn(async () => undefined),
   notify: vi.fn(async () => undefined),
+  log: vi.fn(async () => undefined),
   tellGuests: vi.fn(async () => undefined),
   award: vi.fn(async () => undefined),
   scores: vi.fn(async () => []),
@@ -64,6 +65,15 @@ class Browser {
     return json;
   }
 }
+
+it("keeps the event date, clears it on a copy and refuses a date that does not exist", async () => {
+  const { browser, base, join } = await organizerWithEvent({ eventDate: "2026-12-29" });
+  expect((await browser.call("GET", base)).eventDate).toBe("2026-12-29");
+  expect((await browser.call("POST", `${base}/clone`, { rehearsal: false }, 201)).eventDate).toBeNull();
+  await browser.call("PATCH", base, { eventDate: "2026-02-30" }, 400);
+  await browser.call("PATCH", base, { eventDate: null });
+  expect((await browser.call("GET", join)).eventDate).toBeNull();
+});
 
 async function organizerWithEvent(settings: object = {}) {
   const browser = new Browser();

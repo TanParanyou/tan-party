@@ -6,6 +6,8 @@ import { deflateRawSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import en from "../messages/en.json";
 import th from "../messages/th.json";
+import { arrivalsByDepartment, arrivalsByTime } from "../src/lib/arrivals";
+import { eventStatus } from "../src/lib/event-status";
 import { toCsv, zipFiles } from "../src/lib/export";
 import { parseGuests } from "../src/lib/guest-csv";
 import { mergePost, mergeSong } from "../src/lib/live";
@@ -125,5 +127,43 @@ describe("live lists on a phone", () => {
     const post = (id: string, text = "") => ({ id, name: "n", text, photoId: null, status: "APPROVED" as const });
     const list = mergePost([post("1")], post("2"));
     expect(mergePost(list, post("1", "x")).map(({ id, text }) => id + text)).toEqual(["2", "1x"]);
+  });
+});
+
+describe("event status", () => {
+  const now = new Date(2026, 11, 22, 23, 30);
+  const status = (eventDate: string | null, isRehearsal = false) => eventStatus({ eventDate, isRehearsal }, now);
+
+  it("compares calendar days on this device, not instants", () => {
+    expect(status("2026-12-22")).toBe("today");
+    expect(status("2026-12-23")).toBe("upcoming");
+    expect(status("2026-12-21")).toBe("past");
+    expect(status(null)).toBe("noDate");
+    expect(status("2026-12-21", true)).toBe("rehearsal");
+  });
+});
+
+describe("arrivals", () => {
+  const guest = (department: string | null, checkedInAt: string | null) => ({ department, checkedInAt });
+
+  it("counts the hour up to the last arrival in 10 minute slots", () => {
+    const slots = arrivalsByTime([
+      guest(null, "2026-12-29T11:01:00Z"),
+      guest(null, "2026-12-29T11:09:59Z"),
+      guest(null, "2026-12-29T11:30:00Z"),
+      guest(null, "2026-12-29T09:00:00Z"),
+      guest(null, null)
+    ]);
+    expect(slots.map(({ count }) => count)).toEqual([0, 0, 2, 0, 0, 1]);
+    expect(slots.at(-1)?.at).toBe(Date.parse("2026-12-29T11:30:00Z"));
+    expect(arrivalsByTime([guest(null, null)])).toEqual([]);
+  });
+
+  it("groups by department, biggest first, and keeps people without one", () => {
+    const at = "2026-12-29T11:00:00Z";
+    expect(arrivalsByDepartment([guest(null, at), guest("HR", at), guest("HR", null)])).toEqual([
+      { department: "HR", arrived: 1, total: 2 },
+      { department: null, arrived: 1, total: 1 }
+    ]);
   });
 });

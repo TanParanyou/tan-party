@@ -1,7 +1,8 @@
 "use client";
 
 import { type PublicEvent, type Scene } from "@tan-party/contracts";
-import { Gamepad2, Gift, MessageSquareText, Mic, QrCode, Shirt, Star } from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
@@ -12,11 +13,13 @@ import { SongPanel } from "@/components/live/SongQueue";
 import { WallPanel } from "@/components/live/Wall";
 import { DrawPanel } from "@/components/mc/DrawPanel";
 import { NextBar } from "@/components/mc/NextBar";
+import { SCENES } from "@/components/mc/scenes";
 import { ShowPanel } from "@/components/mc/ShowPanel";
 import { VotePanel } from "@/components/mc/VotePanel";
 import { Soundboard } from "@/components/mc/Soundboard";
 import { RoomStatus } from "@/components/RoomStatus";
 import { StageCanvas } from "@/components/stage/StageCanvas";
+import { buttonClass } from "@/components/ui/Button";
 import { Panel, QueryGate } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Field";
 import { fill, useI18n } from "@/lib/i18n";
@@ -28,26 +31,17 @@ import { cn } from "@/lib/utils";
 const PANELS = ["show", "draw", "vote", "game", "karaoke", "wall"] as const;
 type PanelName = (typeof PANELS)[number];
 const isPanel = (name: string): name is PanelName => PANELS.some((panel) => panel === name);
-const SCENES: { scene: Scene; Icon: typeof Gift }[] = [
-  { scene: "welcome", Icon: QrCode },
-  { scene: "draw", Icon: Gift },
-  { scene: "vote", Icon: Shirt },
-  { scene: "game", Icon: Gamepad2 },
-  { scene: "karaoke", Icon: Mic },
-  { scene: "wall", Icon: MessageSquareText },
-  { scene: "scores", Icon: Star }
-];
 
 export default function McPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
     <CrewGate eventId={eventId} roles={["ADMIN", "MC"]}>
-      {(event) => <Console event={event} />}
+      {(event, role) => <Console event={event} canManage={role === "ADMIN"} />}
     </CrewGate>
   );
 }
 
-function Console({ event }: { event: PublicEvent }) {
+function Console({ event, canManage }: { event: PublicEvent; canManage: boolean }) {
   const { t, loc } = useI18n();
   const { floating, add } = useFloating();
   const { status, state, stats, isDrawing, revealed, send } = useRoom(event.id, "console", undefined, add);
@@ -70,8 +64,14 @@ function Console({ event }: { event: PublicEvent }) {
   };
 
   return (
-    <div data-theme={event.theme} className="pb-24">
+    <div className="pb-24">
       <AppHeader title={loc(event.name)}>
+        {canManage ? (
+          <Link href={`/dashboard/${event.id}/monitor`} className={buttonClass()}>
+            <LayoutDashboard size={18} aria-hidden />
+            {t.admin.backToEvent}
+          </Link>
+        ) : null}
         <RoomStatus status={status} />
         {stats ? (
           <span className="text-sm font-bold tabular-nums">
@@ -110,15 +110,15 @@ function Console({ event }: { event: PublicEvent }) {
                   disabled={!isLive || isDrawing || (scene === "game" && !state.game)}
                   onClick={() => goTo(scene)}
                   className={cn(
-                    "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-[18px] border border-carbon px-1 text-sm font-bold disabled:opacity-50",
-                    state.scene === scene && "bg-accent"
+                    "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line px-1 text-sm font-bold disabled:opacity-50",
+                    state.scene === scene && "border-carbon bg-accent text-on-accent"
                   )}
                 >
                   <Icon size={20} aria-hidden />
                   {state.scene === scene ? (
                     <span
                       aria-hidden
-                      className="absolute top-2 right-2 size-3 animate-tally rounded-full border border-carbon bg-ember"
+                      className="absolute top-2 right-2 size-3 animate-tally rounded-full border border-line bg-ember"
                     />
                   ) : null}
                   {t.scene[scene]}

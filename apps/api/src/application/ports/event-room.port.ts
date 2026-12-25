@@ -2,6 +2,7 @@ import type {
   DrawResult,
   GameCommand,
   GameView,
+  NewLogEntry,
   PersonScore,
   QuizQuestion,
   RoomState,
@@ -18,7 +19,7 @@ export interface RoomPlayer {
   department: string | null;
 }
 
-export type RoomTopic = "songs" | "wall" | "sounds" | "cues";
+export type RoomTopic = "songs" | "wall" | "sounds" | "cues" | "contest";
 
 /** What the API may change in the room directly. */
 export type RoomPatch = Partial<
@@ -43,6 +44,8 @@ export interface EventRoomPort {
   patchState(eventId: string, patch: RoomPatch): Promise<void>;
   /** Tells team screens to read a list again. */
   notify(eventId: string, topic: RoomTopic): Promise<void>;
+  /** Adds a line to the live event log. */
+  log(eventId: string, entry: NewLogEntry): Promise<void>;
   tellGuests(eventId: string, update: GuestUpdate): Promise<void>;
   award(eventId: string, award: PointAward): Promise<void>;
   /** Everyone with party points, best first. */

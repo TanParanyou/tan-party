@@ -58,9 +58,37 @@ export type RoomState = z.infer<typeof roomStateSchema>;
 export const roomStatsSchema = z.object({
   online: z.number().int(),
   checkedIn: z.number().int(),
-  total: z.number().int()
+  total: z.number().int(),
+  /** Big screens connected right now. */
+  stages: z.number().int().default(0)
 });
 export type RoomStats = z.infer<typeof roomStatsSchema>;
+
+/** What happened tonight, newest first. Kept in the room, not the database: it is only read live. */
+export const MAX_LOG_ENTRIES = 100;
+export const logEntrySchema = z.object({
+  id: z.string(),
+  at: z.number(),
+  kind: z.enum([
+    "scene",
+    "cue",
+    "draw",
+    "game",
+    "checkin",
+    "approved",
+    "rejected",
+    "staff_in",
+    "stage_on",
+    "stage_off",
+    "wall_hidden",
+    "wall_shown"
+  ]),
+  /** A name or title. For scene, game and staff_in it is the key of a translated label. */
+  text: z.union([z.string(), localizedTextSchema]).default(""),
+  actor: z.string().nullable().default(null)
+});
+export type LogEntry = z.infer<typeof logEntrySchema>;
+export type NewLogEntry = Pick<LogEntry, "kind"> & Partial<Pick<LogEntry, "text" | "actor">>;
 
 export const socketRoleSchema = z.enum(["CONTROL", "STAGE", "STAFF", "GUEST"]);
 /** CONTROL: MC or organizer. STAGE: projector, receive-only. STAFF: other helpers. */
@@ -113,11 +141,13 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("state"), state: roomStateSchema, now: z.number().optional() }),
   z.object({ type: z.literal("draw"), state: roomStateSchema, now: z.number().optional() }),
   z.object({ type: z.literal("stats"), stats: roomStatsSchema }),
+  /** The whole log when a console connects, then one new entry at a time. */
+  z.object({ type: z.literal("log"), entries: z.array(logEntrySchema) }),
   z.object({ type: z.literal("sfx"), sfxId: soundRefSchema, volume: z.number() }),
   z.object({ type: z.literal("reaction"), emoji: reactionSchema }),
   z.object({ type: z.literal("player"), player: playerViewSchema }),
   /** Tells team screens to read a list again, instead of polling it. */
-  z.object({ type: z.literal("refresh"), topic: z.enum(["songs", "wall", "sounds", "cues"]) }),
+  z.object({ type: z.literal("refresh"), topic: z.enum(["songs", "wall", "sounds", "cues", "contest"]) }),
   /* One changed row for guest phones: 500 of them must not all read the list again */
   z.object({ type: z.literal("wall_post"), post: wallPostSchema }),
   z.object({ type: z.literal("wall_remove"), id: z.string() }),

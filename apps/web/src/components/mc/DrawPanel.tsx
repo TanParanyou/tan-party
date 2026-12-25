@@ -104,7 +104,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
         {!prizes.data ? (
           <QueryGate error={prizes.error} onRetry={() => void prizes.refetch()} />
         ) : prizes.data.length === 0 ? (
-          <p className="rounded-[18px] border border-dashed border-carbon p-6 text-center">{t.draw.noPrizes}</p>
+          <p className="rounded-card border border-dashed border-line p-6 text-center">{t.draw.noPrizes}</p>
         ) : (
           <ul aria-label={t.draw.prizes} className="flex max-h-80 flex-col gap-2 overflow-y-auto p-0.5">
             {prizes.data.map((prize) => (
@@ -115,7 +115,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
                   disabled={!isLive || isDrawing || prize.remaining === 0}
                   onClick={() => select(prize)}
                   className={cn(
-                    "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 rounded-[18px] border border-carbon px-4 py-2 text-left disabled:opacity-50",
+                    "flex min-h-14 min-w-0 flex-1 items-center justify-between gap-3 rounded-card border border-line px-4 py-2 text-left disabled:opacity-50",
                     prize.id === selected?.id && "bg-carbon text-paper disabled:opacity-100"
                   )}
                 >
@@ -213,7 +213,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
         {roundWinners.length > 0 ? (
           <div>
             <h3 className="mb-1 font-bold">{t.draw.winners}</h3>
-            <ul className="divide-y divide-carbon/20">
+            <ul className="divide-y divide-line">
               {roundWinners.map((winner) => (
                 <WinnerRow
                   key={winner.id}
@@ -232,7 +232,7 @@ export function DrawPanel({ eventId, state, isDrawing, isLive, send }: DrawPanel
         ) : null}
       </Panel>
 
-      <details className="rounded-[18px] border border-carbon p-4">
+      <details className="rounded-card border border-line p-4">
         <summary className="min-h-11 content-center font-bold">{t.draw.history}</summary>
         {!history.data ? (
           <QueryGate error={history.error} onRetry={() => void history.refetch()} />
@@ -349,7 +349,7 @@ function History({
   if (audit.length === 0) return <p className="py-2 text-sm">{t.draw.noHistory}</p>;
   return (
     <div className="flex flex-col gap-4">
-      <ul className="divide-y divide-carbon/20">
+      <ul className="divide-y divide-line">
         {winners.map((winner) => (
           <WinnerRow
             key={winner.id}
@@ -362,7 +362,7 @@ function History({
           />
         ))}
       </ul>
-      <ol className="flex flex-col gap-1 border-t border-carbon pt-3 text-sm">
+      <ol className="flex flex-col gap-1 border-t border-line pt-3 text-sm">
         {audit.map((entry) => (
           <li key={entry.id} className="flex gap-3">
             <time dateTime={entry.createdAt} className="shrink-0 tabular-nums">

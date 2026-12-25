@@ -94,6 +94,7 @@ export const events = sqliteTable(
     openJoin: integer("open_join", { mode: "boolean" }).notNull(),
     wallMode: text("wall_mode").$type<WallMode>().notNull().default("PRE_APPROVE"),
     logoId: text("logo_id"),
+    eventDate: text("event_date"),
     isRehearsal: integer("is_rehearsal", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },

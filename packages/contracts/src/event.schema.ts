@@ -22,11 +22,15 @@ export const eventCodeSchema = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{6}$/);
 
+/** The calendar day at the venue, YYYY-MM-DD. No time zone: it is a day, not an instant. */
+export const eventDateSchema = z.string().date().nullable();
+
 export const createEventSchema = z.object({
   name: localizedTextSchema,
   theme: themePresetSchema.default("neon"),
   checkinMode: checkinModeSchema.default("NAME"),
-  openJoin: z.boolean().default(false)
+  openJoin: z.boolean().default(false),
+  eventDate: eventDateSchema.default(null)
 });
 export type CreateEventInput = z.input<typeof createEventSchema>;
 
@@ -36,7 +40,8 @@ export const updateEventSchema = z
     theme: themePresetSchema,
     checkinMode: checkinModeSchema,
     openJoin: z.boolean(),
-    wallMode: wallModeSchema
+    wallMode: wallModeSchema,
+    eventDate: eventDateSchema
   })
   .partial();
 export type UpdateEventInput = z.infer<typeof updateEventSchema>;
@@ -50,6 +55,7 @@ export const publicEventSchema = z.object({
   openJoin: z.boolean(),
   wallMode: wallModeSchema,
   logoId: z.string().nullable(),
+  eventDate: eventDateSchema,
   /** A throwaway copy with simulated guests. The only kind of event that can be deleted. */
   isRehearsal: z.boolean()
 });

@@ -31,7 +31,7 @@ export function PrizeDesk({ eventId, needle }: { eventId: string; needle: string
     <>
       <ErrorText error={claim.error} />
       {shown.length === 0 ? <p className="p-8 text-center">{t.desk.noWinners}</p> : null}
-      <ul className={cn("divide-y divide-carbon/20 rounded-[18px] px-4", shown.length > 0 && "border border-carbon")}>
+      <ul className={cn("divide-y divide-line rounded-card px-4", shown.length > 0 && "border border-line")}>
         {shown.map((winner) => (
           <li key={winner.id} className="flex flex-wrap items-center gap-2 py-3">
             <div className="min-w-0 flex-1 basis-32">

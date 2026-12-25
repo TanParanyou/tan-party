@@ -1,23 +1,26 @@
+import { ChevronDown } from "lucide-react";
 import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 const CONTROL =
-  "h-12 w-full rounded-[18px] border border-carbon bg-paper px-4 text-base text-carbon placeholder:text-ink-muted";
+  "h-(--field) w-full rounded-field border border-line-strong bg-paper px-4 text-base text-carbon placeholder:text-ink-muted in-[.admin]:pointer-fine:text-sm";
 
 function Labelled({
   id,
   label,
+  hideLabel = false,
   className,
   children
 }: {
   id: string;
   label: string;
+  hideLabel?: boolean | undefined;
   className?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
-      <label htmlFor={id} className="text-sm font-bold">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "text-sm font-bold"}>
         {label}
       </label>
       {children}
@@ -25,12 +28,17 @@ function Labelled({
   );
 }
 
-type InputProps = InputHTMLAttributes<HTMLInputElement> & { label: string; wrapperClassName?: string };
+type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  label: string;
+  /** For search boxes: the label is still read aloud. */
+  hideLabel?: boolean;
+  wrapperClassName?: string;
+};
 
-export function Input({ label, className, wrapperClassName, ...rest }: InputProps) {
+export function Input({ label, hideLabel, className, wrapperClassName, ...rest }: InputProps) {
   const id = useId();
   return (
-    <Labelled id={id} label={label} className={wrapperClassName}>
+    <Labelled id={id} label={label} hideLabel={hideLabel} className={wrapperClassName}>
       <input id={id} className={cn(CONTROL, className)} {...rest} />
     </Labelled>
   );
@@ -38,20 +46,29 @@ export function Input({ label, className, wrapperClassName, ...rest }: InputProp
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label: string;
+  hideLabel?: boolean;
   options: { value: string; label: string }[];
 };
 
-export function Select({ label, options, ...rest }: SelectProps) {
+export function Select({ label, hideLabel, options, ...rest }: SelectProps) {
   const id = useId();
   return (
-    <Labelled id={id} label={label}>
-      <select id={id} className={CONTROL} {...rest}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+    <Labelled id={id} label={label} hideLabel={hideLabel}>
+      <div className="relative">
+        <select
+          id={id}
+          style={{ WebkitAppearance: "none", appearance: "none" }}
+          className={cn(CONTROL, "appearance-none py-0 pr-11 leading-normal")}
+          {...rest}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-ink-muted" />
+      </div>
     </Labelled>
   );
 }
@@ -78,7 +95,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-full border border-carbon bg-paper p-1">
+    <div role="group" aria-label={label} className="flex rounded-full border border-line bg-paper p-1 in-[.admin]:bg-wash">
       {options.map((option) => (
         <button
           key={option.value}
@@ -86,7 +103,7 @@ export function Segmented<T extends string>({
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
           className={cn(
-            "min-h-11 flex-1 rounded-full px-3 text-sm font-bold whitespace-nowrap",
+            "min-h-(--seg) flex-1 rounded-full px-4 text-sm font-bold whitespace-nowrap",
             option.value === value && "bg-carbon text-paper"
           )}
         >

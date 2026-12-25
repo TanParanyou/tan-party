@@ -35,7 +35,7 @@ export function GuestSongs({ eventId, guestName }: { eventId: string; guestName:
   }, [path]);
   return (
     <div className="flex flex-col gap-6">
-      <section className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+      <section className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4">
         <h2 className="text-lg font-bold">{t.song.requestTitle}</h2>
         <SongAdd eventId={eventId} forGuest singerName={guestName} />
       </section>
@@ -47,7 +47,7 @@ export function GuestSongs({ eventId, guestName }: { eventId: string; guestName:
         ) : visible.length === 0 ? (
           <p className="text-sm text-ink-muted">{t.song.empty}</p>
         ) : (
-          <ul className="divide-y divide-carbon rounded-[18px] border border-carbon">
+          <ul className="divide-y divide-line rounded-card border border-line">
             {visible.map((song) => (
               <li key={song.id} className="flex items-center justify-between gap-3 p-3">
                 <SongLabel song={song} />
@@ -107,7 +107,7 @@ export function SongPanel({ eventId, canAdd }: { eventId: string; canAdd: boolea
       ) : songs.data.length === 0 ? (
         <p className="text-sm">{t.song.empty}</p>
       ) : (
-        <ul className="divide-y divide-carbon rounded-[18px] border border-carbon">
+        <ul className="divide-y divide-line rounded-card border border-line">
           {songs.data.map((song) => (
             <li key={song.id} className="flex flex-col gap-2 p-3">
               <SongLabel song={song} />

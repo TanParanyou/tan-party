@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type Query } from "@tanstack/react-query";
 import { problemDetailsSchema } from "@tan-party/contracts";
 import type { ZodType, ZodTypeDef } from "zod";
 
@@ -38,7 +38,7 @@ export async function api(method: string, path: string, body?: unknown): Promise
 export function useApi<T>(
   path: string,
   schema: ZodType<T, ZodTypeDef, unknown>,
-  options: { enabled?: boolean; refetchInterval?: number } = {}
+  options: { enabled?: boolean; refetchInterval?: number | ((query: Query<T>) => number | false) } = {}
 ) {
   return useQuery({
     queryKey: [path],

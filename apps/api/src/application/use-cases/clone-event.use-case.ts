@@ -33,6 +33,8 @@ export class CloneEventUseCase {
       code: createEventCode(),
       name: { th: `${source.name.th} ${suffix.th}`, en: `${source.name.en} ${suffix.en}` },
       isRehearsal: rehearsal,
+      // A copy is for the next party, on another day
+      eventDate: rehearsal ? source.eventDate : null,
       createdAt: new Date()
     };
     const { sounds, prizePhotos } = await this.setup.copy(source.id, event);

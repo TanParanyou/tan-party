@@ -78,7 +78,7 @@ export function SongAdd({
         </p>
       ) : null}
       {search.data?.results.length ? (
-        <ul className="flex flex-col divide-y divide-carbon/20 rounded-[18px] border border-carbon">
+        <ul className="flex flex-col divide-y divide-line rounded-card border border-line">
           {search.data.results.map((video) => (
             <li key={video.videoId} className="flex items-center justify-between gap-3 p-3">
               <span className="min-w-0 text-sm font-bold break-words">{video.title}</span>

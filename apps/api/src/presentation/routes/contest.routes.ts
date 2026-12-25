@@ -70,6 +70,7 @@ export const contestRoutes = new Hono<HonoAppEnv>()
   .post("/me/entry", guestOnly, async (c) => {
     const { submitEntry } = c.get("container");
     await submitEntry.byGuest(c.get("event").id, guestOf(c), await readPhoto(c));
+    await c.get("container").room.notify(c.get("event").id, "contest");
     return c.json({ ok: true }, 201);
   })
   .put("/me/votes", guestOnly, async (c) => {
@@ -97,14 +98,24 @@ export const contestRoutes = new Hono<HonoAppEnv>()
   .post("/entries", crew, async (c) => {
     const name = entryNameSchema.parse(c.req.query("name"));
     await c.get("container").submitEntry.byStaff(c.get("event").id, name, await readPhoto(c));
+    await c.get("container").room.notify(c.get("event").id, "contest");
     return c.json({ ok: true }, 201);
   })
   .patch("/entries/:entryId", reviewer, async (c) => {
     const { status } = await readBody(c, reviewEntrySchema);
-    const { contest } = c.get("container");
-    if (!(await contest.reviewEntry(c.get("event").id, c.req.param("entryId"), status))) {
+    const { contest, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const entryId = c.req.param("entryId");
+    if (!(await contest.reviewEntry(eventId, entryId, status))) {
       throw new NotFoundError("ไม่พบผู้เข้าประกวดรายนี้", "Entry not found");
     }
+    const entry = (await contest.listEntries(eventId)).find(({ id }) => id === entryId);
+    await room.log(eventId, {
+      kind: status === "APPROVED" ? "approved" : "rejected",
+      text: entry?.name ?? "",
+      actor: c.get("actor").label
+    });
+    await room.notify(eventId, "contest");
     return c.json({ ok: true });
   })
 

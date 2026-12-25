@@ -11,6 +11,7 @@ export function createEventRoomAdapter(namespace: DurableObjectNamespace<EventRo
     publishVote: async (eventId, vote) => room(eventId).publishVote(vote),
     patchState: async (eventId, patch) => room(eventId).patchState(patch),
     notify: async (eventId, topic) => room(eventId).notify(topic),
+    log: async (eventId, entry) => room(eventId).log(entry),
     tellGuests: async (eventId, update) => room(eventId).tellGuests(update),
     award: async (eventId, award) => room(eventId).award([award]),
     scores: async (eventId) => room(eventId).scoreList(),

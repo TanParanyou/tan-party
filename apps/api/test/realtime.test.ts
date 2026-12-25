@@ -68,14 +68,19 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   const event = await call("POST", "/v1/events", { name: { th: "งาน", en: "Party" }, openJoin: true });
   await call("POST", `/v1/join/${event.code}/join`, { mode: "OPEN", name: "May" });
 
-  const stage = await connect(event.id, "stage");
+  let stage = await connect(event.id, "stage");
   const guest = await connect(event.id, "guest");
   const mc = await connect(event.id, "console");
+  // The console gets what happened before it connected
+  await mc.waitFor((m) => m.type === "log" && m.entries.some((e) => e.kind === "checkin" && e.text === "May"));
+  await mc.waitFor((m) => m.type === "stats" && m.stats.stages === 1);
   await mc.waitFor((m) => m.type === "stats" && m.stats.online === 1 && m.stats.checkedIn === 1);
 
   mc.send({ type: "scene_change", scene: "draw" });
   await stage.waitFor((m) => m.type === "state" && m.state.scene === "draw");
   await guest.waitFor((m) => m.type === "state" && m.state.scene === "draw");
+  await mc.waitFor((m) => m.type === "log" && m.entries.length === 1 && m.entries[0]?.text === "draw");
+  expect([...stage.seen, ...guest.seen].some((m) => m.type === "log")).toBe(false);
 
   guest.send({ type: "scene_change", scene: "welcome" });
   await guest.waitFor((m) => m.type === "error" && m.code === "FORBIDDEN");
@@ -93,6 +98,13 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   // A projector that reconnects gets the current picture back
   const again = await connect(event.id, "stage");
   await again.waitFor((m) => m.type === "state" && m.state.draw?.winners.length === 1);
+
+  // The console learns that a big screen went away
+  again.close();
+  stage.close();
+  await mc.waitFor((m) => m.type === "log" && m.entries.length === 1 && m.entries[0]?.kind === "stage_off");
+  await mc.waitFor((m) => m.type === "stats" && m.stats.stages === 0);
+  stage = await connect(event.id, "stage");
 
   // The online count follows guests who leave
   guest.close();
@@ -144,7 +156,7 @@ it("carries scenes, sounds and draws to the right screens", async () => {
   back.send({ type: "reaction", emoji: "🎉" });
   await stage.waitFor((m) => m.type === "reaction");
   await call("POST", `${live}/game`, { action: "end" });
-  await stage.waitFor((m) => m.type === "state" && m.state.scene === "welcome" && m.state.game === null);
+  await stage.waitFor((m) => m.type === "state" && m.state.scene === "scores" && m.state.game === null);
 
   const forged = await fetch(`${base}/v1/events/${event.id}/ws?ticket=x.y`, { headers: { upgrade: "websocket" } }).catch(() => null);
   expect(forged?.status ?? 401).toBe(401);

@@ -13,6 +13,24 @@
   --color-mint: #55db9c;
   --color-lavender: #e9ccff;
 
+  /* Meaning, not colour: the Live surfaces and the admin console give these different values */
+  --color-line: #000000;
+  --color-line-strong: #000000;
+  --color-accent-line: #000000;
+  --color-on-accent: #000000;
+  --color-on-ember: #000000;
+  --radius-card: 18px;
+  --radius-field: 18px;
+  --radius-panel: 20px;
+
+  /* Status tags, admin only */
+  --color-ok: #065f46;
+  --color-ok-bg: #dff7e2;
+  --color-warn: #92400e;
+  --color-warn-bg: #fff2d5;
+  --color-bad: #b91c1c;
+  --color-bad-bg: #fdecec;
+
   --font-display: var(--font-antonio), var(--font-ibm-thai), "Arial Black", sans-serif;
   --font-sans: var(--font-dm-sans), var(--font-ibm-thai), system-ui, sans-serif;
 
@@ -27,6 +45,12 @@
   --color-accent: var(--accent-primary);
   --color-accent-2: var(--accent-secondary);
   --color-highlight: var(--accent-highlight);
+}
+
+:root {
+  --ctl: 2.75rem;
+  --field: 3rem;
+  --seg: 2.75rem;
 }
 
 :root,
@@ -59,7 +83,100 @@
   --accent-highlight: #ffffff;
 }
 
+/* Admin console (DESIGN.md section 0). Wraps whole pages, see AdminSurface. */
+.admin {
+  --color-carbon: #000000;
+  --color-paper: #ffffff;
+  --color-mist: #f2f2f2;
+  --color-gray: #d4d4d4;
+  --color-ink-muted: #6f6f6f;
+  --color-line: #e5e5e5;
+  --color-line-strong: #d4d4d4;
+  --color-accent-line: transparent;
+  --color-on-accent: var(--color-paper);
+  --color-ember: #b91c1c;
+  --color-on-ember: #ffffff;
+  --wash: #fafafa;
+  --accent-primary: var(--color-carbon);
+  --radius-card: 12px;
+  --radius-field: 9999px;
+  --radius-panel: 12px;
+  --font-weight-bold: 600;
+  --field: 2.75rem;
+  --font-round: "SF Pro Rounded", ui-rounded, var(--font-nunito), var(--font-noto-thai), sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, var(--font-noto-thai), monospace;
+  --font-sans: ui-sans-serif, system-ui, var(--font-noto-thai), sans-serif;
+  color: var(--color-carbon);
+  background: var(--color-paper);
+  font-family: var(--font-sans);
+  font-weight: 400;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+/* Compact only with a mouse: a tablet at the MC's desk still needs 44px targets */
+@media (min-width: 64rem) and (pointer: fine) {
+  .admin {
+    --ctl: 2.25rem;
+    --field: 2.5rem;
+    --seg: 2rem;
+  }
+}
+[data-mode="dark"] .admin {
+  --color-carbon: #ffffff;
+  --color-paper: #0a0a0a;
+  --color-mist: #222222;
+  --color-gray: #404040;
+  --color-ink-muted: #a3a3a3;
+  --color-line: #262626;
+  --color-line-strong: #404040;
+  --color-ember: #dc2626;
+  --wash: #171717;
+  --color-ok: #6ee7b7;
+  --color-ok-bg: #0d2c1b;
+  --color-warn: #fcd34d;
+  --color-warn-bg: #332407;
+  --color-bad: #fca5a5;
+  --color-bad-bg: #3a1414;
+}
+/* The document behind the page, seen when it scrolls past its end */
+html[data-mode="dark"]:has(.admin) {
+  color-scheme: dark;
+  background: #0a0a0a;
+}
+/* A piece of the party inside the console: the stage preview and the sound pads */
+.live {
+  --color-carbon: #000000;
+  --color-paper: #ffffff;
+  --color-mist: #e9e9e9;
+  --color-gray: #cccccc;
+  --color-ink-muted: #3b4652;
+  --color-line: #000000;
+  --color-line-strong: #000000;
+  --color-accent-line: #000000;
+  --color-on-accent: #000000;
+  --color-ember: #fb4903;
+  --color-on-ember: #000000;
+  --radius-card: 18px;
+  --font-weight-bold: 700;
+  --font-sans: var(--font-dm-sans), var(--font-ibm-thai), system-ui, sans-serif;
+}
+
 @layer base {
+  .live {
+    color: var(--color-carbon);
+    font-family: var(--font-sans);
+    font-weight: 500;
+  }
+  .admin :is(h1, h2, h3) {
+    font-family: var(--font-round);
+  }
+  .admin .live :is(h1, h2, h3) {
+    font-family: inherit;
+  }
+  .admin ::selection {
+    background: var(--color-carbon);
+    color: var(--color-paper);
+  }
   body {
     background: var(--color-paper);
     color: var(--color-carbon);
@@ -74,6 +191,9 @@
   :focus-visible {
     outline: 2px solid var(--color-carbon);
     outline-offset: 2px;
+  }
+  .admin :focus-visible {
+    outline-color: #3b82f6;
   }
   .on-dark :focus-visible {
     outline-color: var(--color-paper);

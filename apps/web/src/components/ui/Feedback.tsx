@@ -51,7 +51,7 @@ export function Panel({
   children: ReactNode;
 }) {
   return (
-    <section className={cn("flex min-w-0 flex-col gap-4 rounded-[18px] border border-carbon p-4", className)}>
+    <section className={cn("flex min-w-0 flex-col gap-4 rounded-card border border-line p-4", className)}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold">{title}</h2>
         {action}

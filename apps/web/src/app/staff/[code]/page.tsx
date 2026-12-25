@@ -30,7 +30,7 @@ export default function StaffLoginPage() {
     );
   }
   return (
-    <div data-theme={event.data.theme}>
+    <>
       <AppHeader title={loc(event.data.name)} />
       <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-12">
         <h2 className="text-3xl font-bold">{t.staff.title}</h2>
@@ -49,7 +49,7 @@ export default function StaffLoginPage() {
             maxLength={6}
             autoComplete="one-time-code"
             required
-            className="h-16 text-center font-display text-3xl tracking-[0.3em]"
+            className="h-16 text-center font-mono text-3xl tracking-[0.3em]"
           />
           <ErrorText error={login.error} />
           <Button type="submit" variant="accent" isLoading={login.isPending} className="min-h-12">
@@ -57,6 +57,6 @@ export default function StaffLoginPage() {
           </Button>
         </form>
       </main>
-    </div>
+    </>
   );
 }

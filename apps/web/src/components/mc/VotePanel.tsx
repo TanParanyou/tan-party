@@ -59,7 +59,7 @@ export function VotePanel({ eventId, onStage, isDrawing }: VotePanelProps) {
       {!contest.data ? (
         <QueryGate error={contest.error} onRetry={() => void contest.refetch()} />
       ) : contest.data.categories.length === 0 ? (
-        <p className="rounded-[18px] border border-dashed border-carbon p-6 text-center">{t.vote.noCategories}</p>
+        <p className="rounded-card border border-dashed border-line p-6 text-center">{t.vote.noCategories}</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {contest.data.categories.map((category) => (
@@ -116,7 +116,7 @@ function CategoryCard({
   const announced = category.revealStep > 0;
 
   return (
-    <li className={cn("flex flex-col gap-3 rounded-[18px] border border-carbon p-4", onStage && "bg-wash")}>
+    <li className={cn("flex flex-col gap-3 rounded-card border border-line p-4", onStage && "bg-wash")}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-lg font-bold break-words">{loc(category.name)}</h3>

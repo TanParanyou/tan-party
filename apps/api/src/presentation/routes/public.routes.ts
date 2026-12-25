@@ -71,5 +71,6 @@ export const publicRoutes = new Hono<HonoAppEnv>()
     if (!staff) throw new UnauthorizedError("PIN ไม่ถูกต้อง", "Incorrect PIN", "INVALID_PIN");
     await room.refundAttempt(event.id, attemptKey);
     await grantAccess(c, { kind: "staff", eventId: event.id, staffId: staff.id, role: staff.role });
+    await room.log(event.id, { kind: "staff_in", text: staff.role });
     return c.json({ eventId: event.id, role: staff.role } satisfies StaffLoginResult);
   });

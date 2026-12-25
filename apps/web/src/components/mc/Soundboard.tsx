@@ -112,11 +112,11 @@ export function Soundboard({
             onClick={() => play(id)}
             aria-keyshortcuts={String(i + 1)}
             className={cn(
-              "flex min-h-20 flex-col items-start justify-between gap-1 rounded-[18px] border border-carbon p-3 text-left text-sm font-bold active:bg-carbon active:text-paper disabled:opacity-50",
+              "live flex min-h-20 flex-col items-start justify-between gap-1 rounded-card border border-line p-3 text-left text-sm font-bold active:bg-carbon active:text-paper disabled:opacity-50",
               PAD_COLORS[category]
             )}
           >
-            <span aria-hidden className="rounded-full border border-carbon bg-paper px-2 text-xs text-carbon">
+            <span aria-hidden className="rounded-full border border-line bg-paper px-2 text-xs text-carbon">
               {i + 1}
             </span>
             {t.sfx[id]}
@@ -132,7 +132,7 @@ export function Soundboard({
                 type="button"
                 disabled={output === "stage" && !isLive}
                 onClick={() => playCustom(sound.id)}
-                className="min-h-20 flex-1 rounded-[18px] border border-carbon bg-highlight p-3 text-left text-sm font-bold break-words active:bg-carbon active:text-paper disabled:opacity-50"
+                className="live min-h-20 flex-1 rounded-card border border-line bg-highlight p-3 text-left text-sm font-bold break-words active:bg-carbon active:text-paper disabled:opacity-50"
               >
                 {sound.name}
               </button>

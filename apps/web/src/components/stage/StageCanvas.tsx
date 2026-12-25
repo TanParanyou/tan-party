@@ -40,7 +40,7 @@ export function StageCanvas(props: StageCanvasProps) {
   return (
     <div
       data-theme={event.theme}
-      className="on-dark @container relative flex aspect-video w-full flex-col overflow-hidden bg-stage text-paper"
+      className="live on-dark @container relative flex aspect-video w-full flex-col overflow-hidden bg-stage text-paper"
     >
       <div className="min-h-0 flex-1">
         {state.scene === "vote" ? (

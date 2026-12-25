@@ -1,319 +1,215 @@
 "use client";
 
-import {
-  eventDetailSchema,
-  importResultSchema,
-  issuedPinSchema,
-  MAX_IMPORT_ROWS,
-  staffRoleSchema,
-  type EventDetail,
-  type StaffRole,
-  type WallMode
-} from "@tan-party/contracts";
-import { ChartNoAxesColumn, Check, Copy, MonitorPlay, Shirt, SlidersHorizontal, UserCheck } from "lucide-react";
+import { staffRoleSchema, wonPrizeSchema } from "@tan-party/contracts";
+import { Check, Download, Minus } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { AppHeader } from "@/components/AppHeader";
-import { PhotoPicker } from "@/components/contest/PhotoPicker";
+import { useRef, type ReactNode } from "react";
+import { z } from "zod";
+import { CopyButton } from "@/components/admin/CopyButton";
+import { useEvent } from "@/components/admin/EventContext";
+import { PageHead } from "@/components/admin/PageHead";
+import { usePending } from "@/components/admin/usePending";
+import { useEntries } from "@/components/contest/Entries";
 import { CopyPanel } from "@/components/dashboard/CopyPanel";
-import { EventLogo } from "@/components/EventLogo";
-import { EventFields, readEventForm } from "@/components/EventFields";
+import { useCues } from "@/components/mc/useCues";
 import { QrCode } from "@/components/QrCode";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/Dialog";
-import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
-import { Segmented } from "@/components/ui/Field";
-import { toast } from "@/components/ui/Toast";
-import { api, useAction, useApi } from "@/lib/api";
-import { decodeCsv, parseGuests } from "@/lib/guest-csv";
-import { readXlsx } from "@/lib/xlsx";
+import { ErrorText, Panel } from "@/components/ui/Feedback";
+import { Stats } from "@/components/ui/Stats";
+import { Tag } from "@/components/ui/Tag";
+import { useAction, useApi } from "@/lib/api";
+import { formatDay } from "@/lib/event-status";
+import { download } from "@/lib/export";
 import { fill, useI18n } from "@/lib/i18n";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
+import { cn } from "@/lib/utils";
 
-export default function EventPage() {
-  const { t, loc } = useI18n();
-  const { eventId } = useParams<{ eventId: string }>();
-  const path = `/v1/events/${eventId}`;
-  const { data: event, error, refetch } = useApi(path, eventDetailSchema);
-  useLoginRedirect(error);
+const winnersSchema = z.array(wonPrizeSchema);
+/** Large enough to print on a poster. */
+const QR_PIXELS = 1024;
 
-  if (!event) {
-    return (
-      <>
-        <AppHeader />
-        <QueryGate error={error} onRetry={() => void refetch()} />
-      </>
-    );
-  }
+export default function OverviewPage() {
+  const { t, loc, locale } = useI18n();
+  const { event, path, room } = useEvent();
+  const pending = usePending(event.id);
+  const winners = useApi(`${path}/winners`, winnersSchema);
+  const won = winners.data?.filter(({ status }) => status === "WON");
   return (
-    <div data-theme={event.theme}>
-      <AppHeader title={loc(event.name)}>
-        <Link href="/dashboard" className={buttonClass()}>
-          {t.dashboard.title}
-        </Link>
-      </AppHeader>
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-        <nav className="flex flex-wrap gap-3">
-          <Link href={`/mc/${event.id}`} className={buttonClass("primary")}>
-            <SlidersHorizontal size={18} aria-hidden />
-            {t.event.openConsole}
-          </Link>
-          <Link href={`/stage/${event.id}`} target="_blank" className={buttonClass()}>
-            <MonitorPlay size={18} aria-hidden />
-            {t.event.openStage}
-          </Link>
-          <Link href={`/desk/${event.id}`} className={buttonClass()}>
-            <UserCheck size={18} aria-hidden />
-            {t.event.openDesk}
-          </Link>
-          <Link href={`/contest/${event.id}`} className={buttonClass()}>
-            <Shirt size={18} aria-hidden />
-            {t.contest.entries}
-          </Link>
-          <Link href={`/dashboard/${event.id}/summary`} className={buttonClass()}>
-            <ChartNoAxesColumn size={18} aria-hidden />
-            {t.summary.title}
-          </Link>
-        </nav>
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <div className="grid gap-6">
-            <CopyPanel event={event} path={path} />
-            <ImportPanel event={event} path={path} />
-          </div>
-          <div className="grid gap-6">
-            <SharePanel event={event} />
-            <StaffPanel event={event} path={path} />
-            <SettingsPanel event={event} path={path} />
-            <BrandingPanel event={event} path={path} />
-          </div>
+    <>
+      <PageHead
+        title={loc(event.name)}
+        hint={event.eventDate ? formatDay(event.eventDate, locale) : t.admin.noDate}
+      >
+        {event.isRehearsal ? <Tag tone="warn">{t.admin.rehearsal}</Tag> : null}
+      </PageHead>
+      <ErrorText error={winners.error ?? pending.error} />
+      <Stats
+        items={[
+          {
+            label: t.admin.checkedIn,
+            value: room.stats?.checkedIn ?? event.checkedInCount,
+            unit: fill(t.admin.ofPeople, { n: room.stats?.total ?? event.guestCount })
+          },
+          { label: t.admin.online, value: room.stats?.online ?? "-", unit: t.admin.devices },
+          { label: t.admin.pending, value: pending.isReady ? pending.items.length : "-", unit: t.admin.items },
+          {
+            label: t.summary.prizesGiven,
+            value: won?.filter(({ claimedAt }) => claimedAt).length ?? "-",
+            unit: fill(t.admin.ofPrizes, { n: won?.length ?? "-" })
+          }
+        ]}
+      />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <Readiness />
+        <div className="grid min-w-0 gap-5">
+          <GuestLink />
+          <CopyPanel event={event} path={path} />
         </div>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }
 
-function SharePanel({ event }: { event: EventDetail }) {
+function Readiness() {
+  const { t, locale } = useI18n();
+  const { event } = useEvent();
+  const { cues } = useCues(event.id);
+  const waiting = useEntries(event.id).data?.filter(({ status }) => status === "PENDING").length;
+  const base = `/dashboard/${event.id}`;
+  const theme = t.themes[event.theme];
+  const missingPins = staffRoleSchema.options.filter((role) => !event.staffRoles.includes(role));
+  const steps = cues.data?.length;
+  return (
+    <Panel title={t.admin.readiness}>
+      <ul className="divide-y divide-line">
+        <ReadyRow
+          ok={event.eventDate !== null}
+          title={t.admin.eventDate}
+          detail={
+            event.eventDate ? fill(t.admin.dateReady, { date: formatDay(event.eventDate, locale) }) : t.admin.dateMissing
+          }
+          href={`${base}/settings`}
+          action={event.eventDate ? t.admin.edit : t.admin.addDate}
+        />
+        <ReadyRow
+          ok={event.guestCount > 0 || event.openJoin}
+          title={t.event.guests}
+          detail={
+            event.guestCount > 0
+              ? fill(t.admin.guestsReady, { n: event.guestCount })
+              : event.openJoin
+                ? t.admin.guestsOpen
+                : t.admin.guestsMissing
+          }
+          href={`${base}/guests`}
+          action={event.guestCount > 0 ? t.admin.seeGuests : t.event.import}
+        />
+        <ReadyRow
+          ok={missingPins.length === 0}
+          title={t.event.staff}
+          detail={
+            missingPins.length === 0
+              ? t.admin.pinReady
+              : fill(t.admin.pinMissing, { roles: missingPins.map((role) => t.roles[role]).join(", ") })
+          }
+          href={`${base}/staff`}
+          action={missingPins.length === 0 ? t.admin.seePins : t.event.issuePin}
+        />
+        {/* Nothing is claimed about these two until their lists have loaded */}
+        {steps === undefined ? null : (
+          <ReadyRow
+            ok={steps > 0}
+            title={t.mc.show}
+            detail={steps > 0 ? fill(t.admin.showReady, { n: steps }) : t.admin.showMissing}
+            href={steps > 0 ? `${base}/monitor` : `/mc/${event.id}`}
+            action={steps > 0 ? t.admin.openMonitor : t.admin.arrangeShow}
+          />
+        )}
+        {waiting === undefined ? null : (
+          <ReadyRow
+            ok={waiting === 0}
+            title={t.admin.contest}
+            detail={waiting === 0 ? t.admin.contestReady : fill(t.admin.contestWaiting, { n: waiting })}
+            href={`${base}/contest`}
+            action={t.admin.reviewPhotos}
+          />
+        )}
+        <ReadyRow
+          ok={event.logoId !== null}
+          title={t.admin.brand}
+          detail={fill(event.logoId ? t.admin.brandReady : t.admin.brandNoLogo, { theme })}
+          href={`${base}/settings`}
+          action={t.admin.edit}
+        />
+      </ul>
+    </Panel>
+  );
+}
+
+function ReadyRow({
+  ok,
+  title,
+  detail,
+  href,
+  action
+}: {
+  ok: boolean;
+  title: string;
+  detail: ReactNode;
+  href: string;
+  action: string;
+}) {
   const { t } = useI18n();
+  const Icon = ok ? Check : Minus;
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+      <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full", ok ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn")}>
+        <Icon size={16} aria-hidden />
+        <span className="sr-only">{ok ? t.admin.ready : t.admin.notReady}</span>
+      </span>
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="font-semibold">{title}</p>
+        <p className="text-ink-muted">{detail}</p>
+      </div>
+      <Link href={href} className={buttonClass(ok ? "quiet" : "outline")}>
+        {action}
+      </Link>
+    </li>
+  );
+}
+
+function GuestLink() {
+  const { t } = useI18n();
+  const { event } = useEvent();
+  const box = useRef<HTMLDivElement>(null);
   const url = `${window.location.origin}/e/${event.code}`;
+  const save = useAction(async () => {
+    const svg = box.current?.querySelector("svg");
+    if (!svg) return;
+    const image = new Image(QR_PIXELS, QR_PIXELS);
+    image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = QR_PIXELS;
+    canvas.getContext("2d")?.drawImage(image, 0, 0, QR_PIXELS, QR_PIXELS);
+    const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+    if (!png) throw new Error("empty canvas");
+    download(`qr-${event.code}.png`, png);
+  });
   return (
     <Panel title={t.event.guestLink}>
-      <div className="flex flex-wrap items-center gap-4">
-        <QrCode value={url} label={t.stage.qrAlt} className="w-32 rounded-[10px] border border-carbon" />
-        <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
-          <p className="font-display text-3xl">{event.code}</p>
-          <p className="max-w-full text-sm break-all text-ink-muted">{url}</p>
-          <CopyButton text={url} />
-        </div>
+      <div ref={box} className="flex flex-col items-center gap-2 text-center">
+        <QrCode value={url} label={t.stage.qrAlt} className="w-40 rounded-lg border border-line" />
+        <p className="font-mono text-xl font-semibold">{event.code}</p>
+        <p className="max-w-full break-all text-ink-muted">{url}</p>
       </div>
-    </Panel>
-  );
-}
-
-function CopyButton({ text }: { text: string }) {
-  const { t } = useI18n();
-  return (
-    <Button onClick={() => void navigator.clipboard.writeText(text).then(() => toast(t.common.copied))}>
-      <Copy size={18} aria-hidden />
-      {t.common.copy}
-    </Button>
-  );
-}
-
-function ImportPanel({ event, path }: { event: EventDetail; path: string }) {
-  const { t } = useI18n();
-  const [text, setText] = useState("");
-  const { rows, skipped } = useMemo(() => parseGuests(text), [text]);
-  const tooMany = rows.length > MAX_IMPORT_ROWS;
-  const [unreadable, setUnreadable] = useState(false);
-  const importGuests = useAction(async () => {
-    const result = importResultSchema.parse(await api("POST", `${path}/guests/import`, { rows }));
-    setText("");
-    return result;
-  }, [path, `${path}/guests`]);
-
-  return (
-    <Panel
-      title={t.event.guests}
-      action={<span className="text-sm font-bold">{fill(t.event.guestCount, { n: event.guestCount })}</span>}
-    >
-      <p className="text-sm text-ink-muted">{t.event.importHint}</p>
-      <label className={buttonClass("outline", "relative cursor-pointer self-start focus-within:outline-2 focus-within:outline-offset-2")}>
-        {t.event.chooseFile}
-        <input
-          type="file"
-          accept=".xlsx,.csv,text/csv,text/plain"
-          className="absolute inset-0 cursor-pointer opacity-0"
-          onChange={async (change) => {
-            const file = change.target.files?.[0];
-            change.target.value = "";
-            if (!file) return;
-            setUnreadable(false);
-            try {
-              const buffer = await file.arrayBuffer();
-              setText(/\.xlsx$/i.test(file.name) ? await readXlsx(buffer) : decodeCsv(buffer));
-            } catch {
-              setUnreadable(true);
-            }
-          }}
-        />
-      </label>
-      {unreadable ? (
-        <p role="alert" className="text-sm font-bold">
-          {t.event.unreadable}
-        </p>
-      ) : null}
-      <label className="flex flex-col gap-1.5 text-sm font-bold">
-        {t.event.pasteLabel}
-        <textarea
-          value={text}
-          onChange={(change) => setText(change.target.value)}
-          rows={8}
-          className="w-full rounded-[18px] border border-carbon p-4 text-base font-medium"
-        />
-      </label>
-      {rows.length > 0 ? (
-        <p className="text-sm font-bold" role="status">
-          {tooMany
-            ? fill(t.event.tooMany, { max: MAX_IMPORT_ROWS })
-            : fill(t.event.preview, { n: rows.length })}
-        </p>
-      ) : null}
-      {skipped.length > 0 ? (
-        <p className="text-sm">{fill(t.event.skipped, { lines: skipped.slice(0, 10).join(", ") })}</p>
-      ) : null}
-      {importGuests.data && !text ? (
-        <p role="status" className="text-sm font-bold">
-          {fill(t.event.imported, { total: importGuests.data.total })}
-        </p>
-      ) : null}
-      <ErrorText error={importGuests.error} />
-      <Button
-        variant="accent"
-        disabled={rows.length === 0 || tooMany}
-        isLoading={importGuests.isPending}
-        onClick={() => importGuests.mutate(undefined)}
-      >
-        {t.event.import}
-      </Button>
-    </Panel>
-  );
-}
-
-function StaffPanel({ event, path }: { event: EventDetail; path: string }) {
-  const { t } = useI18n();
-  const [replacing, setReplacing] = useState<StaffRole | null>(null);
-  const issue = useAction(
-    async (role: StaffRole) => {
-      const pin = issuedPinSchema.parse(await api("POST", `${path}/pins/${role}`, {}));
-      setReplacing(null);
-      return pin;
-    },
-    [path]
-  );
-  const url = `${window.location.origin}/staff/${event.code}`;
-  return (
-    <Panel title={t.event.staff} action={<CopyButton text={url} />}>
-      <p className="text-sm break-words text-ink-muted">{fill(t.event.staffHint, { url })}</p>
-      <ul className="flex flex-col divide-y divide-carbon/20">
-        {staffRoleSchema.options.map((role) => {
-          const active = event.staffRoles.includes(role);
-          return (
-            <li key={role} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div>
-                <p className="font-bold">{t.roles[role]}</p>
-                {issue.data?.role === role ? (
-                  <p role="status">
-                    <span className="block font-display text-3xl tracking-[0.12em]">{issue.data.pin}</span>
-                    <span className="text-sm">{t.event.pinOnce}</span>
-                  </p>
-                ) : (
-                  <p className="text-sm text-ink-muted">{active ? t.event.pinActive : t.event.pinNone}</p>
-                )}
-              </div>
-              <Button
-                disabled={issue.isPending}
-                onClick={() => (active ? setReplacing(role) : issue.mutate(role))}
-              >
-                {active ? t.event.replacePin : t.event.issuePin}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-      {replacing ? (
-        <ConfirmDialog
-          title={fill(t.event.replaceTitle, { role: t.roles[replacing] })}
-          body={t.event.replaceBody}
-          confirmLabel={t.event.replacePin}
-          isLoading={issue.isPending}
-          error={issue.error}
-          onConfirm={() => issue.mutate(replacing)}
-          onClose={() => setReplacing(null)}
-        />
-      ) : (
-        <ErrorText error={issue.error} />
-      )}
-    </Panel>
-  );
-}
-
-function SettingsPanel({ event, path }: { event: EventDetail; path: string }) {
-  const { t } = useI18n();
-  const save = useAction((form: FormData) => api("PATCH", path, readEventForm(form)), [path, "/v1/events"]);
-  return (
-    <Panel title={t.event.settings}>
-      <form
-        onSubmit={(submit) => {
-          submit.preventDefault();
-          save.mutate(new FormData(submit.currentTarget));
-        }}
-        className="flex flex-col gap-4"
-      >
-        <EventFields event={event} />
-        <ErrorText error={save.error} />
-        <Button type="submit" isLoading={save.isPending}>
-          {save.isSuccess ? <Check size={18} aria-hidden /> : null}
-          {save.isSuccess ? t.event.saved : t.common.save}
+      <div className="flex flex-wrap justify-center gap-2">
+        <CopyButton text={url} label={t.admin.copyLink} />
+        <Button isLoading={save.isPending} onClick={() => save.mutate(undefined)}>
+          {save.isPending ? null : <Download size={18} aria-hidden />}
+          {t.admin.downloadQr}
         </Button>
-      </form>
-    </Panel>
-  );
-}
-
-function BrandingPanel({ event, path }: { event: EventDetail; path: string }) {
-  const { t } = useI18n();
-  const [photo, setPhoto] = useState<Blob | null>(null);
-  const upload = useAction(async (blob: Blob) => {
-    await api("PUT", `${path}/logo`, blob);
-    setPhoto(null);
-  }, [path]);
-  const remove = useAction(() => api("DELETE", `${path}/logo`), [path]);
-  const wall = useAction((wallMode: WallMode) => api("PATCH", path, { wallMode }), [path]);
-  return (
-    <Panel title={t.event.branding}>
-      <EventLogo event={event} className="max-h-24 self-start object-contain" />
-      <PhotoPicker photo={photo} onPick={setPhoto} type="image/png" />
-      <div className="flex flex-wrap gap-2">
-        {photo ? (
-          <Button variant="accent" isLoading={upload.isPending} onClick={() => upload.mutate(photo)}>
-            {t.event.saveLogo}
-          </Button>
-        ) : null}
-        {event.logoId ? (
-          <Button isLoading={remove.isPending} onClick={() => remove.mutate(undefined)}>
-            {t.event.removeLogo}
-          </Button>
-        ) : null}
       </div>
-      <p className="text-sm font-bold">{t.event.wallMode}</p>
-      <Segmented
-        label={t.event.wallMode}
-        value={event.wallMode}
-        onChange={(mode) => wall.mutate(mode)}
-        options={(["PRE_APPROVE", "INSTANT"] as const).map((value) => ({ value, label: t.event[value] }))}
-      />
-      <ErrorText error={upload.error ?? remove.error ?? wall.error} />
+      <ErrorText error={save.error} />
     </Panel>
   );
 }

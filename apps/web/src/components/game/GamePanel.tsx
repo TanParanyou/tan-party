@@ -45,7 +45,7 @@ export function GamePanel({
     <Panel title={t.game.title}>
       <ErrorText error={run.error} />
       {game ? (
-        <div className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
+        <div className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4">
           <p role="status" className="font-bold">
             {fill(t.game.running, { name: t.game[game.kind] })}
           </p>
@@ -225,7 +225,7 @@ function QuizList({ eventId, busy, run }: StartProps & { eventId: string }) {
       ) : (
         <ul className="flex flex-col gap-2">
           {questions.data.map((q) => (
-            <li key={q.id} className="flex items-center gap-2 rounded-[18px] border border-carbon p-3">
+            <li key={q.id} className="flex items-center gap-2 rounded-card border border-line p-3">
               <div className="min-w-0 flex-1">
                 <p className="font-bold break-words">{q.question}</p>
                 <p className="text-sm">{q.options[q.correct]}</p>

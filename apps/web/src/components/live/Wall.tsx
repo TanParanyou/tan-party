@@ -61,7 +61,7 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
           submit.preventDefault();
           send.mutate(undefined);
         }}
-        className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4"
+        className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4"
       >
         <label className="flex flex-col gap-1.5 font-bold">
           {t.wall.message}
@@ -71,7 +71,7 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
             rows={2}
             placeholder={t.wall.invite}
             onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-[18px] border border-carbon bg-paper p-4 text-base font-medium"
+            className="w-full rounded-card border border-line bg-paper p-4 text-base font-medium"
           />
         </label>
         <PhotoPicker photo={photo} onPick={setPhoto} />
@@ -86,7 +86,7 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
       ) : (
         <ul className="flex flex-col gap-3">
           {posts.data.map((post) => (
-            <li key={post.id} className="overflow-hidden rounded-[18px] border border-carbon">
+            <li key={post.id} className="overflow-hidden rounded-card border border-line">
               <PostCard eventId={eventId} post={post} />
             </li>
           ))}
@@ -133,7 +133,7 @@ export function WallPanel({ eventId, hidden }: { eventId: string; hidden: boolea
           {[...posts.data]
             .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"))
             .map((post) => (
-              <li key={post.id} className="flex flex-col overflow-hidden rounded-[18px] border border-carbon">
+              <li key={post.id} className="flex flex-col overflow-hidden rounded-card border border-line">
                 <PostCard eventId={eventId} post={post} />
                 <div className="mt-auto flex flex-wrap items-center gap-2 p-2">
                   <span className="w-full text-sm">{t.wall[post.status]}</span>

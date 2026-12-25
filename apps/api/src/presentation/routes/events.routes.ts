@@ -189,10 +189,13 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   })
   .put("/:eventId/guests/:guestId/checkin", desk, async (c) => {
     const { checkedIn } = await readBody(c, setCheckinSchema);
-    const found = await c
-      .get("container")
-      .guests.setCheckin(c.get("event").id, c.req.param("guestId"), checkedIn);
-    if (!found) throw guestNotFound();
+    const { guests, room } = c.get("container");
+    const eventId = c.get("event").id;
+    if (!(await guests.setCheckin(eventId, c.req.param("guestId"), checkedIn))) throw guestNotFound();
+    if (checkedIn) {
+      const guest = await guests.findById(eventId, c.req.param("guestId"));
+      await room.log(eventId, { kind: "checkin", text: guest?.name ?? "", actor: c.get("actor").label });
+    }
     await publishCounts(c);
     return c.json({ ok: true });
   })

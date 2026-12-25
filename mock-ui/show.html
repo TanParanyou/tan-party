@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TAN PARTY: Show control mock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Nunito:wght@500;600;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --ink:#000; --deep:#090909; --charcoal:#525252; --muted:#737373; --bg:#fff; --rail:#fafafa; --hover:#f2f2f2; --line:#e5e5e5; --line-strong:#d4d4d4;
+  --ok:#065f46; --ok-bg:#dff7e2; --warn:#92400e; --warn-bg:#fff2d5; --bad:#b91c1c; --bad-bg:#fdecec; --focus:#3b82f6; --live:#27c93f;
+  --full:9999px; --card:12px; --ctl:36px; --field:40px;
+  --mono:ui-monospace,SFMono-Regular,"JetBrains Mono",Menlo,"Noto Sans Thai",monospace; --round:"SF Pro Rounded",ui-rounded,"Nunito","Noto Sans Thai",sans-serif;
+  color-scheme:light;
+}
+:root.dark{--ink:#fff;--deep:#e5e5e5;--charcoal:#d4d4d4;--muted:#a3a3a3;--bg:#0a0a0a;--rail:#171717;--hover:#222;--line:#262626;--line-strong:#404040;--ok:#6ee7b7;--ok-bg:#0d2c1b;--warn:#fcd34d;--warn-bg:#332407;--bad:#fca5a5;--bad-bg:#3a1414;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.55 ui-sans-serif,system-ui,-apple-system,"Inter","Noto Sans Thai",sans-serif;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:var(--ink);color:var(--bg)}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0} ul{list-style:none}
+h1,h2,h3{font-family:var(--round);font-weight:600} h1{font-size:24px;line-height:1.33} h2{font-size:18px;line-height:1.4} h3{font-size:15px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums} 
+button,input,select,textarea{font:inherit;color:inherit} button{cursor:pointer} a{color:inherit;text-decoration:none}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.muted{color:var(--muted)} .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.link{color:var(--ink);font-weight:500;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px} .link:hover{text-decoration-color:currentColor}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ctl);padding:0 18px;border:1px solid var(--line-strong);border-radius:var(--full);background:var(--bg);font-weight:500;white-space:nowrap;transition:background-color .15s}
+.btn:hover{background:var(--hover)} .btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--bg)} .btn.primary:hover:not(:disabled){background:var(--charcoal)}
+.btn.danger{background:var(--bad);border-color:var(--bad);color:#fff} .btn.quiet{border-color:transparent;background:transparent} .btn.quiet:hover{background:var(--hover)}
+.btn.icon{width:var(--ctl);padding:0}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:1px 10px;border-radius:var(--full);font-size:12px;line-height:20px;font-weight:500;white-space:nowrap;border:1px solid var(--line);background:var(--rail);color:var(--ink)}
+.tag:is(.ok,.warn,.bad){border-color:transparent} .tag.ok{background:var(--ok-bg);color:var(--ok)} .tag.warn{background:var(--warn-bg);color:var(--warn)} .tag.bad{background:var(--bad-bg);color:var(--bad)}
+.new{border:1px dashed var(--line-strong);border-radius:var(--full);padding:0 7px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap}
+
+/* shell */
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100dvh}
+.app.home{grid-template-columns:minmax(0,1fr)} .app.home .rail{display:none}
+.rail{background:var(--rail);border-right:1px solid var(--line);padding:14px 12px;display:flex;flex-direction:column;gap:14px;position:sticky;top:0;height:100dvh}
+.brand{font:700 21px/1 "Antonio",sans-serif;padding:6px 8px}
+.switch{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 16px;border:1px solid var(--line-strong);border-radius:var(--full);background:var(--bg)} .switch b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.switch:hover{background:var(--hover)} .switch span{flex:1;min-width:0} .switch b{display:block;font-weight:600;line-height:1.4} .switch small{font-size:13px;color:var(--muted)}
+.nav a{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 14px;border-radius:var(--full);font-weight:500;color:var(--muted)}
+.nav a:hover{background:var(--hover)} .nav a:hover{color:var(--ink)} .nav a[aria-current]{background:var(--ink);color:var(--bg)} .nav .tag{margin-left:auto}
+.nav li+li{margin-top:2px} .foot{margin-top:auto;border-top:1px solid var(--line);padding-top:10px}
+.top{display:flex;align-items:center;gap:8px;min-height:60px;padding:10px 32px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.crumb{display:flex;align-items:center;gap:8px;min-width:0;margin-right:auto} .crumb span:last-child{font-weight:600}
+main{padding:28px 32px 72px;max-width:1240px} .home main,.home .top{padding-inline:max(32px,calc((100vw - 1180px)/2))} .home main{max-width:none}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:20px} .head>div{margin-right:auto} .head p{color:var(--muted);max-width:68ch}
+
+/* overview */
+.stats{display:flex;border:1px solid var(--line);border-radius:var(--card);margin-bottom:32px}
+.stats>div{flex:1;padding:14px 20px;min-width:0} .stats>div+div{border-left:1px solid var(--line)}
+.stats dt{color:var(--muted)} .stats dd{font:600 20px/1.4 var(--mono)} .stats dd small{font:400 14px/1.4 ui-sans-serif,system-ui,"Noto Sans Thai",sans-serif;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:48px;align-items:start}
+.rows{border-top:1px solid var(--line);margin-top:10px} .rows>li{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 0;border-bottom:1px solid var(--line)}
+.rows>li>div{flex:1;min-width:0} .rows b{font-weight:500} .rows p{color:var(--muted);font-size:13px}
+.st{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--ok-bg);color:var(--ok)} .st svg{width:14px;height:14px;stroke-width:2.6} .st.warn{background:var(--warn-bg);color:var(--warn)}
+.share{margin-top:10px;border-top:1px solid var(--line);padding-top:16px} .share .qr{width:148px;display:block} .share .qr{background:#fff;padding:10px;border:1px solid var(--line);border-radius:var(--card);width:168px} .share .qr svg{display:block} .share .code{font:600 24px/1.5 var(--mono);letter-spacing:.06em;margin-top:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+/* tables */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.search{position:relative;flex:0 1 320px} .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--muted)} .search input[type=search]:not(#x){padding-left:38px}
+input:not([type=checkbox],[type=radio],[type=file]),select,textarea{width:100%;min-height:var(--field);padding:6px 16px;border:1px solid var(--line-strong);border-radius:var(--full);background:var(--bg)}
+textarea{border-radius:var(--card);padding:12px 16px} input::placeholder,textarea::placeholder{color:var(--muted)} .bar select{width:auto}
+.tabs{display:flex;gap:2px;background:var(--rail);border:1px solid var(--line);border-radius:var(--full);padding:3px} .tabs button{border:0;background:none;border-radius:var(--full);min-height:calc(var(--field) - 8px);padding:0 14px;font-weight:500;color:var(--ink);white-space:nowrap} .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tbl{border:1px solid var(--line);border-radius:var(--card);overflow:hidden} table{width:100%;border-collapse:collapse;text-align:left}
+th{font-weight:500;font-size:12px;color:var(--ink);background:var(--rail);padding:10px 16px;white-space:nowrap} td{padding:8px 16px;border-top:1px solid var(--line);height:52px} tbody tr:hover{background:var(--rail)} td:last-child,th:last-child{text-align:right} td .name{font-weight:500}
+.pager{display:flex;align-items:center;gap:8px;padding-top:12px;color:var(--muted)} .pager span{margin-right:auto}
+.empty{padding:48px 20px;text-align:center;color:var(--muted)} .empty b{display:block;color:var(--ink);font-weight:600} .empty .btn{margin-top:14px;color:var(--ink)}
+
+/* contest */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:20px} .grid figure{border:1px solid var(--line);border-radius:var(--card);overflow:hidden;display:flex;flex-direction:column}
+.ph{aspect-ratio:1;background:var(--rail);display:grid;place-items:center;color:var(--muted)} .ph svg{width:52px;height:52px;stroke-width:1.2} figcaption{padding:12px;display:grid;gap:8px;justify-items:start} figcaption b{font-weight:600} figcaption .acts{margin:2px 0 0}
+
+/* forms */
+.set{display:grid;grid-template-columns:260px minmax(0,520px);gap:12px 48px;padding:26px 0;border-top:1px solid var(--line)} .set:first-of-type{border:0;padding-top:4px} .set>div:first-child p{color:var(--muted);margin-top:4px}
+.f{display:grid;gap:18px;align-content:start} .f label{display:grid;gap:6px;font-weight:500} .f label>*{font-weight:400} .f .check{display:flex;gap:10px;align-items:flex-start;font-weight:500} .check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ink);flex:none} .check span{font-weight:500} .check small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:10px;border:0;padding:0;margin:0} .themes legend{font-weight:500;padding:0;margin-bottom:6px} .f .themes label{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border:1px solid var(--line-strong);border-radius:var(--full);cursor:pointer;font-weight:500} .themes label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)} .themes input{accent-color:var(--ink);margin:0} .sw{display:flex;margin-left:auto} .sw i{width:16px;height:16px;border:1px solid rgb(0 0 0/.18);margin-left:-1px} .sw i:first-child{border-radius:4px 0 0 4px} .sw i:last-child{border-radius:0 4px 4px 0}
+.save{position:sticky;bottom:48px;display:flex;align-items:center;gap:8px;padding:8px 8px 8px 20px;background:#171717;color:#fff;border:1px solid var(--line-strong);border-radius:var(--full);margin-top:16px} .save[hidden]{display:none} .save span{margin-right:auto} .save .btn{background:#fff;color:#000;border-color:#fff} .save .btn.quiet{background:transparent;color:#fff;border-color:transparent} .save .btn.quiet:hover{background:#333}
+.logo{display:inline-grid;place-items:center;width:148px;height:60px;background:#ec472b;color:#fff;font-weight:700;font-size:26px}
+.pin{font:600 24px/1.4 var(--mono);letter-spacing:.14em}
+
+
+/* status bar + mobile tabs */
+.app>div:last-of-type{display:flex;flex-direction:column;min-width:0} #main{flex:1;width:100%}
+.status{position:sticky;bottom:0;z-index:5;display:flex;align-items:center;gap:14px;min-height:32px;padding:0 32px;border-top:1px solid var(--line);background:var(--rail);font:500 12px/1.4 var(--mono);color:var(--charcoal)} .status .end{margin-left:auto}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--live);margin-right:7px} .dot.off{background:#ff5f56} .home .status,.mtabs{display:none}
+/* monitor */
+.dark .stage{outline:1px solid var(--line-strong)} .tabs,#m-qtabs{scrollbar-width:none}
+.mon{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start} .mon>div{display:grid;gap:20px;min-width:0}
+.card{border:1px solid var(--line);border-radius:var(--card);min-width:0} .card>header{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px 16px;min-height:60px} .card>header h2{margin-right:auto;font-size:16px} .card>.in{padding:0 16px 16px}
+.stage{container-type:inline-size;background:#0b0b0b;color:#fff;aspect-ratio:16/9;border-radius:8px;overflow:hidden;display:flex;position:relative} .stage>div{flex:1;min-width:0;padding:5cqw;display:flex;flex-direction:column;justify-content:center;gap:2cqw} .stage strong{font:700 6cqw/1.2 "Antonio","Noto Sans Thai",sans-serif} .stage p{font-size:3cqw;line-height:1.4;color:rgb(255 255 255/.78)} .stage .q{flex:none;width:27cqw;align-self:center;background:#fff;padding:2cqw;border-radius:2cqw;margin-right:5cqw} .stage .q svg{display:block}
+.opt{display:grid;grid-template-columns:1fr 1fr;gap:1.6cqw} .opt span{background:#ffd731;color:#000;padding:1.6cqw 2.4cqw;border-radius:1.4cqw;font-size:2.7cqw;font-weight:600} .opt span:nth-child(2){background:#55db9c} .opt span:nth-child(3){background:#e9ccff} .opt span:nth-child(4){background:#4da2ff}
+.stage .hid{position:absolute;inset:auto 3cqw 3cqw auto;flex:none;padding:1cqw 2cqw;background:#ff5f56;color:#000;border-radius:99px;font-size:2.4cqw;font-weight:600;display:block}
+.scenes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:12px} .scenes button{display:grid;justify-items:center;gap:4px;padding:9px 2px;border:1px solid var(--line);border-radius:var(--card);background:var(--bg);font-size:13px;font-weight:500;min-height:60px} .scenes button:hover{background:var(--hover)} .scenes [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.now{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)} .now>div{flex:1 1 200px;min-width:0} .now b{font-weight:600} .now p{color:var(--muted);font-size:13px}
+.quick{display:flex;flex-wrap:wrap;gap:8px}
+.alert{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px 10px 18px;border-radius:var(--card);background:var(--bad-bg);color:var(--bad);font-weight:500;margin-bottom:20px} .alert[hidden]{display:none} .alert span{margin-right:auto}
+.cue li{display:flex;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)} .cue li:first-child{border-top:0} .cue .n{width:26px;height:26px;border-radius:50%;border:1px solid var(--line-strong);display:grid;place-items:center;font:500 12px/1 var(--mono);flex:none} .cue .t{flex:1;min-width:0} .cue .done{color:var(--muted)} .cue .cur .n{background:var(--ink);color:var(--bg);border-color:var(--ink)} .cue .cur .t{font-weight:600} .cue svg{width:14px;height:14px}
+.queue li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)} .queue .t{flex:1 1 170px;min-width:0} .queue .t p{color:var(--muted);font-size:13px;overflow-wrap:anywhere} .queue b{font-weight:500} .queue .acts{margin:0;flex-wrap:nowrap}
+.meter{height:10px;border-radius:99px;background:var(--hover);overflow:hidden} .meter i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .3s}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:20px} .split h3{margin-bottom:10px} .bars{display:grid;gap:9px} .bars>div{display:grid;grid-template-columns:86px 1fr 44px;gap:10px;align-items:center;font-size:13px} .bars .meter{height:8px} .bars .mono{text-align:right}
+.hist{display:flex;align-items:flex-end;gap:6px;height:112px} .hist div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:4px;text-align:center;font:500 11px/1.2 var(--mono);color:var(--muted)} .hist i{display:block;background:var(--ink);border-radius:4px 4px 0 0;min-height:2px}
+.term{overflow:hidden} .term>header{background:var(--rail);border-bottom:1px solid var(--line);min-height:44px;padding:8px 16px} .term>header h2{font:600 13px/1.4 var(--mono);margin-left:4px} .term header i{width:12px;height:12px;border-radius:50%} .term ol{list-style:none;margin:0;padding:12px 16px;font:400 13px/1.8 var(--mono);height:204px;overflow-y:auto} .term li{display:flex;gap:12px} .term time{color:var(--muted)}
+.stats.five>div{padding:12px 16px}
+
+/* overlays */
+dialog{border:1px solid var(--line-strong);background:var(--bg);border-radius:var(--card);padding:0;width:min(520px,calc(100vw - 32px));max-height:90dvh;color:inherit} dialog[open]{display:flex;flex-direction:column;overflow:hidden} dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog header,dialog footer{flex:none;display:flex;align-items:center;gap:8px;padding:14px 20px} dialog header{border-bottom:1px solid var(--line)} dialog header h2{margin-right:auto} dialog footer{border-top:1px solid var(--line);justify-content:flex-end} dialog .body{min-height:0;flex:1;overflow-y:auto;padding:20px}
+[popover]{margin:0;inset:auto;border:1px solid var(--line-strong);border-radius:var(--card);padding:6px;background:var(--bg);min-width:216px;color:inherit}
+.menu button,.menu a{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--ctl);padding:0 14px;border:0;border-radius:var(--full);background:none;text-align:left;font-weight:500} .menu :is(button,a):hover{background:var(--hover)}
+#toast{position:fixed;inset:auto auto 24px 50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 20px;border-radius:var(--full);font-weight:500;min-width:0;border:0;max-width:calc(100vw - 32px)}
+.shade{display:none} html:has(dialog[open]){overflow:hidden}
+
+@media(max-width:1180px){.mon{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1080px){.cols{grid-template-columns:1fr;gap:36px}.set{grid-template-columns:minmax(0,520px)}}
+@media(max-width:860px){
+  :root{--ctl:44px;--field:44px} .app{grid-template-columns:minmax(0,1fr)} .status{display:none!important} .app:not(.home) .mtabs{position:sticky;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)} .mtabs>*{display:grid;justify-items:center;align-content:center;gap:2px;min-height:60px;border:0;background:none;font-size:12px;font-weight:500;color:var(--muted);padding:0 2px;text-align:center} .mtabs [aria-current]{color:var(--ink);font-weight:700} .mtabs [aria-current] svg{stroke-width:2.6}
+  .scenes{grid-template-columns:repeat(4,minmax(0,1fr))} .split{grid-template-columns:1fr} .stats.five>div:first-child{grid-column:1/-1} .stats.five>div:nth-child(2){border-left:0} .stats.five>div:nth-child(n+2){border-top:1px solid var(--line)} .stats.five>div:nth-child(3),.stats.five>div:nth-child(5){border-left:1px solid var(--line)} .stats.five>div:nth-child(4){border-left:0} .save{bottom:76px}
+  .rail{position:fixed;inset:0 auto 0 0;width:min(290px,86vw);z-index:20;transform:translateX(-101%);visibility:hidden;transition:transform .2s cubic-bezier(.2,.8,.2,1),visibility .2s} .nav a{min-height:44px}
+  .open .rail{transform:none;visibility:visible} .open .shade{display:block;position:fixed;inset:0;background:rgb(15 18 24/.45);z-index:15;border:0}
+  .top,.home .top{padding:8px 16px} main,.home main{padding:20px 16px 64px} .crumb a,.crumb i{display:none} .top .txt{display:none} .top .btn:not(.keep){width:44px;padding:0}
+  input:not([type=checkbox],[type=radio]),select,textarea{font-size:16px!important}
+  .stats{display:grid;grid-template-columns:1fr 1fr} .stats>div{padding:12px 14px} .stats>div:nth-child(3){border-left:0} .stats>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .search{flex:1 1 100%} .tabs{flex:1 1 100%;overflow-x:auto} .tabs button{flex:1}
+  thead{display:none} table,tbody{display:block} tr{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;position:relative;min-height:68px;padding:12px 140px 12px 14px;border-top:1px solid var(--line)} tr:first-child{border-top:0} td{display:block;height:auto;border:0;padding:0;text-align:left!important} td:first-child{flex-basis:100%} td[data-l]::before{content:attr(data-l) " ";color:var(--muted)} td:last-child{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
+  .grid{grid-template-columns:1fr 1fr;gap:12px} .themes{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<style>
+[hidden]{display:none!important}ol{list-style:none;margin:0;padding:0}
+.views>section{display:none}.views>section.on{display:block}
+.console{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:20px;align-items:start}.console>div{display:grid;gap:20px;min-width:0}
+.screens{display:grid;grid-template-columns:1fr 1fr;gap:12px}.screens h3{font-size:13px;margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.pv{container-type:inline-size;aspect-ratio:16/9;border-radius:8px;overflow:hidden;position:relative;background:#000;color:#fff}
+.pv *{position:absolute;margin:0}
+.pv .bg{inset:0}.pv .dim{inset:0;background:#000}
+.bg-none{background:#0b0b0b}.bg-gala{background:radial-gradient(circle at 25% 20%,#7a5b12,#140f05 65%)}.bg-neon{background:linear-gradient(120deg,#12104a,#7b1fa2,#0d47a1,#12104a);background-size:300% 300%;animation:drift 9s linear infinite}.bg-conf{background:radial-gradient(circle at 20% 30%,#ec472b 0 2%,transparent 2.4%),radial-gradient(circle at 70% 60%,#55db9c 0 2%,transparent 2.4%),radial-gradient(circle at 45% 80%,#ffd731 0 2%,transparent 2.4%),#1a1030;background-size:23% 31%,31% 27%,27% 37%,auto;animation:fall 7s linear infinite}.bg-photo{background:linear-gradient(#27496d 0 55%,#0f2027 55%)}
+@keyframes drift{to{background-position:300% 0}}@keyframes fall{to{background-position:0 310%,0 270%,0 370%,0 0}}
+.pv .c{inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;text-align:center;padding:6cqw}.pv .c *{position:static}
+.pv .c b{font:700 8cqw/1.2 "Antonio","Noto Sans Thai",sans-serif}.pv .c span{font-size:3.6cqw;opacity:.85}.pv .c i{font:700 17cqw/1 var(--mono);font-style:normal}
+.pv .l3{left:5cqw;bottom:8cqw;background:#fff;color:#000;border-radius:99px;padding:1.6cqw 4cqw;font-size:3.6cqw;font-weight:700}
+.pv .tick{left:0;right:0;bottom:0;background:#ffd731;color:#000;padding:1.2cqw 3cqw;font-size:3cqw;font-weight:600;white-space:nowrap;overflow:hidden}
+.pv .cover{inset:0;background:#000;display:grid;place-items:center;font:700 9cqw "Antonio",sans-serif}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pads button{min-height:64px;border:1px solid var(--line-strong);border-radius:var(--card);background:var(--bg);font-weight:600;padding:4px}.pads button:active{background:var(--ink);color:var(--bg)}
+.fader{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;min-height:36px}.fader input{width:100%;accent-color:var(--ink)}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}.lib figure{border:1px solid var(--line);border-radius:var(--card);overflow:hidden}.lib .thumb{aspect-ratio:16/9;display:grid;place-items:center;color:#fff;background-color:#222}
+.in-pad{padding:0 16px 16px;display:grid;gap:12px}
+.rows>li .acts{margin:0;flex-wrap:nowrap}
+.go{min-height:64px;font-size:18px;font-weight:700;width:100%}
+@media(max-width:1180px){.console{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.screens{grid-template-columns:1fr}.pads{grid-template-columns:repeat(2,1fr)}.rows>li{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.pv .bg{animation:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside class="rail">
+  <div class="brand">TAN PARTY</div>
+  <ul class="nav" id="nav"></ul>
+  <div class="foot"><button class="btn" id="dark" style="width:100%">สลับโหมดมืด</button></div>
+</aside>
+<div>
+<header class="top"><div class="crumb"><span id="crumb"></span></div><span class="tag warn">ภาพจำลอง ข้อมูลสมมติ</span><button class="btn" id="burger" hidden>เมนู</button></header>
+<main id="main"><div class="views">
+
+<section id="live">
+  <div class="head"><div><h1>ห้องควบคุมสด</h1><p>ตั้งภาพถัดไปในช่อง “เตรียมไว้” ให้เรียบร้อย แล้วกด “ขึ้นจอ” แขกจะไม่เห็นตอนกำลังตั้งค่า</p></div>
+    <button class="btn" data-cover="logo">จอพักโลโก้</button><button class="btn" data-cover="black">จอดำ</button><button class="btn danger" id="kill">ดับทุกเสียง</button></div>
+  <div class="console">
+    <div>
+      <article class="card"><div class="in" style="padding-top:16px">
+        <div class="screens">
+          <div><h3>เตรียมไว้</h3><div class="pv" id="preview"></div></div>
+          <div><h3><span class="dot"></span>บนจอตอนนี้</h3><div class="pv" id="program"></div></div>
+        </div>
+        <div class="bar" style="margin:12px 0 0"><button class="btn primary go" id="take">ขึ้นจอ (Space)</button></div>
+      </div></article>
+      <article class="card"><header><h2>สิ่งที่จะขึ้นจอ</h2></header><div class="in-pad">
+        <div><h3>ฉาก</h3><div class="chips" id="c-scene"></div></div>
+        <div><h3>พื้นหลัง</h3><div class="chips" id="c-bg"></div></div>
+        <label class="fader">ความมืดทับ<input type="range" id="dim" min="0" max="80" value="30"><span class="mono" id="dim-v"></span></label>
+        <label class="fader">เวลา fade<input type="range" id="fade" min="0" max="20" value="5"><span class="mono" id="fade-v"></span></label>
+        <div><h3>แถบชื่อผู้พูด</h3><input id="l3" placeholder="เช่น คุณสมชาย กรรมการผู้จัดการ"></div>
+        <div><h3>ข้อความวิ่งด่วน</h3><input id="tick" placeholder="เช่น รถบัสกลับออกเวลา 22:30"></div>
+      </div></article>
+    </div>
+    <div>
+      <article class="card"><header><h2>คิวโชว์</h2><span class="tag mono" id="clock"></span></header><div class="in-pad">
+        <ol class="cue" id="cue-mini"></ol>
+        <div class="acts" style="margin:0"><button class="btn" id="prev">ย้อน</button><button class="btn primary" id="next">ยิงคิวถัดไป (Enter)</button></div>
+      </div></article>
+      <article class="card"><header><h2>เสียง</h2><span class="tag" id="playing">เงียบ</span></header><div class="in-pad">
+        <select id="track" aria-label="เพลงพื้นหลัง"><option value="">ไม่มีเพลงพื้นหลัง</option><option>เพลย์ลิสต์ ต้อนรับ (6 เพลง)</option><option>เพลย์ลิสต์ ทานอาหาร (9 เพลง)</option><option>ลุ้นรางวัล</option><option>เพลงเดินขึ้นเวที</option></select>
+        <label class="fader">เพลงพื้นหลัง<input type="range" id="v-bgm" min="0" max="100" value="50"><span class="mono"></span></label>
+        <label class="fader">เอฟเฟกต์<input type="range" min="0" max="100" value="80"><span class="mono"></span></label>
+        <label class="fader">เสียงวิดีโอ<input type="range" min="0" max="100" value="90"><span class="mono"></span></label>
+        <button class="btn" id="duck" aria-pressed="false">MC กำลังพูด: หรี่เพลง (M)</button>
+        <div class="pads" id="pads"></div>
+      </div></article>
+    </div>
+  </div>
+</section>
+
+<section id="media">
+  <div class="head"><div><h1>คลังสื่อ</h1><p>ภาพ วิดีโอ และเพลงทั้งหมดของงาน ใช้พื้นที่ 1.2 GB จาก 10 GB</p></div><button class="btn" data-dlg="link">เพิ่มจากลิงก์</button><button class="btn primary" data-fake="เลือกไฟล์ภาพ วิดีโอ MP4 (ไม่เกิน 100 MB) หรือเสียง">อัปโหลดไฟล์</button></div>
+  <div class="tabs" id="lib-tabs" style="margin-bottom:14px;width:fit-content;max-width:100%"></div>
+  <div class="lib" id="lib"></div>
+</section>
+
+<section id="sounds">
+  <div class="head"><div><h1>ค้นเสียง</h1><p>ค้นจากคลังเสียงเปิด (CC0 ใช้ได้โดยไม่ต้องให้เครดิต) กดฟังก่อน แล้วเพิ่มเข้าคลังของงาน</p></div></div>
+  <div class="bar"><input id="q" placeholder="พิมพ์ภาษาอังกฤษ เช่น applause" style="max-width:340px"></div>
+  <div class="chips" id="s-cat" style="margin-bottom:6px"></div>
+  <ul class="rows" id="results"></ul>
+</section>
+
+<section id="cues">
+  <div class="head"><div><h1>ลำดับงาน</h1><p>หนึ่งคิวตั้งฉาก พื้นหลัง เพลง และเสียงไว้ด้วยกัน วันงานกดปุ่มเดียว</p></div><button class="btn primary" data-dlg="cue">เพิ่มคิว</button></div>
+  <ul class="rows" id="cue-full"></ul>
+</section>
+
+<section id="ceremony">
+  <div class="head"><div><h1>ช่วงพิธีการ</h1><p>กด “เตรียมขึ้นจอ” จะไปรอในช่องเตรียมไว้ของห้องควบคุมสด</p></div></div>
+  <ul class="rows" id="cer"></ul>
+</section>
+
+<section id="check">
+  <div class="head"><div><h1>ตรวจก่อนเริ่มงาน</h1><p>เช็กบนเครื่องจอใหญ่จริงก่อนแขกเข้า</p></div><button class="btn primary" id="run">ตรวจอีกครั้ง</button></div>
+  <ul class="rows" id="checks"></ul>
+</section>
+
+</div></main>
+</div></div>
+<dialog id="dlg"><header><h2 id="dlg-t"></h2><button class="btn quiet" data-close>ปิด</button></header><div class="body" id="dlg-b"></div><footer><button class="btn primary" id="dlg-ok">บันทึก</button></footer></dialog>
+<div id="toast" popover="manual"></div>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+let tt;const toast=m=>{const t=$('#toast');t.textContent=m;t.showPopover();clearTimeout(tt);tt=setTimeout(()=>t.hidePopover(),2600)};
+const VIEWS=[['live','ห้องควบคุมสด'],['media','คลังสื่อ'],['sounds','ค้นเสียง'],['cues','ลำดับงาน'],['ceremony','ช่วงพิธีการ'],['check','ตรวจก่อนเริ่มงาน']];
+$('#nav').innerHTML=VIEWS.map(([k,n])=>`<li><a href="#${k}">${n}</a></li>`).join('');
+function route(){const k=VIEWS.some(v=>v[0]===location.hash.slice(1))?location.hash.slice(1):'live';$$('.views>section').forEach(s=>s.classList.toggle('on',s.id===k));$$('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+k));$('#crumb').textContent=VIEWS.find(v=>v[0]===k)[1];$('#app').classList.remove('open');scrollTo(0,0)}
+addEventListener('hashchange',route);
+const mq=matchMedia('(max-width:860px)'),mob=()=>$('#burger').hidden=!mq.matches;mq.onchange=mob;mob();
+$('#burger').onclick=()=>$('#app').classList.toggle('open');
+$('#dark').onclick=()=>document.documentElement.classList.toggle('dark');
+
+/* stage state */
+const SCENES={welcome:['ต้อนรับ','งานเลี้ยงปีใหม่บริษัท','สแกน QR เพื่อเช็กอิน'],count:['นับถอยหลัง','เริ่มงานใน'],agenda:['กำหนดการ','กำหนดการคืนนี้','18:00 ลงทะเบียน / 19:00 เปิดงาน / 20:30 จับรางวัล'],award:['มอบรางวัล','คุณพลอย ใจดี','พนักงานดีเด่นประจำปี'],draw:['จับรางวัล','Smart TV 55"','กำลังจะจับ 1 รางวัล'],sponsor:['สปอนเซอร์','ขอขอบคุณผู้สนับสนุน','โลโก้ A / โลโก้ B / โลโก้ C'],video:['วิดีโอ','วิดีโอเปิดงาน','คลิป YouTube เต็มจอ ไม่มีสิ่งทับ']};
+const BGS={none:'สีธีม',gala:'ภาพทอง Gala',neon:'วิดีโอไฟนีออน',conf:'วิดีโอพลุกระดาษ',photo:'ภาพถ่ายบริษัท'};
+const CUES=[['เปิดประตู','welcome','gala','เพลย์ลิสต์ ต้อนรับ (6 เพลง)'],['นับถอยหลังเปิดงาน','count','neon','ลุ้นรางวัล'],['วิดีโอเปิดงาน','video','none',''],['ประธานกล่าว','agenda','photo',''],['ทานอาหาร','sponsor','gala','เพลย์ลิสต์ ทานอาหาร (9 เพลง)'],['มอบรางวัลดีเด่น','award','conf','เพลงเดินขึ้นเวที'],['จับรางวัลใหญ่','draw','neon','ลุ้นรางวัล']];
+let draft={scene:'count',bg:'neon',dim:30,l3:'',tick:'',track:'เพลย์ลิสต์ ต้อนรับ (6 เพลง)'},air={...draft,scene:'welcome',bg:'gala'},cover='',cue=0,left=300;
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function paint(el,s,cv){const [,title,sub]=SCENES[s.scene],v=s.scene==='video';const m=Math.floor(left/60),x=String(left%60).padStart(2,'0');
+ el.innerHTML=cv?`<div class="cover">${cv==='logo'?'TAN PARTY':''}</div>`:`<div class="bg bg-${v?'none':s.bg}"></div>${v?'':`<div class="dim" style="opacity:${s.dim/100}"></div>`}<div class="c">${s.scene==='count'?`<span>${title}</span><i>${m}:${x}</i>`:`<b>${title}</b><span>${sub}</span>`}</div>${s.l3&&!v?`<div class="l3">${esc(s.l3)}</div>`:''}${s.tick&&!v?`<div class="tick">${esc(s.tick)}</div>`:''}`}
+function render(){paint($('#preview'),draft);paint($('#program'),air,cover);
+ $('#c-scene').innerHTML=Object.entries(SCENES).map(([k,v])=>`<button class="btn" data-scene="${k}" aria-pressed="${draft.scene===k}">${v[0]}</button>`).join('');
+ $('#c-bg').innerHTML=Object.entries(BGS).map(([k,v])=>`<button class="btn" data-bg="${k}" aria-pressed="${draft.bg===k}">${v}</button>`).join('');
+ $('#dim-v').textContent=draft.dim+'%';$('#fade-v').textContent=($('#fade').value/10).toFixed(1)+'s';
+ $('#playing').textContent=air.track?'กำลังเล่น':'เงียบ';$('#playing').className='tag '+(air.track?'ok':'');$('#track').value=air.track;
+ $('#cue-mini').innerHTML=CUES.map((c,i)=>`<li class="${i===cue?'cur':i<cue?'done':''}"><span class="n">${i+1}</span><span class="t">${c[0]}</span></li>`).join('');
+ $$('[data-cover]').forEach(b=>b.classList.toggle('primary',b.dataset.cover===cover));
+ $$('.fader input[id^=v-],.fader input:not([id])').forEach(i=>i.nextElementSibling.textContent=i.value+'%')}
+function take(){const ms=$('#fade').value*100;const p=$('#program');air={...draft,track:air.track};cover='';render();p.animate([{opacity:0},{opacity:1}],{duration:ms||1})}
+function fire(i){if(i<0||i>=CUES.length)return toast(i<0?'อยู่คิวแรกแล้ว':'จบลำดับงานแล้ว');cue=i;const [n,scene,bg,track]=CUES[i];draft={...draft,scene,bg};air={...draft,track};cover='';if(scene==='count')left=300;render();toast('คิว: '+n)}
+let ac,nodes=new Set();function beep(f=440,d=.25){ac??=new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.08;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d);nodes.add(o);o.onended=()=>nodes.delete(o)}
+const PADS=['กลองรัว','แตรประกาศ','แตรลม','ปรบมือ','บาดุมตึส','ผิด','นับถอยหลัง','เสียงเชียร์'];
+$('#pads').innerHTML=PADS.map((p,i)=>`<button data-pad="${i}">${i+1}. ${p}</button>`).join('');
+
+/* library */
+const LIB=[['ภาพ','ภาพทอง Gala','bg-gala','3.1 MB'],['ภาพ','ภาพถ่ายบริษัท','bg-photo','2.4 MB'],['วิดีโอ','วิดีโอไฟนีออน','bg-neon','48 MB, MP4'],['วิดีโอ','วิดีโอพลุกระดาษ','bg-conf','61 MB, MP4'],['ลิงก์','วิดีโอเปิดงาน (YouTube)','bg-none','เต็มจอเท่านั้น ต้องต่อเน็ต'],['เพลง','ลุ้นรางวัล','bg-none','2:10'],['เพลง','เพลงเดินขึ้นเวที','bg-none','0:45'],['เอฟเฟกต์','ปรบมือในฮอลล์','bg-none','0:06']];
+let tab='ทั้งหมด';
+function lib(){$('#lib-tabs').innerHTML=['ทั้งหมด','ภาพ','วิดีโอ','ลิงก์','เพลง','เอฟเฟกต์'].map(t=>`<button data-tab="${t}" aria-pressed="${t===tab}">${t}</button>`).join('');
+ $('#lib').innerHTML=LIB.filter(x=>tab==='ทั้งหมด'||x[0]===tab).map(([k,n,c,m])=>`<figure><div class="thumb ${c}">${k}</div><figcaption><b>${n}</b><span class="muted">${m}</span><span class="tag ${k==='ลิงก์'?'warn':'ok'}">${k==='ลิงก์'?'เล่นผ่านเน็ต':'โหลดลงจอใหญ่แล้ว'}</span><div class="acts">${k==='ภาพ'||k==='วิดีโอ'?`<button class="btn" data-usebg="${c.slice(3)}">ใช้เป็นพื้นหลัง</button>`:`<button class="btn" data-play>ฟัง / ดู</button>`}<button class="btn quiet" data-fake="ลบต้องกดยืนยัน และบอกว่าคิวไหนใช้สื่อนี้อยู่">ลบ</button></div></figcaption></figure>`).join('')||'<p class="empty"><b>ยังไม่มีสื่อประเภทนี้</b>อัปโหลดไฟล์หรือเพิ่มจากลิงก์</p>'}
+
+/* sound search */
+const SND=[['ปรบมือ','applause','Applause, large hall','0:06'],['ปรบมือ','applause','Short polite clap','0:03'],['เชียร์','cheer','Crowd cheering','0:08'],['ตลก','funny','Cartoon boing','0:01'],['ตลก','funny','Sad trombone','0:04'],['ลุ้น','suspense','Tension riser','0:10'],['ลุ้น','suspense','Heartbeat loop','0:12'],['ประกาศ','fanfare','Brass fanfare','0:05']],added=new Set();let cat='';
+function search(){const q=$('#q').value.trim().toLowerCase();$('#s-cat').innerHTML=['ปรบมือ','เชียร์','ตลก','ลุ้น','ประกาศ'].map(c=>`<button class="btn" data-cat="${c}" aria-pressed="${c===cat}">${c}</button>`).join('');
+ const r=SND.map((s,i)=>[...s,i]).filter(s=>(!cat||s[0]===cat)&&(!q||(s[1]+' '+s[2]).toLowerCase().includes(q)));
+ $('#results').innerHTML=r.map(([c,,n,d,i])=>`<li><button class="btn" data-hear="${i}">ฟัง</button><div><b>${n}</b><p>${c}, ${d}, CC0</p></div><button class="btn ${added.has(i)?'':'primary'}" data-add="${i}" ${added.has(i)?'disabled':''}>${added.has(i)?'อยู่ในคลังแล้ว':'เพิ่มเข้าคลัง'}</button></li>`).join('')||'<li class="empty">ไม่พบเสียง ลองคำอื่นหรือกดหมวดด้านบน</li>'}
+
+/* cues, ceremony, checks */
+function cues(){$('#cue-full').innerHTML=CUES.map(([n,s,b,t],i)=>`<li><span class="mono muted">${i+1}</span><div><b>${n}</b><p>ฉาก ${SCENES[s][0]} / พื้นหลัง ${BGS[b]} / ${t||'ไม่มีเพลง'}</p></div><div class="acts"><button class="btn" data-up="${i}" ${i?'':'disabled'}>ขึ้น</button><button class="btn" data-down="${i}" ${i<CUES.length-1?'':'disabled'}>ลง</button><button class="btn quiet" data-del="${i}">ลบ</button></div></li>`).join('')||'<li class="empty">ยังไม่มีคิว กด “เพิ่มคิว”</li>'}
+$('#cer').innerHTML=[['count','นับถอยหลัง','ตั้งเวลา แล้วขึ้นฉากถัดไปเอง'],['agenda','กำหนดการ','ไฮไลต์ช่วงปัจจุบันตามเวลา'],['award','มอบรางวัล','ชื่อ รูป ตำแหน่งรางวัล พร้อมเพลงเดินขึ้นเวที'],['draw','จับรางวัล','กลองรัว แตรประกาศ และพลุกระดาษอัตโนมัติ'],['sponsor','สปอนเซอร์','วนโลโก้ทุก 8 วินาที ช่วงพักและทานอาหาร'],['video','เล่นวิดีโอ','หรี่เพลงพื้นหลังเอง จบแล้วกลับฉากเดิม']].map(([k,n,d])=>`<li><div><b>${n}</b><p>${d}</p></div><button class="btn" data-prep="${k}">เตรียมขึ้นจอ</button></li>`).join('');
+function checks(ok){$('#checks').innerHTML=[['จอใหญ่เชื่อมต่อ',1,'ออนไลน์'],['เปิดเสียงบนจอใหญ่แล้ว',1,'แตะ “เริ่มแสดง” แล้ว'],['ทดสอบลำโพง',ok,'กดเพื่อส่งเสียงทดสอบไปจอใหญ่'],['สื่อโหลดลงจอใหญ่',ok,ok?'ครบ 7 จาก 7':'6 จาก 7 กำลังโหลดวิดีโอพลุกระดาษ'],['กันจอดับ',1,'เปิดอยู่'],['อินเทอร์เน็ต',1,'ปกติ คลิป YouTube ต้องใช้เน็ต'],['คิวทุกข้อมีสื่อครบ',1,CUES.length+' คิว']].map(([n,s,d])=>`<li><span class="tag ${s?'ok':'warn'}">${s?'พร้อม':'รอ'}</span><div><b>${n}</b><p>${d}</p></div>${n==='ทดสอบลำโพง'?'<button class="btn" data-pad="1">ส่งเสียงทดสอบ</button>':''}</li>`).join('')}
+
+function dialog(kind){$('#dlg-t').textContent=kind==='link'?'เพิ่มจากลิงก์':'เพิ่มคิว';
+ $('#dlg-b').innerHTML=kind==='link'?'<div class="f"><label>ลิงก์วิดีโอ<input id="f1" placeholder="YouTube หรือลิงก์ไฟล์ .mp4"></label><p class="muted">YouTube เล่นได้แบบเต็มจอเท่านั้น ลิงก์ .mp4 ใช้เป็นพื้นหลังได้</p></div>':`<div class="f"><label>ชื่อคิว<input id="f1" placeholder="เช่น เค้กวันเกิดประจำเดือน"></label><label>ฉาก<select id="f2">${Object.entries(SCENES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><label>พื้นหลัง<select id="f3">${Object.entries(BGS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></label></div>`;
+ $('#dlg-ok').onclick=()=>{const v=$('#f1').value.trim();if(!v)return toast('กรอกช่องแรกก่อน');
+  if(kind==='link'){const yt=/youtu\.?be/.test(v);if(!yt&&!/\.mp4(\?|$)/i.test(v))return toast('รองรับ YouTube หรือลิงก์ .mp4');LIB.push([yt?'ลิงก์':'วิดีโอ',yt?'คลิป YouTube ใหม่':'วิดีโอจากลิงก์',yt?'bg-none':'bg-neon',yt?'เต็มจอเท่านั้น ต้องต่อเน็ต':'MP4']);lib()}
+  else{CUES.push([esc(v),$('#f2').value,$('#f3').value,'']);cues();render()}$('#dlg').close();toast('เพิ่มแล้ว')};$('#dlg').showModal()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.scene){draft.scene=d.scene;render()}if(d.bg){draft.bg=d.bg;render()}
+ if(d.cover){cover=cover===d.cover?'':d.cover;render()}
+ if(d.pad!==undefined){beep(300+d.pad*70);toast('เล่นบนจอใหญ่: '+PADS[d.pad])}
+ if(d.tab){tab=d.tab;lib()}if(d.usebg){draft.bg=d.usebg;render();location.hash='live';toast('ใส่ในช่องเตรียมไว้แล้ว')}
+ if(d.play!==undefined){beep(520,.6)}if(d.fake)toast(d.fake);if(d.dlg)dialog(d.dlg);if(d.close!==undefined)$('#dlg').close();
+ if(d.cat){cat=cat===d.cat?'':d.cat;search()}if(d.hear){beep(350+d.hear*60,.5)}
+ if(d.add){const s=SND[d.add];added.add(+d.add);LIB.push(['เอฟเฟกต์',s[2],'bg-none',s[3]]);search();lib();toast('เพิ่มเข้าคลังแล้ว')}
+ const move=(i,j)=>{[CUES[i],CUES[j]]=[CUES[j],CUES[i]];cues();render()};
+ if(d.up)move(+d.up,d.up-1);if(d.down)move(+d.down,+d.down+1);
+ if(d.del){const i=+d.del,gone=CUES[i][0];if(!confirm('ลบคิว “'+gone+'” ?'))return;CUES.splice(i,1);cue=Math.min(cue,Math.max(CUES.length-1,0));cues();render()}
+ if(d.prep){draft.scene=d.prep;location.hash='live';render()}
+});
+$('#take').onclick=take;$('#next').onclick=()=>fire(cue+1);$('#prev').onclick=()=>fire(cue-1);
+$('#kill').onclick=()=>{air.track='';nodes.forEach(n=>n.stop());render();toast('ดับเพลงและเอฟเฟกต์ทั้งหมดแล้ว')};
+$('#duck').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.classList.toggle('primary',on);toast(on?'หรี่เพลงเหลือ 20%':'เพลงกลับมาดังเท่าเดิม')};
+$('#track').onchange=e=>{air.track=e.target.value;render()};
+$('#dim').oninput=e=>{draft.dim=+e.target.value;render()};$('#fade').oninput=render;
+$('#l3').oninput=e=>{draft.l3=e.target.value;render()};$('#tick').oninput=e=>{draft.tick=e.target.value;render()};
+$$('.fader input').forEach(i=>i.addEventListener('input',render));
+$('#q').oninput=search;$('#run').onclick=()=>{checks(true);toast('ตรวจแล้ว พร้อมทุกข้อ')};
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea,button,a,dialog')||e.metaKey||e.ctrlKey||!$('#live').classList.contains('on'))return;
+ if(e.code==='Space'){e.preventDefault();take()}else if(e.key==='Enter')fire(cue+1);else if(e.key==='m')$('#duck').click();else if(e.key==='b'){cover=cover==='black'?'':'black';render()}else if(e.key==='Escape')$('#kill').click();else if(/^[1-8]$/.test(e.key))$(`[data-pad="${e.key-1}"]`).click()});
+setInterval(()=>{$('#clock').textContent=new Date().toLocaleTimeString('th-TH');if(left>0&&(air.scene==='count'||draft.scene==='count')){left--;paint($('#preview'),draft);paint($('#program'),air,cover)}},1000);
+render();lib();search();cues();checks(false);route();
+</script>
+</body>
+</html>

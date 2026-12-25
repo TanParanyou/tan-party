@@ -1,22 +1,20 @@
 "use client";
 
-import { guestSchema, type Guest, type PublicEvent } from "@tan-party/contracts";
+import type { Guest, PublicEvent } from "@tan-party/contracts";
 import { Check, Search, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
-import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
+import { ResetDeviceDialog } from "@/components/admin/ResetDeviceDialog";
+import { matchesGuest, useGuests } from "@/components/admin/useGuests";
 import { CrewGate } from "@/components/CrewGate";
 import { PrizeDesk } from "@/components/dashboard/PrizeDesk";
 import { Button, buttonClass } from "@/components/ui/Button";
-import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
 import { Input, Segmented } from "@/components/ui/Field";
-import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 
-const guestListSchema = z.array(guestSchema);
 const VISIBLE_LIMIT = 100;
 type Filter = "all" | "waiting" | "arrived" | "prizes";
 
@@ -31,34 +29,21 @@ export default function DeskPage() {
 
 function Desk({ event }: { event: PublicEvent }) {
   const { t, loc } = useI18n();
-  const path = `/v1/events/${event.id}/guests`;
-  const guests = useApi(path, guestListSchema);
+  const { guests, checkin, reset } = useGuests(event.id);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [resetting, setResetting] = useState<Guest | null>(null);
   const needle = useDeferredValue(query).trim().toLowerCase();
 
-  const checkin = useAction(
-    (guest: Guest) => api("PUT", `${path}/${guest.id}/checkin`, { checkedIn: !guest.checkedInAt }),
-    [path]
-  );
-  const reset = useAction(
-    async (guest: Guest) => {
-      await api("DELETE", `${path}/${guest.id}/device`);
-      setResetting(null);
-    },
-    [path]
-  );
-
   const matches = (guests.data ?? []).filter(
     (guest) =>
       (filter === "all" || (filter === "arrived") === Boolean(guest.checkedInAt)) &&
-      [guest.name, guest.code, guest.department].some((value) => value?.toLowerCase().includes(needle))
+      matchesGuest(guest, needle)
   );
   const arrived = guests.data?.filter((guest) => guest.checkedInAt).length ?? 0;
 
   return (
-    <div data-theme={event.theme}>
+    <>
       <AppHeader title={loc(event.name)}>
         <span className="text-sm font-bold">
           {fill(t.mc.checkedIn, { n: arrived, total: guests.data?.length ?? 0 })}
@@ -93,7 +78,7 @@ function Desk({ event }: { event: PublicEvent }) {
         ) : matches.length === 0 ? (
           <p className="p-8 text-center">{t.desk.none}</p>
         ) : (
-          <ul className="divide-y divide-carbon/20 rounded-[18px] border border-carbon px-4">
+          <ul className="divide-y divide-line rounded-card border border-line px-4">
             {matches.slice(0, VISIBLE_LIMIT).map((guest) => (
               <li key={guest.id} className="flex flex-wrap items-center gap-2 py-3">
                 <div className="min-w-0 flex-1 basis-48">
@@ -127,16 +112,8 @@ function Desk({ event }: { event: PublicEvent }) {
         ) : null}
       </main>
       {resetting ? (
-        <ConfirmDialog
-          title={fill(t.desk.resetTitle, { name: resetting.name })}
-          body={fill(t.desk.resetBody, { name: resetting.name })}
-          confirmLabel={t.desk.resetDevice}
-          isLoading={reset.isPending}
-          error={reset.error}
-          onConfirm={() => reset.mutate(resetting)}
-          onClose={() => setResetting(null)}
-        />
+        <ResetDeviceDialog guest={resetting} reset={reset} onClose={() => setResetting(null)} />
       ) : null}
-    </div>
+    </>
   );
 }

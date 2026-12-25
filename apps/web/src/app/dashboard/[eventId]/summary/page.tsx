@@ -1,90 +1,68 @@
 "use client";
 
 import {
-  eventDetailSchema,
   eventSummaryReportSchema,
   type EventSummaryReport,
   type GameView
 } from "@tan-party/contracts";
 import { Download, Images } from "lucide-react";
-import Link from "next/link";
-import { useParams } from "next/navigation";
 import { useState } from "react";
-import { AppHeader } from "@/components/AppHeader";
+import { useEvent } from "@/components/admin/EventContext";
+import { PageHead } from "@/components/admin/PageHead";
 import { Bars } from "@/components/live/Bars";
-import { Button, buttonClass } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { Stats } from "@/components/ui/Stats";
+import { Cell, EmptyState, Row, Table } from "@/components/ui/Table";
+import { Tag } from "@/components/ui/Tag";
 import { useAction, useApi } from "@/lib/api";
 import { download, toCsv, zipFiles } from "@/lib/export";
 import { fill, useI18n } from "@/lib/i18n";
 import { wallPhotoUrl } from "@/lib/live";
-import { useLoginRedirect } from "@/lib/use-login-redirect";
 
 const DOWNLOADS_AT_ONCE = 6;
 const TOP_SCORES = 10;
 const EXTENSIONS: Record<string, string> = { "image/png": "png", "image/webp": "webp" };
 
 export default function SummaryPage() {
-  const { t, loc } = useI18n();
-  const { eventId } = useParams<{ eventId: string }>();
-  const path = `/v1/events/${eventId}`;
-  const event = useApi(path, eventDetailSchema);
+  const { t } = useI18n();
+  const { event, path } = useEvent();
   const report = useApi(`${path}/summary`, eventSummaryReportSchema);
-  const error = event.error ?? report.error;
-  useLoginRedirect(error);
-
-  if (!event.data || !report.data) {
-    return (
-      <>
-        <AppHeader />
-        <QueryGate error={error} onRetry={() => void Promise.all([event.refetch(), report.refetch()])} />
-      </>
-    );
-  }
+  if (!report.data) return <QueryGate error={report.error} onRetry={() => void report.refetch()} />;
   const { guests, winners, scores, games, photos } = report.data;
   const kept = winners.filter((winner) => winner.status === "WON");
-  const claimed = kept.filter((winner) => winner.claimedAt).length;
-  const numbers = [
-    { label: t.summary.arrived, value: `${guests.checkedIn}/${guests.total}` },
-    { label: t.summary.prizesGiven, value: `${claimed}/${kept.length}` },
-    { label: t.summary.gamesPlayed, value: String(games.length) },
-    { label: t.summary.photos, value: String(photos.length) }
-  ];
   return (
-    <div data-theme={event.data.theme}>
-      <AppHeader title={loc(event.data.name)}>
-        <Link href={`/dashboard/${eventId}`} className={buttonClass()}>
-          {t.common.back}
-        </Link>
-      </AppHeader>
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
-        <h2 className="text-3xl font-bold">{t.summary.title}</h2>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {numbers.map(({ label, value }) => (
-            <div key={label} className="flex flex-col-reverse rounded-[18px] border border-carbon bg-wash p-4">
-              <dt className="text-sm">{label}</dt>
-              <dd className="font-display text-4xl tabular-nums">{value}</dd>
-            </div>
+    <>
+      <PageHead title={t.admin.summary} />
+      <Stats
+        items={[
+          { label: t.summary.arrived, value: guests.checkedIn, unit: fill(t.admin.ofPeople, { n: guests.total }) },
+          {
+            label: t.summary.prizesGiven,
+            value: kept.filter((winner) => winner.claimedAt).length,
+            unit: fill(t.admin.ofPrizes, { n: kept.length })
+          },
+          { label: t.summary.gamesPlayed, value: games.length },
+          { label: t.summary.photos, value: photos.length }
+        ]}
+      />
+      <Winners winners={winners} code={event.code} />
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Scores scores={scores} code={event.code} />
+        <Panel title={t.summary.games}>
+          {games.length === 0 ? <p className="text-ink-muted">{t.summary.noGames}</p> : null}
+          {games.map((game) => (
+            <details key={game.id} className="border-t border-line first-of-type:border-0">
+              <summary className="min-h-11 content-center font-semibold">{gameTitle(game.result, t.game)}</summary>
+              <div className="py-2">
+                <GameResult game={game.result} />
+              </div>
+            </details>
           ))}
-        </dl>
-        <div className="grid items-start gap-6 lg:grid-cols-2">
-          <Winners winners={winners} code={event.data.code} />
-          <Scores scores={scores} code={event.data.code} />
-          <Panel title={t.summary.games}>
-            {games.length === 0 ? <p className="text-sm">{t.summary.noGames}</p> : null}
-            {games.map((game) => (
-              <details key={game.id} className="border-t border-carbon/20 first-of-type:border-0">
-                <summary className="min-h-11 content-center font-bold">{gameTitle(game.result, t.game)}</summary>
-                <div className="py-2">
-                  <GameResult game={game.result} />
-                </div>
-              </details>
-            ))}
-          </Panel>
-          <Album eventId={eventId} code={event.data.code} photos={photos} />
-        </div>
-      </main>
-    </div>
+        </Panel>
+      </div>
+      <Album eventId={event.id} code={event.code} photos={photos} />
+    </>
   );
 }
 
@@ -123,28 +101,35 @@ function Winners({ winners, code }: { winners: EventSummaryReport["winners"]; co
       ])
     );
   return (
-    <Panel
-      title={t.summary.winners}
-      action={
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">{t.summary.winners}</h2>
         <Button disabled={winners.length === 0} onClick={save}>
           <Download size={18} aria-hidden />
           {t.summary.csv}
         </Button>
-      }
-    >
-      {winners.length === 0 ? <p className="text-sm">{t.draw.noHistory}</p> : null}
-      <ul className="max-h-96 divide-y divide-carbon/20 overflow-y-auto">
-        {winners.map((winner) => (
-          <li key={winner.id} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="font-bold break-words">{winner.name}</p>
-              <p className="text-sm text-ink-muted">{loc(winner.prizeName)}</p>
-            </div>
-            <span className="shrink-0 text-sm font-bold">{status(winner)}</span>
-          </li>
-        ))}
-      </ul>
-    </Panel>
+      </div>
+      {winners.length === 0 ? (
+        <EmptyState title={t.draw.noHistory} />
+      ) : (
+        <Table head={[t.summary.name, t.draw.prizeName, t.admin.department, t.admin.table, t.summary.drawnAt, t.summary.status]}>
+          {winners.map((winner) => (
+            <Row key={winner.id}>
+              <Cell wide className="font-semibold break-words">
+                {winner.name}
+              </Cell>
+              <Cell wide>{loc(winner.prizeName)}</Cell>
+              <Cell className="text-ink-muted">{winner.department}</Cell>
+              <Cell {...(winner.tableNo ? { label: t.admin.table } : {})}>{winner.tableNo}</Cell>
+              <Cell className="font-mono text-ink-muted">{time.format(new Date(winner.drawnAt))}</Cell>
+              <Cell>
+                <Tag tone={winner.status === "FORFEITED" ? "neutral" : winner.claimedAt ? "ok" : "warn"}>{status(winner)}</Tag>
+              </Cell>
+            </Row>
+          ))}
+        </Table>
+      )}
+    </section>
   );
 }
 
@@ -168,7 +153,7 @@ function Scores({ scores, code }: { scores: EventSummaryReport["scores"]; code: 
         </Button>
       }
     >
-      {scores.length === 0 ? <p className="text-sm">{t.points.empty}</p> : <Bars rows={scores.slice(0, TOP_SCORES)} />}
+      {scores.length === 0 ? <p className="text-ink-muted">{t.points.empty}</p> : <Bars rows={scores.slice(0, TOP_SCORES)} />}
     </Panel>
   );
 }
@@ -208,15 +193,15 @@ function Album({ eventId, code, photos }: { eventId: string; code: string; photo
       }
     >
       <ErrorText error={save.error} />
-      {photos.length === 0 ? <p className="text-sm">{t.summary.noPhotos}</p> : null}
-      <ul className="grid max-h-96 grid-cols-3 gap-2 overflow-y-auto">
+      {photos.length === 0 ? <p className="text-ink-muted">{t.summary.noPhotos}</p> : null}
+      <ul className="grid max-h-96 grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-5 lg:grid-cols-8">
         {photos.map(({ photoId, name }) => (
           <li key={photoId}>
             <img
               src={wallPhotoUrl(eventId, photoId)}
               alt={fill(t.wall.photoBy, { name })}
               loading="lazy"
-              className="aspect-square w-full rounded-[10px] border border-carbon bg-mist object-cover"
+              className="aspect-square w-full rounded-lg border border-line bg-mist object-cover"
             />
           </li>
         ))}

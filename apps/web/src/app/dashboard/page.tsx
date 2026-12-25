@@ -1,87 +1,142 @@
 "use client";
 
 import { eventSummarySchema, publicEventSchema } from "@tan-party/contracts";
-import { Plus } from "lucide-react";
+import { LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { AppHeader } from "@/components/AppHeader";
+import { useSignOut } from "@/components/admin/useSignOut";
 import { EventFields, readEventForm } from "@/components/EventFields";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
-import { useQueryClient } from "@tanstack/react-query";
+import { Segmented } from "@/components/ui/Field";
+import { Cell, EmptyState, Pager, Row, SearchInput, Table, usePages } from "@/components/ui/Table";
+import { Tag } from "@/components/ui/Tag";
 import { api, useAction, useApi } from "@/lib/api";
-import { fill, useI18n } from "@/lib/i18n";
+import { eventStatus, formatDay, type EventStatus } from "@/lib/event-status";
+import { useI18n } from "@/lib/i18n";
 import { useLoginRedirect } from "@/lib/use-login-redirect";
 
 const EVENTS = "/v1/events";
 const eventListSchema = z.array(eventSummarySchema);
+const TONES = { rehearsal: "warn", today: "ok", upcoming: "ok", past: "neutral", noDate: "neutral" } as const;
+const FILTERS = ["all", "upcoming", "past", "rehearsal"] as const;
+type Filter = (typeof FILTERS)[number];
+
+/** Today still counts as coming up; an event without a date shows only under "all". */
+const inFilter = (status: EventStatus, filter: Filter) =>
+  filter === "all" || status === filter || (filter === "upcoming" && status === "today");
 
 export default function DashboardPage() {
-  const { t, loc } = useI18n();
+  const { t, loc, locale } = useI18n();
   const router = useRouter();
-  const queryClient = useQueryClient();
   const [isCreating, setIsCreating] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const needle = useDeferredValue(query).trim().toLowerCase();
   const events = useApi(EVENTS, eventListSchema);
+  const signOut = useSignOut();
   useLoginRedirect(events.error);
 
   const create = useAction(async (form: FormData) => {
     const event = publicEventSchema.parse(await api("POST", EVENTS, readEventForm(form)));
+    setIsCreating(false);
     router.push(`/dashboard/${event.id}`);
   }, [EVENTS]);
-  const signOut = useAction(async () => {
-    await api("POST", "/auth/sign-out", {});
-    queryClient.clear();
-    router.replace("/login");
-  });
+
+  const matches = (events.data ?? []).filter(
+    (event) =>
+      inFilter(eventStatus(event), filter) &&
+      [event.name.th, event.name.en, event.code].some((text) => text.toLowerCase().includes(needle))
+  );
+  const { rows, pager } = usePages(matches);
+  const createButton = (
+    <Button variant="primary" onClick={() => setIsCreating(true)}>
+      <Plus size={18} aria-hidden />
+      {t.dashboard.create}
+    </Button>
+  );
 
   return (
     <>
       <AppHeader>
-        <Button onClick={() => signOut.mutate(undefined)} isLoading={signOut.isPending}>
+        <Button variant="quiet" onClick={() => signOut.mutate(undefined)} isLoading={signOut.isPending}>
+          {signOut.isPending ? null : <LogOut size={18} aria-hidden />}
           {t.login.signOut}
         </Button>
       </AppHeader>
-      <main className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8">
+      <main className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8">
+        <ErrorText error={signOut.error} />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-3xl font-bold">{t.dashboard.title}</h2>
-          <Button variant="primary" onClick={() => setIsCreating(true)}>
-            <Plus size={18} aria-hidden />
-            {t.dashboard.create}
-          </Button>
+          <h2 className="text-2xl font-semibold">{t.admin.allEvents}</h2>
+          {createButton}
         </div>
         {!events.data ? (
           <QueryGate error={events.error} onRetry={() => void events.refetch()} />
         ) : events.data.length === 0 ? (
-          <p className="rounded-[18px] border border-dashed border-carbon p-8 text-center">{t.dashboard.empty}</p>
+          <EmptyState title={t.dashboard.empty}>{createButton}</EmptyState>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {events.data.map((event) => (
-              <li key={event.id} data-theme={event.theme}>
-                <Link
-                  href={`/dashboard/${event.id}`}
-                  className="flex h-full flex-col gap-6 rounded-[18px] border border-carbon bg-wash p-5"
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <SearchInput label={t.admin.searchEvents} value={query} onChange={setQuery} />
+              <div className="w-full overflow-x-auto sm:w-auto">
+                <Segmented
+                  label={t.admin.filter}
+                  value={filter}
+                  onChange={setFilter}
+                  options={FILTERS.map((value) => ({ value, label: t.admin[value] }))}
+                />
+              </div>
+            </div>
+            {rows.length === 0 ? (
+              <EmptyState title={t.admin.noMatch}>
+                <Button
+                  onClick={() => {
+                    setQuery("");
+                    setFilter("all");
+                  }}
                 >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="text-xl font-bold">{loc(event.name)}</span>
-                    {event.isRehearsal ? (
-                      <span className="rounded-full border border-carbon bg-accent px-3 text-sm font-bold">
-                        {t.copy.badge}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="mt-auto flex flex-wrap items-end justify-between gap-2">
-                    <span className="text-sm">
-                      {fill(t.dashboard.checkedInOf, { n: event.checkedInCount, total: event.guestCount })}
-                    </span>
-                    <span className="font-display text-2xl leading-none">{event.code}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  {t.admin.clearFilter}
+                </Button>
+              </EmptyState>
+            ) : (
+              <Table head={[t.admin.eventName, t.common.eventCode, t.admin.eventDate, t.admin.checkins, t.admin.status]}>
+                {rows.map((event) => {
+                  const status = eventStatus(event);
+                  return (
+                    <Row key={event.id}>
+                      <Cell wide>
+                        <Link
+                          href={`/dashboard/${event.id}`}
+                          className="inline-flex min-h-(--ctl) items-center font-semibold break-words underline decoration-line-strong underline-offset-4"
+                        >
+                          {loc(event.name)}
+                        </Link>
+                      </Cell>
+                      <Cell>
+                        <span className="font-mono">{event.code}</span>
+                      </Cell>
+                      <Cell className="text-ink-muted">
+                        {event.eventDate ? formatDay(event.eventDate, locale) : t.admin.noDate}
+                      </Cell>
+                      <Cell label={t.admin.checkins}>
+                        <span className="font-mono">
+                          {event.checkedInCount}/{event.guestCount}
+                        </span>
+                      </Cell>
+                      <Cell>
+                        {status === "noDate" ? null : <Tag tone={TONES[status]}>{t.admin[status]}</Tag>}
+                      </Cell>
+                    </Row>
+                  );
+                })}
+              </Table>
+            )}
+            <Pager {...pager} />
+          </>
         )}
       </main>
       {isCreating ? (

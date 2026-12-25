@@ -9,7 +9,9 @@ import {
   WS_PING,
   WS_PONG,
   wsTicketSchema,
+  MAX_LOG_ENTRIES,
   type ClientMessage,
+  type LogEntry,
   type PlayerView,
   type Points,
   type Reaction,
@@ -42,6 +44,7 @@ export function useRoom(
   const [status, setStatus] = useState<RoomStatus>("connecting");
   const [state, setState] = useState<RoomState | null>(null);
   const [stats, setStats] = useState<RoomStats | null>(null);
+  const [log, setLog] = useState<LogEntry[]>([]);
   const [points, setPoints] = useState<Points | null>(null);
   /** How many winners of the running draw may be seen. A draw that was not watched live hides none. */
   const [revealed, setRevealed] = useState(Infinity);
@@ -73,6 +76,7 @@ export function useRoom(
 
     const wallKey = `${livePath(eventId)}/wall`;
     const songsKey = `${livePath(eventId)}/songs`;
+    const contestPath = `/v1/events/${eventId}/contest`;
     const refresh = (prefix: string) =>
       void queryClient.invalidateQueries({ predicate: (query) => String(query.queryKey[0]).startsWith(prefix) });
 
@@ -95,6 +99,13 @@ export function useRoom(
           break;
         case "stats":
           setStats(message.stats);
+          break;
+        case "log":
+          // The whole log comes again after a reconnect
+          setLog((known) => {
+            const added = new Set(message.entries.map(({ id }) => id));
+            return [...message.entries, ...known.filter(({ id }) => !added.has(id))].slice(0, MAX_LOG_ENTRIES);
+          });
           break;
         case "sfx":
         case "sfx_stop":
@@ -123,7 +134,7 @@ export function useRoom(
           queryClient.setQueryData<Song[]>([songsKey], (songs) => songs?.filter(({ id }) => id !== message.id));
           break;
         case "refresh":
-          refresh(`${livePath(eventId)}/${message.topic}`);
+          refresh(message.topic === "contest" ? contestPath : `${livePath(eventId)}/${message.topic}`);
           break;
         case "error":
           console.warn("room rejected a message:", message.code);
@@ -155,6 +166,7 @@ export function useRoom(
         isFresh = true;
         // Whatever changed while this screen was away was not sent to it
         if (hasConnected) refresh(livePath(eventId));
+        if (hasConnected && view === "console") refresh(contestPath);
         hasConnected = true;
         setStatus("live");
       };
@@ -234,5 +246,5 @@ export function useRoom(
     return true;
   }, []);
 
-  return { status, state, stats, isDrawing, revealed, player, points, send };
+  return { status, state, stats, log, isDrawing, revealed, player, points, send };
 }

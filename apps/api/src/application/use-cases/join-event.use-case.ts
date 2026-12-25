@@ -25,12 +25,14 @@ export class JoinEventUseCase {
   ): Promise<{ guestId: string; deviceId: string }> {
     const deviceId = crypto.randomUUID();
     let guestId: string;
+    let name: string;
 
     if (input.mode === "OPEN") {
       if (!event.openJoin) {
         throw new ForbiddenError("งานนี้เข้าได้เฉพาะผู้มีรายชื่อ", "This event is for listed guests only");
       }
       guestId = await this.guests.createOpen(event.id, input.name, deviceId);
+      name = input.name;
     } else {
       if (input.mode !== event.checkinMode) {
         throw new ForbiddenError("วิธีเช็กอินนี้ไม่เปิดใช้ในงานนี้", "This check-in method is not enabled");
@@ -58,9 +60,11 @@ export class JoinEventUseCase {
         );
       }
       guestId = guest.id;
+      name = guest.name;
     }
 
     await this.room.publishCounts(event.id, await this.guests.counts(event.id));
+    await this.room.log(event.id, { kind: "checkin", text: name });
     return { guestId, deviceId };
   }
 }

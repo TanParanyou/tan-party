@@ -33,7 +33,7 @@ export function PhotoPicker({
         <img
           src={preview}
           alt={t.contest.photo}
-          className="aspect-[3/4] w-40 rounded-[18px] border border-carbon object-cover"
+          className="aspect-[3/4] w-40 rounded-card border border-line object-cover"
         />
       ) : null}
       <label

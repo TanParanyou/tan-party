@@ -1,9 +1,10 @@
 "use client";
 
-import { publicEventSchema, type EventDetail } from "@tan-party/contracts";
+import type { EventDetail } from "@tan-party/contracts";
 import { Copy, FlaskConical, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useClone } from "@/components/admin/useClone";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel } from "@/components/ui/Feedback";
@@ -15,10 +16,7 @@ export function CopyPanel({ event, path }: { event: EventDetail; path: string })
   const { t, loc } = useI18n();
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
-  const clone = useAction(async (rehearsal: boolean) => {
-    const copy = publicEventSchema.parse(await api("POST", `${path}/clone`, { rehearsal }));
-    router.push(rehearsal ? `/mc/${copy.id}` : `/dashboard/${copy.id}`);
-  }, ["/v1/events"]);
+  const clone = useClone(path);
   const remove = useAction(async () => {
     await api("DELETE", path);
     router.replace("/dashboard");
@@ -26,7 +24,7 @@ export function CopyPanel({ event, path }: { event: EventDetail; path: string })
 
   if (event.isRehearsal) {
     return (
-      <Panel title={t.copy.isRehearsal} className="bg-accent">
+      <Panel title={t.copy.isRehearsal} className="bg-wash">
         <p className="text-sm">{t.copy.isRehearsalHint}</p>
         <Button className="self-start" onClick={() => setIsDeleting(true)}>
           <Trash2 size={18} aria-hidden />
@@ -50,7 +48,7 @@ export function CopyPanel({ event, path }: { event: EventDetail; path: string })
     <Panel title={t.copy.title}>
       <p className="text-sm text-ink-muted">{t.copy.hint}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="accent" disabled={clone.isPending} onClick={() => clone.mutate(true)}>
+        <Button disabled={clone.isPending} onClick={() => clone.mutate(true)}>
           <FlaskConical size={18} aria-hidden />
           {t.copy.rehearse}
         </Button>

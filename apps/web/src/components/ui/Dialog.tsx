@@ -13,6 +13,24 @@ interface DialogProps {
   children: ReactNode;
 }
 
+// Ref-counted so nested dialogs do not unlock body scroll prematurely.
+let bodyLockCount = 0;
+let savedBodyOverflow = "";
+
+function lockBodyScroll(): () => void {
+  if (bodyLockCount === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  bodyLockCount += 1;
+  return () => {
+    bodyLockCount = Math.max(0, bodyLockCount - 1);
+    if (bodyLockCount === 0) {
+      document.body.style.overflow = savedBodyOverflow;
+    }
+  };
+}
+
 /** Render it only while open. The native element supplies focus trapping, Esc and inert background. */
 export function Dialog({ title, onClose, footer, children }: DialogProps) {
   const { t } = useI18n();
@@ -20,11 +38,15 @@ export function Dialog({ title, onClose, footer, children }: DialogProps) {
   const titleId = useId();
 
   useEffect(() => {
+    const unlock = lockBodyScroll();
     const dialog = ref.current;
     dialog?.showModal();
     // showModal focuses the close button; a form should start at its first field
     dialog?.querySelector<HTMLElement>("input, select, textarea")?.focus();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      unlock();
+    };
   }, []);
 
   return (
@@ -38,7 +60,7 @@ export function Dialog({ title, onClose, footer, children }: DialogProps) {
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-[20px] border border-carbon bg-paper p-0 text-carbon backdrop:bg-carbon/60"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-panel border border-line-strong bg-paper p-0 text-carbon backdrop:bg-carbon/60"
     >
       <div className="flex max-h-[90dvh] flex-col">
         <header className="flex shrink-0 items-center justify-between gap-3 p-4 pb-2">
