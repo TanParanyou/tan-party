@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "wrangler dev --port 8790",
     "db:migrate:local": "wrangler d1 migrations apply tan-party-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply tan-party-db --remote",
+    "deploy": "wrangler deploy",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "lint": "eslint --config ../../eslint.config.mjs src test",
