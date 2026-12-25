@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import {
   cloneEventSchema,
   createEventSchema,
+  createGuestSchema,
   createPrizeSchema,
   importGuestsSchema,
   redrawSchema,
@@ -179,6 +180,24 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   .get("/:eventId/stage-names", crew, async (c) =>
     c.json(await c.get("container").guests.sampleNames(c.get("event").id, STAGE_NAMES))
   )
+  .post("/:eventId/guests", desk, async (c) => {
+    const { guests, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const input = await readBody(c, createGuestSchema);
+    const created = await guests.createOne(eventId, input);
+    if (!created) {
+      throw new ConflictError(
+        "รหัสแขกนี้ซ้ำในงานแล้ว",
+        "A guest with this code already exists",
+        "DUPLICATE_GUEST_CODE"
+      );
+    }
+    if (input.checkedIn) {
+      await room.log(eventId, { kind: "checkin", text: created.name, actor: c.get("actor").label });
+    }
+    await publishCounts(c);
+    return c.json(created, 201);
+  })
   .post("/:eventId/guests/import", admin, async (c) => {
     const { guests } = c.get("container");
     const eventId = c.get("event").id;

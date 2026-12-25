@@ -206,7 +206,7 @@ export const liveRoutes = new Hono<HonoAppEnv>()
   })
 
   /* ---------- Run of show ---------- */
-  .get("/cues", control, async (c) => c.json(await c.get("container").live.listCues(c.get("event").id)))
+  .get("/cues", everyone, async (c) => c.json(await c.get("container").live.listCues(c.get("event").id)))
   .post("/cues", control, async (c) => {
     const { cues } = await readBody(c, addCuesSchema);
     const { live, room } = c.get("container");

@@ -18,12 +18,36 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
   const inEvent = (eventId: string, prizeId: string) =>
     and(eq(prizes.eventId, eventId), eq(prizes.id, prizeId));
 
+  const poolGuests = (eventId: string) =>
+    db
+      .select({ checkedInAt: guests.checkedInAt, department: guests.department })
+      .from(guests)
+      .where(
+        and(
+          eq(guests.eventId, eventId),
+          notExists(
+            db
+              .select()
+              .from(drawWinners)
+              .where(and(eq(drawWinners.eventId, eventId), eq(drawWinners.guestId, guests.id)))
+          )
+        )
+      );
+
   return {
-    listPrizes: async (eventId) =>
-      (await selectPrizes().where(eq(prizes.eventId, eventId))).map(toPrize),
+    listPrizes: async (eventId) => {
+      const [rows, pool] = await Promise.all([
+        selectPrizes().where(eq(prizes.eventId, eventId)),
+        poolGuests(eventId)
+      ]);
+      return rows.map((row) => toPrize(row, countEligible(pool, row.prize)));
+    },
     findPrize: async (eventId, prizeId) => {
-      const [row] = await selectPrizes().where(inEvent(eventId, prizeId));
-      return row ? toPrize(row) : null;
+      const [[row], pool] = await Promise.all([
+        selectPrizes().where(inEvent(eventId, prizeId)),
+        poolGuests(eventId)
+      ]);
+      return row ? toPrize(row, countEligible(pool, row.prize)) : null;
     },
     createPrize: async (eventId, prize) => {
       const id = crypto.randomUUID();
@@ -224,12 +248,26 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
   };
 }
 
-function toPrize({ prize, won }: { prize: typeof prizes.$inferSelect; won: number }): Prize {
+function countEligible(
+  pool: { checkedInAt: Date | null; department: string | null }[],
+  prize: Pick<typeof prizes.$inferSelect, "pool" | "department">
+): number {
+  let total = 0;
+  for (const guest of pool) {
+    if (prize.pool !== "ALL" && guest.checkedInAt === null) continue;
+    if (prize.pool === "DEPARTMENT" && guest.department !== prize.department) continue;
+    total += 1;
+  }
+  return total;
+}
+
+function toPrize({ prize, won }: { prize: typeof prizes.$inferSelect; won: number }, eligibleCount: number): Prize {
   return {
     id: prize.id,
     name: prize.name,
     quantity: prize.quantity,
     remaining: prize.quantity - won,
+    eligibleCount,
     pool: prize.pool,
     department: prize.department,
     photoId: prize.photoId

@@ -18,6 +18,11 @@ export const guestImportRowSchema = z.object({
 });
 export type GuestImportRow = z.infer<typeof guestImportRowSchema>;
 
+export const createGuestSchema = guestImportRowSchema.extend({
+  checkedIn: z.boolean().default(false)
+});
+export type CreateGuestInput = z.input<typeof createGuestSchema>;
+
 export const MAX_IMPORT_ROWS = 2000;
 export const importGuestsSchema = z.object({
   rows: z.array(guestImportRowSchema).min(1).max(MAX_IMPORT_ROWS)

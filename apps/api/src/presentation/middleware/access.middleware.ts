@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { staffRoleSchema, type EventRole } from "@tan-party/contracts";
 import { z } from "zod";
 import {
@@ -44,6 +44,10 @@ export async function grantAccess(c: Context<HonoAppEnv>, token: AccessToken): P
       maxAge
     }
   );
+}
+
+export function revokeAccess(c: Context<HonoAppEnv>, kind: AccessToken["kind"], eventId: string): void {
+  deleteCookie(c, cookieName(kind, eventId), { path: "/" });
 }
 
 async function getSessionUser(c: Context<HonoAppEnv>) {

@@ -16,7 +16,7 @@ import type { EventRecord } from "../../application/ports/repositories.js";
 import { hmac } from "../../application/utils/crypto.js";
 import type { HonoAppEnv } from "../env.js";
 import { clientIp, readBody, sendFile } from "../http.js";
-import { grantAccess } from "../middleware/access.middleware.js";
+import { grantAccess, revokeAccess } from "../middleware/access.middleware.js";
 
 const PIN_ATTEMPTS = 10;
 
@@ -73,4 +73,9 @@ export const publicRoutes = new Hono<HonoAppEnv>()
     await grantAccess(c, { kind: "staff", eventId: event.id, staffId: staff.id, role: staff.role });
     await room.log(event.id, { kind: "staff_in", text: staff.role });
     return c.json({ eventId: event.id, role: staff.role } satisfies StaffLoginResult);
+  })
+
+  .post("/:code/staff-logout", (c) => {
+    revokeAccess(c, "staff", c.get("event").id);
+    return c.json({ ok: true });
   });

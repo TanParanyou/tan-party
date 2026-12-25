@@ -31,6 +31,35 @@ export function createGuestRepository(db: AppDatabase): GuestRepository {
       `);
     },
 
+    createOne: async (eventId, row) => {
+      const id = crypto.randomUUID();
+      const now = new Date();
+      try {
+        await db.insert(guests).values({
+          id,
+          eventId,
+          name: row.name,
+          code: row.code,
+          department: row.department,
+          tableNo: row.tableNo,
+          checkedInAt: row.checkedIn ? now : null,
+          createdAt: now
+        });
+      } catch (error) {
+        if (String(error).includes("UNIQUE constraint failed")) return null;
+        throw error;
+      }
+      return {
+        id,
+        name: row.name,
+        code: row.code,
+        department: row.department,
+        tableNo: row.tableNo,
+        checkedInAt: row.checkedIn ? now.toISOString() : null,
+        hasDevice: false
+      };
+    },
+
     list: async (eventId) => {
       const rows = await db
         .select()

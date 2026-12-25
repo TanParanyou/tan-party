@@ -38,6 +38,7 @@ export const prizeSchema = z.object({
   name: localizedTextSchema,
   quantity: z.number().int(),
   remaining: z.number().int(),
+  eligibleCount: z.number().int().default(0),
   pool: prizePoolSchema,
   department: z.string().nullable(),
   photoId: z.string().nullable()

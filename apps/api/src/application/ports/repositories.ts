@@ -66,6 +66,8 @@ export interface EventSetupRepository {
 
 export interface GuestRepository {
   importRows(eventId: string, rows: GuestImportRow[]): Promise<void>;
+  /** Adds a single guest (VIP or walk-in). Returns null when the code is already used in this event. */
+  createOne(eventId: string, row: GuestImportRow & { checkedIn: boolean }): Promise<Guest | null>;
   list(eventId: string): Promise<Guest[]>;
   departments(eventId: string): Promise<string[]>;
   counts(eventId: string): Promise<{ total: number; checkedIn: number }>;

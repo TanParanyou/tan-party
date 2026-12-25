@@ -437,4 +437,39 @@ describe("run of show, hand-over and copies", () => {
     await browser.call("DELETE", base, undefined, 409);
     expect(await browser.call("GET", `${base}/guests`)).toHaveLength(2);
   });
+
+  it("lets the desk add a single guest, logs out staff, counts eligible prize pool, and shares cues with guests", async () => {
+    const { browser, base, join, event } = await organizerWithEvent();
+    await browser.call("PATCH", base, { openJoin: true });
+    const { pin } = await browser.call("POST", `${base}/pins/CHECKIN`, {}, 201);
+
+    const desk = new Browser();
+    await desk.call("POST", `${join}/staff-login`, { pin });
+    const added = await desk.call(
+      "POST",
+      `${base}/guests`,
+      { name: "VIP One", code: "VIP1", department: "Exec", tableNo: "V1", checkedIn: true },
+      201
+    );
+    expect(added).toMatchObject({ name: "VIP One", code: "VIP1", department: "Exec", tableNo: "V1", hasDevice: false });
+    expect(added.checkedInAt).toEqual(expect.any(String));
+    await desk.call("POST", `${base}/guests`, { name: "Dup", code: "VIP1" }, 409);
+
+    await browser.call("POST", `${base}/guests`, { name: "Not Here", code: "NH1", department: "HR", checkedIn: false }, 201);
+    await browser.call("POST", `${base}/prizes`, { name: { th: "เช็กอิน", en: "In" }, quantity: 1, pool: "CHECKED_IN" }, 201);
+    await browser.call("POST", `${base}/prizes`, { name: { th: "ทุกคน", en: "All" }, quantity: 1, pool: "ALL" }, 201);
+    await browser.call("POST", `${base}/prizes`, { name: { th: "ผู้บริหาร", en: "Exec" }, quantity: 1, pool: "DEPARTMENT", department: "Exec" }, 201);
+    const prizes = await browser.call("GET", `${base}/prizes`);
+    expect(prizes.map((p: { eligibleCount: number }) => p.eligibleCount)).toEqual([1, 2, 1]);
+
+    await desk.call("POST", `${join}/staff-logout`, {});
+    await desk.call("GET", `${base}/guests`, undefined, 403);
+
+    await browser.call("POST", `${base}/live/cues`, { cues: [{ title: "Opening", action: { type: "scene", scene: "welcome" } }] }, 201);
+    const guest = new Browser();
+    await guest.call("POST", `${join}/join`, { mode: "OPEN", name: "Visitor" }, 201);
+    const cues = await guest.call("GET", `/v1/events/${event.id}/live/cues`);
+    expect(cues).toHaveLength(1);
+    expect(cues[0].title).toBe("Opening");
+  });
 });
