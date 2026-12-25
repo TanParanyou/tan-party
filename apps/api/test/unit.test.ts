@@ -5,6 +5,7 @@ import { applyClientMessage, applyDraw, INITIAL_ROOM_STATE } from "../src/applic
 import { randomInt, signToken, verifyToken } from "../src/application/utils/crypto.js";
 import { podiumSteps } from "../src/domain/podium.js";
 import { freeSlots, pickRandom } from "../src/domain/draw.js";
+import { maskProfanity } from "../src/domain/profanity.js";
 
 describe("draw rules", () => {
   it("picks distinct items and never more than exist", () => {
@@ -70,5 +71,22 @@ describe("party points", () => {
     const racers = mergeRacers([racer("a", 3), racer("b", 5), racer("a", 2), racer("c", 1)]);
     expect(Object.fromEntries(racers.map((r) => [r.id, r.score]))).toEqual({ a: 5, b: 5, c: 1 });
     expect(Object.fromEntries(racePoints(racers))).toEqual({ a: 100, b: 100, c: 50 });
+  });
+});
+
+describe("profanity filter", () => {
+  it("masks Thai profanity inside continuous sentences", () => {
+    expect(maskProfanity("โอ๊ยเหี้ยอะไรเนี่ย")).toBe("โอ๊ย*****อะไรเนี่ย");
+    expect(maskProfanity("สนุกมากสัส")).toBe("สนุกมาก***");
+  });
+
+  it("masks English profanity case-insensitively", () => {
+    expect(maskProfanity("What the FUCK is this shit")).toBe("What the **** is this ****");
+  });
+
+  it("does not mask benign words", () => {
+    expect(maskProfanity("Welcome to the class with passion! Hello สวัสดีครับ")).toBe(
+      "Welcome to the class with passion! Hello สวัสดีครับ"
+    );
   });
 });
