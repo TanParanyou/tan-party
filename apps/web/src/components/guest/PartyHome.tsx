@@ -1,11 +1,16 @@
 "use client";
 
-import type { EventAccess, Points, RoomState } from "@tan-party/contracts";
-import { Check, Gift, Mic, Star, Trophy } from "lucide-react";
+import { cueSchema, type EventAccess, type Points, type RoomState } from "@tan-party/contracts";
+import { CalendarDays, Check, Gift, MessageSquareText, Mic, Shirt, Star, Trophy } from "lucide-react";
+import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import type { GuestTab } from "@/components/guest/GuestNav";
+import { useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
-import { prizePhotoUrl } from "@/lib/live";
+import { livePath, prizePhotoUrl } from "@/lib/live";
 import { cn } from "@/lib/utils";
+
+const cuesSchema = z.array(cueSchema);
 
 interface Props {
   access: EventAccess;
@@ -13,17 +18,18 @@ interface Props {
   /** How many winners of the running draw may be shown. */
   revealed: number;
   points: Points | null;
-  onVote: () => void;
+  onTab: (tab: GuestTab) => void;
 }
 
 /** What is happening right now, then what this guest has collected. */
-export function PartyHome({ access: { event, guest, wins }, state, revealed, points, onVote }: Props) {
+export function PartyHome({ access: { event, guest, wins }, state, revealed, points, onTab }: Props) {
   const { t, loc } = useI18n();
+  const cues = useApi(`${livePath(event.id)}/cues`, cuesSchema);
   const karaoke = state?.karaoke;
   const isDrawing = revealed < (state?.draw?.winners.length ?? 0);
   return (
     <>
-      <Now guestId={guest?.id} state={state} revealed={revealed} onVote={onVote} />
+      <Now guestId={guest?.id} state={state} revealed={revealed} onTab={onTab} />
 
       <section className="flex items-center gap-3 rounded-[18px] border border-carbon bg-wash p-4">
         <Star size={28} aria-hidden className="shrink-0 fill-accent" />
@@ -76,6 +82,45 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
           </div>
         </section>
       ) : null}
+
+      {cues.data && cues.data.length > 0 ? (
+        <section className="flex flex-col gap-2 rounded-[18px] border border-carbon p-4">
+          <h2 className="flex items-center gap-2 font-bold">
+            <CalendarDays size={18} aria-hidden />
+            {t.guest.schedule}
+          </h2>
+          <ol className="divide-y divide-carbon/15">
+            {cues.data.map((cue, index) => {
+              const isCurrent = cue.id === state?.cueId;
+              return (
+                <li
+                  key={cue.id}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className={cn(
+                    "flex items-center gap-3 py-2 text-sm first:pt-0 last:pb-0",
+                    isCurrent && "font-bold"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex size-6 shrink-0 items-center justify-center rounded-full border border-carbon font-mono text-xs tabular-nums",
+                      isCurrent ? "bg-accent" : "bg-paper"
+                    )}
+                  >
+                    {index + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 break-words">{cue.title}</span>
+                  {isCurrent ? (
+                    <span className="shrink-0 rounded-full border border-carbon bg-accent px-2 py-0.5 text-xs">
+                      {t.guest.nowPlaying}
+                    </span>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ) : null}
     </>
   );
 }
@@ -84,12 +129,12 @@ function Now({
   guestId,
   state,
   revealed,
-  onVote
+  onTab
 }: {
   guestId: string | undefined;
   state: RoomState | null;
   revealed: number;
-  onVote: () => void;
+  onTab: (tab: GuestTab) => void;
 }) {
   const { t, loc } = useI18n();
   const draw = state?.scene === "draw" ? state.draw : null;
@@ -148,7 +193,7 @@ function Now({
           ) : vote.status === "OPEN" ? (
             <>
               <p>{t.contest.voteOpen}</p>
-              <Button variant="accent" className="min-h-14 px-8 text-base" onClick={onVote}>
+              <Button variant="accent" className="min-h-14 px-8 text-base" onClick={() => onTab("title")}>
                 {t.contest.goVote}
               </Button>
             </>
@@ -160,6 +205,32 @@ function Now({
         <>
           <p className="text-3xl font-bold">{t.guest.waiting}</p>
           <p>{t.guest.waitingHint}</p>
+          <div className="mt-2 grid w-full grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => onTab("wall")}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+            >
+              <MessageSquareText size={18} aria-hidden />
+              <span className="truncate">{t.guest.quickWall}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTab("song")}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+            >
+              <Mic size={18} aria-hidden />
+              <span className="truncate">{t.guest.quickSong}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onTab("title")}
+              className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-[14px] border border-paper/30 bg-stage-surface px-2 py-2 text-xs font-bold text-paper active:scale-95"
+            >
+              <Shirt size={18} aria-hidden />
+              <span className="truncate">{t.guest.quickVote}</span>
+            </button>
+          </div>
         </>
       )}
     </section>

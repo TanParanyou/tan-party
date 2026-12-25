@@ -1,6 +1,7 @@
 "use client";
 
 import { eventCodeSchema } from "@tan-party/contracts";
+import { KeyRound, LayoutDashboard, QrCode } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -59,6 +60,29 @@ export default function HomePage() {
             {t.home.staff}
           </Button>
         </form>
+        <ul className="grid gap-3 border-t border-carbon/15 pt-6 text-sm">
+          <li className="flex items-start gap-3">
+            <QrCode size={18} aria-hidden className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">{t.home.guideGuest}</p>
+              <p className="text-ink-muted">{t.home.guideGuestHint}</p>
+            </div>
+          </li>
+          <li className="flex items-start gap-3">
+            <KeyRound size={18} aria-hidden className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">{t.home.guideStaff}</p>
+              <p className="text-ink-muted">{t.home.guideStaffHint}</p>
+            </div>
+          </li>
+          <li className="flex items-start gap-3">
+            <LayoutDashboard size={18} aria-hidden className="mt-0.5 shrink-0" />
+            <div>
+              <p className="font-bold">{t.home.guideOrganizer}</p>
+              <p className="text-ink-muted">{t.home.guideOrganizerHint}</p>
+            </div>
+          </li>
+        </ul>
       </main>
     </>
   );

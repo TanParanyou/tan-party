@@ -43,18 +43,39 @@ export function ReactionOverlay({ floating }: { floating: Floating[] }) {
 
 export function ReactionBar({ onReact }: { onReact: (emoji: Reaction) => void }) {
   const { t } = useI18n();
+  const [bursts, setBursts] = useState<{ id: number; emoji: Reaction; index: number }[]>([]);
+  const fire = (emoji: Reaction, index: number) => {
+    onReact(emoji);
+    navigator.vibrate?.(15);
+    const id = nextId++;
+    setBursts((all) => [...all.slice(-11), { id, emoji, index }]);
+    setTimeout(() => setBursts((all) => all.filter((item) => item.id !== id)), 1200);
+  };
   return (
-    <div role="group" aria-label={t.wall.reactions} className="grid grid-cols-6 gap-2">
-      {REACTIONS.map((emoji) => (
-        <button
-          key={emoji}
-          type="button"
-          onClick={() => onReact(emoji)}
-          className="min-h-12 rounded-full border border-carbon text-2xl transition-transform active:scale-90"
-        >
-          {emoji}
-        </button>
-      ))}
+    <div className="relative">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-full h-24 overflow-hidden">
+        {bursts.map((item) => (
+          <span
+            key={item.id}
+            className="animate-float absolute bottom-0 -translate-x-1/2 text-3xl"
+            style={{ left: `${((item.index + 0.5) / REACTIONS.length) * 100}%` }}
+          >
+            {item.emoji}
+          </span>
+        ))}
+      </div>
+      <div role="group" aria-label={t.wall.reactions} className="grid grid-cols-6 gap-2">
+        {REACTIONS.map((emoji, index) => (
+          <button
+            key={emoji}
+            type="button"
+            onClick={() => fire(emoji, index)}
+            className="min-h-12 rounded-full border border-carbon bg-paper text-2xl transition-transform active:scale-90"
+          >
+            {emoji}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -31,6 +31,7 @@ import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
 import { Input } from "@/components/ui/Field";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
+import { formatDay } from "@/lib/event-status";
 import { fill, useI18n } from "@/lib/i18n";
 import { useRoom } from "@/lib/use-room";
 import { useWakeLock } from "@/lib/use-wake-lock";
@@ -77,7 +78,7 @@ export default function GuestPage() {
 }
 
 function Join({ event }: { event: PublicEvent }) {
-  const { t, loc } = useI18n();
+  const { t, loc, locale } = useI18n();
   const base = `/v1/join/${event.code}`;
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<GuestSearchResult | null>(null);
@@ -93,7 +94,23 @@ function Join({ event }: { event: PublicEvent }) {
   return (
     <div data-theme={event.theme}>
       <AppHeader title={loc(event.name)} />
-      <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-8">
+      <section className="border-b border-carbon bg-wash px-4 py-6">
+        <div className="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
+          <EventLogo event={event} className="max-h-16 max-w-[65%] object-contain" />
+          <h2 className="text-2xl font-bold break-words">{loc(event.name)}</h2>
+          <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
+            {event.eventDate ? (
+              <span className="rounded-full border border-carbon bg-paper px-3 py-1">
+                {formatDay(event.eventDate, locale)}
+              </span>
+            ) : null}
+            <span className="rounded-full border border-carbon bg-accent px-3 py-1 font-mono tracking-wider">
+              {event.code}
+            </span>
+          </div>
+        </div>
+      </section>
+      <main className="mx-auto flex max-w-md flex-col gap-6 px-4 py-6">
         {byName ? (
           <section className="flex flex-col gap-3">
             <Input
@@ -239,7 +256,7 @@ function GuestHome({ access }: { access: EventAccess }) {
               state={state}
               revealed={revealed}
               points={points}
-              onVote={() => setTab("title")}
+              onTab={setTab}
             />
             <div className="sticky bottom-16 mt-auto bg-paper py-2">
               <ReactionBar onReact={(emoji) => send({ type: "reaction", emoji })} />
