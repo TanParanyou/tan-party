@@ -1,6 +1,6 @@
 "use client";
 
-import type { EventRole, PublicEvent } from "@tan-party/contracts";
+import { can, type EventRole, type PublicEvent } from "@tan-party/contracts";
 import { Eye, EyeOff, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -29,9 +29,9 @@ export default function ContestPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const { t, loc } = useI18n();
   return (
-    <CrewGate eventId={eventId} roles={["ADMIN", "MC", "MODERATOR", "CHECKIN"]}>
+    <CrewGate eventId={eventId} permission="contest:entries_read">
       {(event, role) =>
-        role === "CHECKIN" ? (
+        !can(role, "wall:moderate") ? (
           <>
             <AppHeader title={loc(event.name)}>
               <StaffBar event={event} role={role} />

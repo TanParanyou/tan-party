@@ -1,6 +1,6 @@
 "use client";
 
-import { eventSummarySchema, publicEventSchema } from "@tan-party/contracts";
+import { can, eventSummarySchema, publicEventSchema, type EventRole } from "@tan-party/contracts";
 import { LogOut, Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -30,6 +30,15 @@ type Filter = (typeof FILTERS)[number];
 /** Today still counts as coming up; an event without a date shows only under "all". */
 const inFilter = (status: EventStatus, filter: Filter) =>
   filter === "all" || status === filter || (filter === "upcoming" && status === "today");
+
+const homeForRole = (eventId: string, role: EventRole) =>
+  can(role, "event:view_admin")
+    ? `/dashboard/${eventId}`
+    : can(role, "stage:control")
+      ? `/mc/${eventId}`
+      : can(role, "wall:moderate")
+        ? `/contest/${eventId}`
+        : `/desk/${eventId}`;
 
 export default function DashboardPage() {
   const { t, loc, locale } = useI18n();
@@ -107,12 +116,15 @@ export default function DashboardPage() {
                   return (
                     <Row key={event.id}>
                       <Cell wide>
-                        <Link
-                          href={`/dashboard/${event.id}`}
-                          className="inline-flex min-h-(--ctl) items-center font-semibold break-words underline decoration-line-strong underline-offset-4"
-                        >
-                          {loc(event.name)}
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={homeForRole(event.id, event.myRole)}
+                            className="inline-flex min-h-(--ctl) items-center font-semibold break-words underline decoration-line-strong underline-offset-4"
+                          >
+                            {loc(event.name)}
+                          </Link>
+                          {event.myRole !== "OWNER" ? <Tag>{t.roles[event.myRole]}</Tag> : null}
+                        </div>
                       </Cell>
                       <Cell>
                         <span className="font-mono">{event.code}</span>

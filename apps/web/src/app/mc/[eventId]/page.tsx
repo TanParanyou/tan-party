@@ -42,7 +42,7 @@ const isPanel = (name: string): name is PanelName => PANELS.some((panel) => pane
 export default function McPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
-    <CrewGate eventId={eventId} roles={["ADMIN", "MC"]}>
+    <CrewGate eventId={eventId} permission="stage:control">
       {(event, role) => <Console event={event} role={role} />}
     </CrewGate>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Guest, PublicEvent } from "@tan-party/contracts";
+import type { EventRole, Guest, PublicEvent } from "@tan-party/contracts";
 import { Check, Plus, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -25,13 +25,13 @@ type Filter = "all" | "waiting" | "arrived" | "prizes";
 export default function DeskPage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
-    <CrewGate eventId={eventId} roles={["ADMIN", "CHECKIN"]}>
+    <CrewGate eventId={eventId} permission="guests:checkin">
       {(event, role) => <Desk event={event} role={role} />}
     </CrewGate>
   );
 }
 
-function Desk({ event, role }: { event: PublicEvent; role: "ADMIN" | "MC" | "MODERATOR" | "CHECKIN" | "GUEST" }) {
+function Desk({ event, role }: { event: PublicEvent; role: EventRole }) {
   const { t, loc } = useI18n();
   const { guests, checkin, reset } = useGuests(event.id);
   const [query, setQuery] = useState("");

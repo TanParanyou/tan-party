@@ -1,6 +1,6 @@
 "use client";
 
-import type { EventDetail } from "@tan-party/contracts";
+import { can, type EventDetail } from "@tan-party/contracts";
 import { Copy, FlaskConical, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -26,10 +26,12 @@ export function CopyPanel({ event, path }: { event: EventDetail; path: string })
     return (
       <Panel title={t.copy.isRehearsal} className="bg-wash">
         <p className="text-sm">{t.copy.isRehearsalHint}</p>
-        <Button className="self-start" onClick={() => setIsDeleting(true)}>
-          <Trash2 size={18} aria-hidden />
-          {t.copy.delete}
-        </Button>
+        {can(event.myRole, "event:delete") ? (
+          <Button className="self-start" onClick={() => setIsDeleting(true)}>
+            <Trash2 size={18} aria-hidden />
+            {t.copy.delete}
+          </Button>
+        ) : null}
         {isDeleting ? (
           <ConfirmDialog
             title={t.copy.deleteTitle}
@@ -44,6 +46,7 @@ export function CopyPanel({ event, path }: { event: EventDetail; path: string })
       </Panel>
     );
   }
+  if (!can(event.myRole, "event:clone")) return null;
   return (
     <Panel title={t.copy.title}>
       <p className="text-sm text-ink-muted">{t.copy.hint}</p>

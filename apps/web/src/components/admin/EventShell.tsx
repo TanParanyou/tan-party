@@ -1,6 +1,6 @@
 "use client";
 
-import { eventSummarySchema } from "@tan-party/contracts";
+import { can, eventSummarySchema } from "@tan-party/contracts";
 import {
   Activity,
   ChartNoAxesColumn,
@@ -113,16 +113,18 @@ export function EventShell({ children }: { children: ReactNode }) {
               <UserCheck size={18} aria-hidden />
               {t.event.openDesk}
             </Link>
-            {event.isRehearsal ? null : (
+            {can(event.myRole, "event:clone") && !event.isRehearsal ? (
               <button type="button" className={menuItemClass()} disabled={clone.isPending} onClick={() => clone.mutate(true)}>
                 <FlaskConical size={18} aria-hidden />
                 {t.copy.rehearse}
               </button>
-            )}
-            <button type="button" className={menuItemClass()} disabled={clone.isPending} onClick={() => clone.mutate(false)}>
-              <Copy size={18} aria-hidden />
-              {t.copy.clone}
-            </button>
+            ) : null}
+            {can(event.myRole, "event:clone") ? (
+              <button type="button" className={menuItemClass()} disabled={clone.isPending} onClick={() => clone.mutate(false)}>
+                <Copy size={18} aria-hidden />
+                {t.copy.clone}
+              </button>
+            ) : null}
           </Menu>
           <Link href={`/stage/${event.id}`} target="_blank" aria-label={t.event.openStage} className={buttonClass("outline", "max-sm:px-0")}>
             <MonitorPlay size={18} aria-hidden />

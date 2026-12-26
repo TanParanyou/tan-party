@@ -4,6 +4,7 @@ import {
   drawAnimationSchema,
   drawHistorySchema,
   drawResultSchema,
+  eventRoleSchema,
   forfeitReasonSchema,
   MAX_BATCH_DRAW,
   prizeSchema,
@@ -357,13 +358,15 @@ function History({
 }) {
   const { t, loc, locale } = useI18n();
   const time = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
-  const describe = ({ action, detail }: AuditEntry) =>
-    fill(t.draw[`audit${action}`], {
+  const describe = ({ action, detail }: AuditEntry) => {
+    const parsedRole = eventRoleSchema.safeParse(detail.role);
+    return fill(t.draw[`audit${action}`], {
       prize: detail.prizeName ? loc(detail.prizeName) : "",
       names: detail.names?.join(", ") ?? "",
       reason: detail.reason ? t.draw[detail.reason] : "",
-      role: z.enum(["MC", "MODERATOR", "CHECKIN"]).safeParse(detail.role).data ?? ""
+      role: parsedRole.success ? t.roles[parsedRole.data] : (detail.role ?? "")
     });
+  };
 
   if (audit.length === 0) return <p className="py-2 text-sm">{t.draw.noHistory}</p>;
   return (

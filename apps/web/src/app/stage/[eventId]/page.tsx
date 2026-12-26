@@ -25,7 +25,7 @@ const soundsSchema = z.array(soundSchema);
 export default function StagePage() {
   const { eventId } = useParams<{ eventId: string }>();
   return (
-    <CrewGate eventId={eventId} roles={["ADMIN", "MC", "MODERATOR", "CHECKIN"]}>
+    <CrewGate eventId={eventId} permission="stage:view">
       {(event) => <Stage event={event} />}
     </CrewGate>
   );

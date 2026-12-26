@@ -1,6 +1,12 @@
 "use client";
 
-import { eventAccessSchema, type EventRole, type PublicEvent } from "@tan-party/contracts";
+import {
+  can,
+  eventAccessSchema,
+  type EventRole,
+  type Permission,
+  type PublicEvent
+} from "@tan-party/contracts";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ApiError, useApi } from "@/lib/api";
@@ -11,16 +17,18 @@ import { QueryGate } from "./ui/Feedback";
 
 interface CrewGateProps {
   eventId: string;
-  roles: EventRole[];
+  permission: Permission;
   children: (event: PublicEvent, role: EventRole) => ReactNode;
 }
 
-/** Shows team pages only to the right roles. The API enforces the same rule on every request. */
-export function CrewGate({ eventId, roles, children }: CrewGateProps) {
+/** Shows team pages only to roles with the required permission. The API enforces the same RBAC rule. */
+export function CrewGate({ eventId, permission, children }: CrewGateProps) {
   const { t } = useI18n();
   const access = useApi(`/v1/events/${eventId}/access`, eventAccessSchema);
 
-  if (access.data && roles.includes(access.data.role)) return children(access.data.event, access.data.role);
+  if (access.data && can(access.data.role, permission)) {
+    return children(access.data.event, access.data.role);
+  }
   const denied = access.data || (access.error instanceof ApiError && access.error.status === 403);
   return (
     <>
