@@ -1,9 +1,10 @@
 "use client";
 
 import type { PublicEvent, RoomState, StageKaraoke } from "@tan-party/contracts";
-import { Music } from "lucide-react";
+import { Megaphone, Music } from "lucide-react";
 import { EventLogo } from "@/components/EventLogo";
 import { GameStage } from "@/components/game/GameStage";
+import { useActiveAnnouncement } from "@/components/live/Announcement";
 import { ReactionOverlay, type Floating } from "@/components/live/Reactions";
 import { QrCode } from "@/components/QrCode";
 import { fill, useI18n } from "@/lib/i18n";
@@ -13,7 +14,9 @@ import { Confetti } from "./Confetti";
 import { DrawAnimation } from "./DrawAnimation";
 import { KaraokeScene } from "./KaraokeScene";
 import { ScoresScene } from "./ScoresScene";
+import { StageBackdropLayer } from "./StageBackdropLayer";
 import { StageFrame } from "./StageFrame";
+import { StageFxOverlay, type StageFxEvent } from "./StageFxOverlay";
 import { VoteScene } from "./VoteScene";
 import { WallScene } from "./WallScene";
 
@@ -30,47 +33,78 @@ interface StageCanvasProps {
   reactions?: Floating[];
   /** Given only by the projector, which is the one screen that plays karaoke video. */
   onSongEnded?: (songId: string) => void;
+  /** Short-lived visual FX bursts triggered live by the MC. */
+  fxEvents?: StageFxEvent[];
+  /** True only on the live projector screen (so MC previews don't load duplicate YouTube iframes). */
+  isProjector?: boolean;
 }
 
 /** Every size is in cqw, so the projector and the MC's small monitor show the same picture. */
 export function StageCanvas(props: StageCanvasProps) {
   const { t, loc } = useI18n();
-  const { event, state, joinUrl } = props;
+  const { event, state, joinUrl, fxEvents = [], isProjector = false } = props;
   const frame = { event, joinUrl };
+  const announcement = useActiveAnnouncement(state.announcement);
   return (
     <div
       data-theme={event.theme}
       className="live on-dark @container relative flex aspect-video w-full flex-col overflow-hidden bg-stage text-paper"
     >
-      <div className="min-h-0 flex-1">
-        {state.scene === "vote" ? (
-          <StageFrame {...frame} title={t.stage.costume} subject={state.vote ? loc(state.vote.name) : t.contest.title}>
-            <VoteScene event={event} vote={state.vote} />
-          </StageFrame>
-        ) : state.scene === "karaoke" ? (
-          <KaraokeScene event={event} karaoke={state.karaoke} joinUrl={joinUrl} onSongEnded={props.onSongEnded} />
-        ) : state.scene === "wall" ? (
-          <StageFrame {...frame} title={t.wall.title} subject={t.wall.invite}>
-            <WallScene event={event} hidden={state.wallHidden} />
-          </StageFrame>
-        ) : state.scene === "scores" ? (
-          <StageFrame {...frame} title={t.points.board}>
-            <ScoresScene scores={state.scores} />
-          </StageFrame>
-        ) : state.scene === "game" && state.game ? (
-          <StageFrame {...frame} title={t.stage[state.game.kind]}>
-            <GameStage key={state.game.id} game={state.game} />
-          </StageFrame>
-        ) : state.scene === "draw" ? (
-          <StageFrame {...frame} title={t.stage.luckyDraw} subject={state.prize ? loc(state.prize.name) : undefined}>
-            <Draw {...props} />
-          </StageFrame>
-        ) : (
-          <Welcome {...props} />
-        )}
+      <StageBackdropLayer
+        eventId={event.id}
+        backdrop={state.backdrop}
+        scene={state.scene}
+        karaoke={state.karaoke}
+        isProjector={isProjector}
+      />
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
+        {announcement ? (
+          <div
+            role="status"
+            className="mx-[3cqw] mt-[1.5cqw] flex shrink-0 items-center gap-[1.4cqw] rounded-full bg-accent px-[2.4cqw] py-[0.8cqw] text-[2.2cqw] font-bold text-carbon"
+          >
+            <Megaphone className="size-[2.4cqw] shrink-0" aria-hidden />
+            <p className="min-w-0 flex-1 truncate">{announcement.text}</p>
+          </div>
+        ) : null}
+        <div className="min-h-0 flex-1">
+          {state.scene === "vote" ? (
+            <StageFrame {...frame} title={t.stage.costume} subject={state.vote ? loc(state.vote.name) : t.contest.title}>
+              <VoteScene event={event} vote={state.vote} />
+            </StageFrame>
+          ) : state.scene === "karaoke" ? (
+            <KaraokeScene event={event} karaoke={state.karaoke} joinUrl={joinUrl} onSongEnded={props.onSongEnded} />
+          ) : state.scene === "wall" ? (
+            <StageFrame {...frame} title={t.wall.title} subject={t.wall.invite}>
+              <WallScene event={event} hidden={state.wallHidden} />
+            </StageFrame>
+          ) : state.scene === "scores" ? (
+            <StageFrame {...frame} title={t.points.board}>
+              <ScoresScene scores={state.scores} />
+            </StageFrame>
+          ) : state.scene === "game" && state.game ? (
+            <StageFrame {...frame} title={t.stage[state.game.kind]}>
+              <GameStage key={state.game.id} game={state.game} />
+            </StageFrame>
+          ) : state.scene === "draw" ? (
+            <StageFrame {...frame} title={t.stage.luckyDraw} subject={state.prize ? loc(state.prize.name) : undefined}>
+              <Draw {...props} />
+            </StageFrame>
+          ) : (
+            <Welcome {...props} />
+          )}
+        </div>
+        {state.scene === "karaoke" ? null : <Ticker karaoke={state.karaoke} />}
+        {props.reactions ? <ReactionOverlay floating={props.reactions} /> : null}
       </div>
-      {state.scene === "karaoke" ? null : <Ticker karaoke={state.karaoke} />}
-      {props.reactions ? <ReactionOverlay floating={props.reactions} /> : null}
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute inset-0 z-20 bg-stage transition-opacity duration-200",
+          state.blackout ? "opacity-95" : "opacity-0"
+        )}
+      />
+      <StageFxOverlay effects={fxEvents} />
     </div>
   );
 }

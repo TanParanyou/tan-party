@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type {
   AuditEntry,
+  BackdropKind,
   CategoryStatus,
   CheckinMode,
   CueAction,
@@ -94,6 +95,7 @@ export const events = sqliteTable(
     checkinMode: text("checkin_mode").$type<CheckinMode>().notNull(),
     openJoin: integer("open_join", { mode: "boolean" }).notNull(),
     wallMode: text("wall_mode").$type<WallMode>().notNull().default("PRE_APPROVE"),
+    blockedWords: text("blocked_words", { mode: "json" }).$type<string[]>().notNull().default([]),
     logoId: text("logo_id"),
     eventDate: text("event_date"),
     isRehearsal: integer("is_rehearsal", { mode: "boolean" }).notNull().default(false),
@@ -277,6 +279,22 @@ export const sounds = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
   },
   (table) => [index("sounds_event_idx").on(table.eventId)]
+);
+
+export const backdrops = sqliteTable(
+  "backdrops",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    kind: text("kind").$type<BackdropKind>().notNull(),
+    mime: text("mime"),
+    videoId: text("video_id"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [index("backdrops_event_idx").on(table.eventId)]
 );
 
 export const songs = sqliteTable(

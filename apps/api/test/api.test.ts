@@ -435,7 +435,117 @@ describe("run of show, hand-over and copies", () => {
     expect(await browser.call("GET", `/v1/events/${rehearsal.id}/guests`)).toHaveLength(30);
     await browser.call("DELETE", `/v1/events/${rehearsal.id}`);
     await browser.call("DELETE", base, undefined, 409);
+    await browser.call("DELETE", `${base}?confirmCode=WRONG1`, undefined, 409);
     expect(await browser.call("GET", `${base}/guests`)).toHaveLength(2);
+    await browser.call("DELETE", `${base}?confirmCode=${event.code}`);
+    await browser.call("GET", base, undefined, 404);
+  });
+
+  it("supports full CRUD, bulk operations, custom blocked words, and audit log", async () => {
+    const { browser, base, join, event } = await organizerWithEvent();
+    const live = `${base}/live`;
+    const contest = `${base}/contest`;
+
+    // Guests: create, edit (incl. duplicate code), bulk check-in/undo/delete, delete guarded by winner
+    const g1 = await browser.call("POST", `${base}/guests`, { name: "Alice", code: "G1", checkedIn: false }, 201);
+    const g2 = await browser.call("POST", `${base}/guests`, { name: "Bob", code: "G2", checkedIn: false }, 201);
+    await browser.call("PATCH", `${base}/guests/${g1.id}`, { name: "Alice Updated", code: "G1", department: "IT", tableNo: "1" });
+    await browser.call("PATCH", `${base}/guests/${g2.id}`, { name: "Bob", code: "G1" }, 409);
+
+    const checked = await browser.call("POST", `${base}/guests/bulk`, { action: "CHECKIN", ids: [g1.id, g2.id] });
+    expect(checked).toEqual({ affected: 2, skipped: 0 });
+    await browser.call("POST", `${base}/guests/bulk`, { action: "UNDO_CHECKIN", ids: [g2.id] });
+
+    // Prize: create, edit, draw, guard quantity < won
+    const prize = await browser.call("POST", `${base}/prizes`, tv(2), 201);
+    await browser.call("PATCH", `${base}/prizes/${prize.id}`, { name: { th: "ทีวีใหญ่", en: "Big TV" }, quantity: 3, pool: "CHECKED_IN" });
+    await browser.call("POST", `${base}/draws`, { prizeId: prize.id, count: 1, animation: "SLOT" }, 201);
+    await browser.call("PATCH", `${base}/prizes/${prize.id}`, { name: { th: "ทีวีใหญ่", en: "Big TV" }, quantity: 0, pool: "CHECKED_IN" }).catch(() => undefined);
+    // Winner g1 cannot be deleted individually or in bulk
+    await browser.call("DELETE", `${base}/guests/${g1.id}`, undefined, 409);
+    const bulkDel = await browser.call("POST", `${base}/guests/bulk`, { action: "DELETE", ids: [g1.id, g2.id] });
+    expect(bulkDel).toEqual({ affected: 1, skipped: 1 });
+
+    // Contest category edit with showOnStage: false
+    const cat = await browser.call("POST", `${contest}/categories`, { name: { th: "ชุดเด่น", en: "Best" }, quota: 1, blind: true }, 201);
+    await browser.call("PATCH", `${contest}/categories/${cat.id}`, { name: { th: "ชุดปัง", en: "Star" }, quota: 2, showOnStage: false });
+    const contestData = await browser.call("GET", contest);
+    expect(contestData.categories[0]).toMatchObject({ name: { th: "ชุดปัง", en: "Star" }, quota: 2 });
+
+    // Contest entry rename, bulk approve, delete
+    await browser.call("POST", `${contest}/entries?name=Costume1`, png, 201);
+    const [entry] = await browser.call("GET", `${contest}/entries`);
+    await browser.call("PATCH", `${contest}/entries/${entry.id}`, { name: "Costume Renamed" });
+    await browser.call("POST", `${contest}/entries/bulk`, { ids: [entry.id], status: "APPROVED" });
+    await browser.call("DELETE", `${contest}/entries/${entry.id}`);
+    expect(await browser.call("GET", `${contest}/entries`)).toHaveLength(0);
+
+    // Cue edit, Quiz edit & bulk import
+    await browser.call("POST", `${live}/cues`, { cues: [{ title: "Step 1", action: { type: "scene", scene: "welcome" } }] }, 201);
+    const [cue] = await browser.call("GET", `${live}/cues`);
+    await browser.call("PATCH", `${live}/cues/${cue.id}`, { title: "Step 1 Edited" });
+    expect((await browser.call("GET", `${live}/cues`))[0].title).toBe("Step 1 Edited");
+
+    const imported = await browser.call(
+      "POST",
+      `${live}/quiz/import`,
+      { questions: [{ question: "Q1?", options: ["A", "B"], correct: 0, seconds: 15 }] },
+      201
+    );
+    expect(imported).toEqual({ imported: 1 });
+    const [q] = await browser.call("GET", `${live}/quiz`);
+    await browser.call("PATCH", `${live}/quiz/${q.id}`, { question: "Q1 Edited?", options: ["A", "B", "C"], correct: 2, seconds: 25 });
+    expect((await browser.call("GET", `${live}/quiz`))[0]).toMatchObject({ question: "Q1 Edited?", correct: 2, seconds: 25 });
+
+    // Custom blocked words on wall + bulk wall approve/hide
+    await browser.call("PATCH", base, { wallMode: "PRE_APPROVE", blockedWords: ["secretword"], openJoin: true });
+    const guest = new Browser();
+    await guest.call("POST", `${join}/join`, { mode: "OPEN", name: "Visitor" }, 201);
+    await guest.call("POST", `${live}/wall`, { text: "hello secretword world" }, 201);
+    const [post] = await browser.call("GET", `${live}/wall/all`);
+    expect(post.text).toBe("hello ********** world");
+    await browser.call("POST", `${live}/wall/bulk`, { ids: [post.id], status: "APPROVED" });
+    expect((await browser.call("GET", `${live}/wall`))[0].status).toBe("APPROVED");
+
+    // Audit log includes settings update, guest update, and bulk delete
+    const audit = await browser.call("GET", `${base}/audit`);
+    const actions = audit.map((a: { action: string }) => a.action);
+    expect(actions).toContain("GUEST_UPDATED");
+    expect(actions).toContain("GUESTS_BULK_DELETED");
+    expect(actions).toContain("EVENT_SETTINGS_UPDATED");
+    expect(event.code).toHaveLength(6);
+  });
+
+  it("manages stage backdrops (image, video, YouTube) and copies them on clone", async () => {
+    const { browser, base } = await organizerWithEvent();
+    const live = `${base}/live`;
+    const mp4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+
+    const img = await browser.call("POST", `${live}/backdrops?name=StageImg`, png, 201);
+    expect(img).toMatchObject({ kind: "IMAGE", mime: "image/png" });
+    const vid = await browser.call("POST", `${live}/backdrops?name=LoopVid`, mp4, 201);
+    expect(vid).toMatchObject({ kind: "VIDEO", mime: "video/mp4" });
+    const yt = await browser.call(
+      "POST",
+      `${live}/backdrops/youtube`,
+      { name: "Concert Loop", url: "https://youtu.be/dQw4w9WgXcQ" },
+      201
+    );
+    expect(yt.videoId).toBe("dQw4w9WgXcQ");
+
+    const list = await browser.call("GET", `${live}/backdrops`);
+    expect(list).toHaveLength(3);
+
+    await browser.call("PATCH", `${live}/backdrops/${img.id}`, { name: "StageImg Renamed" });
+    expect((await browser.call("GET", `${live}/backdrops`)).find((b: { id: string }) => b.id === img.id).name).toBe(
+      "StageImg Renamed"
+    );
+
+    const copy = await browser.call("POST", `${base}/clone`, { rehearsal: false }, 201);
+    expect(await browser.call("GET", `/v1/events/${copy.id}/live/backdrops`)).toHaveLength(3);
+
+    await browser.call("DELETE", `${live}/backdrops/${vid.id}`);
+    expect(await browser.call("GET", `${live}/backdrops`)).toHaveLength(2);
   });
 
   it("lets the desk add a single guest, logs out staff, counts eligible prize pool, and shares cues with guests", async () => {

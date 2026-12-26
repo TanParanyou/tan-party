@@ -18,6 +18,7 @@ import type { RoomPlayer } from "./event-room.port.js";
 
 export interface EventRecord extends PublicEvent {
   ownerId: string;
+  blockedWords: string[];
   createdAt: Date;
 }
 
@@ -47,7 +48,8 @@ export interface EventRepository {
   findByCode(code: string): Promise<EventRecord | null>;
   /** Lists events the user owns or belongs to as an invited team member, including their role. */
   listForUser(userId: string): Promise<EventSummary[]>;
-  update(eventId: string, patch: UpdateEventInput): Promise<void>;
+  update(eventId: string, patch: UpdateEventInput, actor?: string): Promise<void>;
+  listAudit(eventId: string, limit?: number): Promise<AuditEntry[]>;
   setLogo(eventId: string, logoId: string | null): Promise<void>;
   /** Replaces the role's PIN; the new row id invalidates tokens issued for the old one. */
   replaceStaffPin(eventId: string, role: StaffRole, pinHash: string, actor: string): Promise<void>;
@@ -71,7 +73,11 @@ export interface EventSetupRepository {
   copy(
     fromId: string,
     event: EventRecord
-  ): Promise<{ sounds: { from: string; to: string }[]; prizePhotos: string[] }>;
+  ): Promise<{
+    sounds: { from: string; to: string }[];
+    prizePhotos: string[];
+    backdrops: { from: string; to: string }[];
+  }>;
   /** Simulated guests, already checked in, with one wall post each for the first few. */
   addBots(eventId: string, bots: RoomPlayer[], posts: string[]): Promise<void>;
 }
@@ -80,6 +86,19 @@ export interface GuestRepository {
   importRows(eventId: string, rows: GuestImportRow[]): Promise<void>;
   /** Adds a single guest (VIP or walk-in). Returns null when the code is already used in this event. */
   createOne(eventId: string, row: GuestImportRow & { checkedIn: boolean }): Promise<Guest | null>;
+  update(
+    eventId: string,
+    guestId: string,
+    row: GuestImportRow,
+    actor: string
+  ): Promise<"OK" | "NOT_FOUND" | "DUPLICATE_CODE">;
+  remove(eventId: string, guestId: string, actor: string): Promise<"OK" | "NOT_FOUND" | "IN_USE">;
+  bulkCheckin(eventId: string, ids: string[], checkedIn: boolean): Promise<number>;
+  bulkDelete(
+    eventId: string,
+    ids: string[],
+    actor: string
+  ): Promise<{ affected: number; skipped: number }>;
   list(eventId: string): Promise<Guest[]>;
   departments(eventId: string): Promise<string[]>;
   counts(eventId: string): Promise<{ total: number; checkedIn: number }>;
@@ -102,6 +121,11 @@ export interface DrawRepository {
     eventId: string,
     prize: { name: LocalizedText; quantity: number; pool: PrizePool; department: string | null }
   ): Promise<string>;
+  updatePrize(
+    eventId: string,
+    prizeId: string,
+    prize: { name: LocalizedText; quantity: number; pool: PrizePool; department: string | null }
+  ): Promise<"OK" | "NOT_FOUND" | "QUANTITY_BELOW_WON">;
   /** False when the prize does not exist or already has winners. */
   deletePrize(eventId: string, prizeId: string): Promise<boolean>;
   /** Returns the replaced photo, or false when the prize does not exist. */

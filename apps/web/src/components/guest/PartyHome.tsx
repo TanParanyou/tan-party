@@ -1,7 +1,7 @@
 "use client";
 
-import { cueSchema, type EventAccess, type Points, type RoomState } from "@tan-party/contracts";
-import { CalendarDays, Check, Gift, MessageSquareText, Mic, Shirt, Star, Trophy } from "lucide-react";
+import { cueSchema, type EventAccess, type Points, type RoomState, type ThemePreset } from "@tan-party/contracts";
+import { CalendarDays, Check, Gift, Mic, Star, Trophy } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
 import { Tag } from "@/components/ui/Tag";
@@ -30,7 +30,7 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
   const isDrawing = revealed < (state?.draw?.winners.length ?? 0);
   return (
     <>
-      <Now guestId={guest?.id} state={state} revealed={revealed} onTab={onTab} />
+      <Now guestId={guest?.id} theme={event.theme} state={state} revealed={revealed} onTab={onTab} />
 
       <section className="flex items-center gap-3 rounded-card border border-line bg-wash p-4">
         <Star size={24} aria-hidden className="shrink-0 text-carbon" />
@@ -124,11 +124,13 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
 
 function Now({
   guestId,
+  theme,
   state,
   revealed,
   onTab
 }: {
   guestId: string | undefined;
+  theme: ThemePreset;
   state: RoomState | null;
   revealed: number;
   onTab: (tab: GuestTab) => void;
@@ -144,12 +146,13 @@ function Now({
   return (
     <section
       role="status"
+      data-theme={isLiveMoment && !won ? theme : undefined}
       className={cn(
         "flex flex-col items-center gap-3 rounded-card border px-5 py-7 text-center",
         won
           ? "border-carbon bg-carbon text-paper"
           : isLiveMoment
-            ? "on-dark border-transparent bg-stage text-paper"
+            ? "live on-dark border-transparent bg-stage text-paper"
             : "border-line bg-wash text-carbon"
       )}
     >
@@ -196,7 +199,7 @@ function Now({
           ) : vote.status === "OPEN" ? (
             <>
               <p className="text-sm opacity-80">{t.contest.voteOpen}</p>
-              <Button variant="primary" onClick={() => onTab("title")}>
+              <Button variant="accent" onClick={() => onTab("title")}>
                 {t.contest.goVote}
               </Button>
             </>
@@ -208,32 +211,6 @@ function Now({
         <>
           <p className="text-xl font-semibold">{t.guest.waiting}</p>
           <p className="text-sm text-ink-muted">{t.guest.waitingHint}</p>
-          <div className="mt-2 grid w-full grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => onTab("wall")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
-            >
-              <MessageSquareText size={18} aria-hidden />
-              <span className="truncate">{t.guest.quickWall}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onTab("song")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
-            >
-              <Mic size={18} aria-hidden />
-              <span className="truncate">{t.guest.quickSong}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onTab("title")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
-            >
-              <Shirt size={18} aria-hidden />
-              <span className="truncate">{t.guest.quickVote}</span>
-            </button>
-          </div>
         </>
       )}
     </section>

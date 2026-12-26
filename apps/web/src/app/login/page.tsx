@@ -1,5 +1,6 @@
 "use client";
 
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const { t } = useI18n();
   const router = useRouter();
   const [isSignUp, setIsSignUp] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const submit = useAction(async (form: FormData) => {
     try {
@@ -46,21 +48,41 @@ export default function LoginPage() {
           className="flex flex-col gap-4"
         >
           {isSignUp ? <Input label={t.login.name} name="name" autoComplete="name" required maxLength={80} /> : null}
-          <Input label={t.login.email} name="email" type="email" autoComplete="email" required />
           <Input
-            label={t.login.password}
-            name="password"
-            type="password"
-            autoComplete={isSignUp ? "new-password" : "current-password"}
-            minLength={8}
+            label={t.login.email}
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder={t.login.emailPlaceholder}
             required
           />
+          <div className="relative">
+            <Input
+              label={isSignUp ? t.login.password : t.login.passwordLogin}
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete={isSignUp ? "new-password" : "current-password"}
+              minLength={isSignUp ? 8 : undefined}
+              required
+              className="pr-11"
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? t.login.hidePassword : t.login.showPassword}
+              onClick={() => setShowPassword((shown) => !shown)}
+              className="absolute right-0 bottom-0 flex h-(--field) w-11 items-center justify-center rounded-r-full text-ink-muted hover:text-carbon"
+            >
+              {showPassword ? <EyeOff size={18} aria-hidden /> : <Eye size={18} aria-hidden />}
+            </button>
+          </div>
           <ErrorText error={submit.error} />
-          <Button type="submit" variant="primary" isLoading={submit.isPending}>
+          <Button type="submit" variant="primary" className="min-h-11" isLoading={submit.isPending}>
             {isSignUp ? t.login.signUp : t.login.signIn}
           </Button>
         </form>
         <Button
+          variant="quiet"
+          className="self-center"
           onClick={() => {
             submit.reset();
             setIsSignUp(!isSignUp);

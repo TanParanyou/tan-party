@@ -11,7 +11,7 @@ import {
   type PublicEvent
 } from "@tan-party/contracts";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gift } from "lucide-react";
+import { Gift, Megaphone, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -21,6 +21,7 @@ import { GameGuest } from "@/components/game/GameGuest";
 import { GuestNav, type GuestTab } from "@/components/guest/GuestNav";
 import { PartyHome } from "@/components/guest/PartyHome";
 import { WinDialog } from "@/components/guest/WinDialog";
+import { useActiveAnnouncement } from "@/components/live/Announcement";
 import { ReactionBar } from "@/components/live/Reactions";
 import { GuestSongs } from "@/components/live/SongQueue";
 import { GuestWall } from "@/components/live/Wall";
@@ -194,6 +195,8 @@ function GuestHome({ access }: { access: EventAccess }) {
   const { t, loc } = useI18n();
   const { status, state, isDrawing, revealed, player, points, send } = useRoom(event.id, "guest");
   const { refetch } = useMe(event.id);
+  const announcement = useActiveAnnouncement(state?.announcement);
+  const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(null);
   useWakeLock();
   const draw = state?.scene === "draw" ? state.draw : null;
   const place = draw?.winners.findIndex((winner) => winner.guestId === guest?.id) ?? -1;
@@ -228,6 +231,23 @@ function GuestHome({ access }: { access: EventAccess }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <AppHeader title={loc(event.name)} />
+      {announcement && announcement.id !== dismissedAnnouncementId ? (
+        <div
+          role="status"
+          className="flex items-center gap-2 border-b border-line-strong bg-carbon px-4 py-2.5 text-sm font-medium text-paper"
+        >
+          <Megaphone size={18} aria-hidden className="shrink-0" />
+          <p className="min-w-0 flex-1 break-words">{announcement.text}</p>
+          <button
+            type="button"
+            aria-label={t.common.close}
+            onClick={() => setDismissedAnnouncementId(announcement.id)}
+            className="flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-paper/15"
+          >
+            <X size={16} aria-hidden />
+          </button>
+        </div>
+      ) : null}
       {status === "live" ? null : (
         <div className="sticky top-15 z-10 flex justify-center border-b border-line bg-paper py-2">
           <RoomStatus status={status} />
@@ -238,7 +258,9 @@ function GuestHome({ access }: { access: EventAccess }) {
           <>
             <EventLogo event={event} className="mx-auto max-h-16 max-w-[60%] object-contain" />
             <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 text-xl font-semibold break-words">{guest?.name}</p>
+              <p className="min-w-0 text-xl font-semibold break-words">
+                {fill(t.guest.greeting, { name: guest?.name ?? "" })}
+              </p>
               {guest?.tableNo ? <Tag tone="ok">{fill(t.guest.table, { n: guest.tableNo })}</Tag> : null}
             </div>
             <PartyHome
@@ -267,10 +289,18 @@ function GuestHome({ access }: { access: EventAccess }) {
       </main>
       <GuestNav tab={tab} onChange={setTab} alert={isDrawing ? "party" : vote?.status === "OPEN" ? "title" : null} />
       {state?.scene === "game" && state.game && guest ? (
-        <GameGuest key={state.game.id} game={state.game} player={player} points={points} guestId={guest.id} send={send} />
+        <GameGuest
+          key={state.game.id}
+          game={state.game}
+          theme={event.theme}
+          player={player}
+          points={points}
+          guestId={guest.id}
+          send={send}
+        />
       ) : null}
       {celebrating ? (
-        <WinDialog eventId={event.id} draw={celebrating} onClose={() => setCelebrating(null)} />
+        <WinDialog eventId={event.id} theme={event.theme} draw={celebrating} onClose={() => setCelebrating(null)} />
       ) : null}
     </div>
   );

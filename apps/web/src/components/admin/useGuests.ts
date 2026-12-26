@@ -1,6 +1,12 @@
 "use client";
 
-import { guestSchema, type Guest } from "@tan-party/contracts";
+import {
+  bulkGuestsResultSchema,
+  guestSchema,
+  type BulkGuestsInput,
+  type Guest,
+  type UpdateGuestInput
+} from "@tan-party/contracts";
 import { z } from "zod";
 import { api, useAction, useApi } from "@/lib/api";
 
@@ -13,7 +19,8 @@ export function useGuests(
   /** Live count from the room. The list is read again only while it is behind this number. */
   checkedIn?: number
 ) {
-  const path = `/v1/events/${eventId}/guests`;
+  const base = `/v1/events/${eventId}`;
+  const path = `${base}/guests`;
   const guests = useApi(path, guestListSchema, {
     refetchInterval: (query) => {
       const known = query.state.data?.filter((guest) => guest.checkedInAt).length;
@@ -22,10 +29,19 @@ export function useGuests(
   });
   const checkin = useAction(
     (guest: Guest) => api("PUT", `${path}/${guest.id}/checkin`, { checkedIn: !guest.checkedInAt }),
-    [path]
+    [path, base]
   );
   const reset = useAction((guest: Guest) => api("DELETE", `${path}/${guest.id}/device`), [path]);
-  return { guests, checkin, reset };
+  const update = useAction(
+    ({ id, input }: { id: string; input: UpdateGuestInput }) => api("PATCH", `${path}/${id}`, input),
+    [path, base]
+  );
+  const remove = useAction((guest: Guest) => api("DELETE", `${path}/${guest.id}`), [path, base]);
+  const bulk = useAction(
+    async (input: BulkGuestsInput) => bulkGuestsResultSchema.parse(await api("POST", `${path}/bulk`, input)),
+    [path, base]
+  );
+  return { guests, checkin, reset, update, remove, bulk };
 }
 
 export const matchesGuest = (guest: Guest, needle: string): boolean =>

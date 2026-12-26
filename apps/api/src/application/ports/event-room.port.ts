@@ -19,7 +19,7 @@ export interface RoomPlayer {
   department: string | null;
 }
 
-export type RoomTopic = "songs" | "wall" | "sounds" | "cues" | "contest";
+export type RoomTopic = "songs" | "wall" | "sounds" | "backdrops" | "cues" | "contest";
 
 /** What the API may change in the room directly. */
 export type RoomPatch = Partial<

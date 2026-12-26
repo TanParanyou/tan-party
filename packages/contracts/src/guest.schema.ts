@@ -23,6 +23,19 @@ export const createGuestSchema = guestImportRowSchema.extend({
 });
 export type CreateGuestInput = z.input<typeof createGuestSchema>;
 
+export const updateGuestSchema = guestImportRowSchema;
+export type UpdateGuestInput = z.infer<typeof updateGuestSchema>;
+
+export const bulkGuestsSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("CHECKIN"), ids: z.array(z.string().uuid()).min(1).max(500) }),
+  z.object({ action: z.literal("UNDO_CHECKIN"), ids: z.array(z.string().uuid()).min(1).max(500) }),
+  z.object({ action: z.literal("DELETE"), ids: z.array(z.string().uuid()).min(1).max(500) })
+]);
+export type BulkGuestsInput = z.infer<typeof bulkGuestsSchema>;
+
+export const bulkGuestsResultSchema = z.object({ affected: z.number().int(), skipped: z.number().int() });
+export type BulkGuestsResult = z.infer<typeof bulkGuestsResultSchema>;
+
 export const MAX_IMPORT_ROWS = 2000;
 export const importGuestsSchema = z.object({
   rows: z.array(guestImportRowSchema).min(1).max(MAX_IMPORT_ROWS)

@@ -36,6 +36,7 @@ export function createContainer(
   const live = createLiveRepository(db);
   const photos = createFileStorage(env.PHOTOS, "costumes");
   const soundFiles = createFileStorage(env.PHOTOS, "sounds");
+  const backdropFiles = createFileStorage(env.PHOTOS, "backdrops");
   const logoFiles = createFileStorage(env.PHOTOS, "logo");
   const prizeFiles = createFileStorage(env.PHOTOS, "prizes");
   const revealVote = new RevealVoteUseCase(contest, room);
@@ -48,6 +49,7 @@ export function createContainer(
     contest,
     photos,
     soundFiles,
+    backdropFiles,
     prizeFiles,
     wallFiles: createFileStorage(env.PHOTOS, "wall"),
     logoFiles,
@@ -59,7 +61,8 @@ export function createContainer(
     cloneEvent: new CloneEventUseCase(createEventSetupRepository(db), room, {
       logos: logoFiles,
       sounds: soundFiles,
-      prizes: prizeFiles
+      prizes: prizeFiles,
+      backdrops: backdropFiles
     }),
     joinEvent: new JoinEventUseCase(guests, room),
     runDraw: new RunDrawUseCase(draws, room),

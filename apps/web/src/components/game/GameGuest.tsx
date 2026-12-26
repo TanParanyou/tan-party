@@ -8,9 +8,10 @@ import {
   type ClientMessage,
   type GameView,
   type PlayerView,
-  type Points
+  type Points,
+  type ThemePreset
 } from "@tan-party/contracts";
-import { Check, Vibrate, X } from "lucide-react";
+import { Check, Gamepad2, Minimize2, Vibrate, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Bars } from "@/components/live/Bars";
 import { Button } from "@/components/ui/Button";
@@ -21,31 +22,74 @@ import { useCountdown } from "./useCountdown";
 
 interface Props {
   game: GameView;
+  theme: ThemePreset;
   player: PlayerView | null;
   guestId: string;
   points: Points | null;
   send: (message: ClientMessage) => boolean;
 }
 
-/** Takes over the whole phone while the MC runs a game. */
+/** Takes over the whole phone while the MC runs a game; guests can minimize it and return anytime. */
 export function GameGuest(props: Props) {
   const { t } = useI18n();
-  const { game } = props;
+  const { game, theme } = props;
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [minimized, setMinimized] = useState(false);
   // A stale answer from the previous game must not show on this one
   const player = props.player?.gameId === game.id ? props.player : null;
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (!minimized && !dialog.open) dialog.showModal();
+    if (minimized && dialog.open) dialog.close();
+    return () => {
+      if (dialog.open) dialog.close();
+    };
+  }, [minimized]);
+
+  if (minimized) {
+    return (
+      <Button
+        variant="primary"
+        className="fixed right-4 bottom-20 z-20 px-4"
+        onClick={() => setMinimized(false)}
+      >
+        <Gamepad2 size={18} aria-hidden />
+        {t.game.backToGame}
+      </Button>
+    );
+  }
+
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialogRef}
+      data-theme={theme}
       aria-label={t.game[game.kind]}
-      className="on-dark fixed inset-0 z-20 overflow-y-auto bg-stage text-paper"
+      onCancel={(event) => {
+        event.preventDefault();
+        setMinimized(true);
+      }}
+      className="live on-dark m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto border-0 bg-stage p-0 text-paper"
     >
       <div className="mx-auto flex min-h-full max-w-md flex-col items-center gap-5 px-4 py-6 text-center">
-        <p className="font-display text-2xl text-ribbon">{t.game[game.kind]}</p>
+        <div className="flex w-full items-center justify-between gap-2">
+          <span className="size-11 shrink-0" aria-hidden />
+          <p className="font-display text-2xl text-ribbon">{t.game[game.kind]}</p>
+          <button
+            type="button"
+            aria-label={t.game.minimize}
+            onClick={() => setMinimized(true)}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line-strong text-paper hover:bg-stage-surface"
+          >
+            <Minimize2 size={18} aria-hidden />
+          </button>
+        </div>
         {game.kind === "race" ? <Race {...props} game={game} player={player} /> : null}
         {game.kind === "quiz" || game.kind === "poll" ? <Choice {...props} game={game} player={player} /> : null}
         {game.kind === "bingo" ? <Bingo {...props} game={game} player={player} /> : null}
       </div>
-    </div>
+    </dialog>
   );
 }
 

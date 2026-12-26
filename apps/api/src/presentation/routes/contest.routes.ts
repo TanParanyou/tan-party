@@ -1,12 +1,13 @@
 import { Hono, type Context } from "hono";
 import {
+  bulkEntriesSchema,
   castVoteSchema,
   createCategorySchema,
   entryNameSchema,
   MAX_PHOTO_BYTES,
   revealSchema,
-  reviewEntrySchema,
   updateCategorySchema,
+  updateEntrySchema,
   type Contest,
   type MyContest
 } from "@tan-party/contracts";
@@ -101,20 +102,59 @@ export const contestRoutes = new Hono<HonoAppEnv>()
     await c.get("container").room.notify(c.get("event").id, "contest");
     return c.json({ ok: true }, 201);
   })
+  .post("/entries/bulk", reviewer, async (c) => {
+    const { ids, status } = await readBody(c, bulkEntriesSchema);
+    const { contest, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const affected = await contest.bulkReviewEntries(eventId, ids, status);
+    if (affected > 0) {
+      await room.log(eventId, {
+        kind: status === "APPROVED" ? "approved" : "rejected",
+        text: `${affected}`,
+        actor: c.get("actor").label
+      });
+      await room.notify(eventId, "contest");
+    }
+    return c.json({ affected });
+  })
   .patch("/entries/:entryId", reviewer, async (c) => {
-    const { status } = await readBody(c, reviewEntrySchema);
+    const input = await readBody(c, updateEntrySchema);
     const { contest, room } = c.get("container");
     const eventId = c.get("event").id;
     const entryId = c.req.param("entryId");
-    if (!(await contest.reviewEntry(eventId, entryId, status))) {
+    const patch = {
+      ...(input.status !== undefined ? { status: input.status } : {}),
+      ...(input.name !== undefined ? { name: input.name } : {})
+    };
+    if (!(await contest.updateEntry(eventId, entryId, patch))) {
       throw new NotFoundError("ไม่พบผู้เข้าประกวดรายนี้", "Entry not found");
     }
-    const entry = (await contest.listEntries(eventId)).find(({ id }) => id === entryId);
-    await room.log(eventId, {
-      kind: status === "APPROVED" ? "approved" : "rejected",
-      text: entry?.name ?? "",
-      actor: c.get("actor").label
-    });
+    if (input.status) {
+      const entry = (await contest.listEntries(eventId)).find(({ id }) => id === entryId);
+      await room.log(eventId, {
+        kind: input.status === "APPROVED" ? "approved" : "rejected",
+        text: entry?.name ?? "",
+        actor: c.get("actor").label
+      });
+    }
+    await room.notify(eventId, "contest");
+    return c.json({ ok: true });
+  })
+  .delete("/entries/:entryId", reviewer, async (c) => {
+    const { contest, photos, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const outcome = await contest.deleteEntry(eventId, c.req.param("entryId"));
+    if (outcome === "NOT_FOUND") {
+      throw new NotFoundError("ไม่พบผู้เข้าประกวดรายนี้", "Entry not found");
+    }
+    if (outcome === "IN_USE") {
+      throw new ConflictError(
+        "ลบไม่ได้ เพราะมีคะแนนโหวตแล้ว",
+        "This entry already has votes and cannot be deleted",
+        "ENTRY_IN_USE"
+      );
+    }
+    await photos.remove(eventId, outcome.photoId);
     await room.notify(eventId, "contest");
     return c.json({ ok: true });
   })
@@ -125,19 +165,20 @@ export const contestRoutes = new Hono<HonoAppEnv>()
     const id = await c.get("container").contest.createCategory(c.get("event").id, input);
     return c.json({ id }, 201);
   })
-  // Any change, even an empty one, also puts the category on stage
+  // Any change, even an empty one, also puts the category on stage unless showOnStage is false
   .patch("/categories/:categoryId", control, async (c) => {
     const { contest, revealVote } = c.get("container");
     const eventId = c.get("event").id;
     const categoryId = c.req.param("categoryId");
-    const patch = await readBody(c, updateCategorySchema);
+    const { showOnStage, ...patch } = await readBody(c, updateCategorySchema);
     if (!(await contest.updateCategory(eventId, categoryId, patch))) {
       throw new ConflictError(
-        "เปิดโหวตไม่ได้ เพราะหมวดนี้ประกาศผลไปแล้วหรือถูกลบ",
+        "แก้ไขไม่ได้ เพราะหมวดนี้ประกาศผลไปแล้วหรือถูกลบ",
         "This category was already announced or deleted",
         "CATEGORY_LOCKED"
       );
     }
+    if (showOnStage === false) return c.json({ ok: true });
     return c.json(await revealVote.show(eventId, categoryId));
   })
   .delete("/categories/:categoryId", control, async (c) => {

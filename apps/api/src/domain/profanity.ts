@@ -54,8 +54,34 @@ const ENGLISH_PATTERN = new RegExp(
   "giu"
 );
 
+const ASCII_WORD = /^[a-z0-9]+$/i;
+
 const mask = (word: string) => "*".repeat([...word].length);
 
-export function maskProfanity(text: string): string {
-  return text.replace(THAI_PATTERN, mask).replace(ENGLISH_PATTERN, mask);
+export function maskProfanity(text: string, extraWords: readonly string[] = []): string {
+  let result = text.replace(THAI_PATTERN, mask).replace(ENGLISH_PATTERN, mask);
+  if (extraWords.length === 0) return result;
+
+  const unique = [...new Set(extraWords.map((word) => word.trim()).filter(Boolean))];
+  if (unique.length === 0) return result;
+
+  const ascii: string[] = [];
+  const other: string[] = [];
+  for (const word of unique) {
+    if (ASCII_WORD.test(word)) ascii.push(word);
+    else other.push(word);
+  }
+
+  if (other.length > 0) {
+    const pattern = new RegExp([...other].sort((a, b) => b.length - a.length).map(escapeRegex).join("|"), "giu");
+    result = result.replace(pattern, mask);
+  }
+  if (ascii.length > 0) {
+    const pattern = new RegExp(
+      `(?<![a-z0-9])(?:${[...ascii].sort((a, b) => b.length - a.length).map(escapeRegex).join("|")})(?![a-z0-9])`,
+      "giu"
+    );
+    result = result.replace(pattern, mask);
+  }
+  return result;
 }

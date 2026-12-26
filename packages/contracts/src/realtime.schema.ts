@@ -2,6 +2,7 @@ import { z } from "zod";
 import { stageVoteSchema } from "./contest.schema.js";
 import { drawAnimationSchema, drawResultSchema } from "./draw.schema.js";
 import {
+  backdropPresetSchema,
   gameViewSchema,
   MAX_SHAKES_PER_BATCH,
   playerViewSchema,
@@ -30,6 +31,27 @@ export const sfxIdSchema = z.enum([
 ]);
 export type SfxId = z.infer<typeof sfxIdSchema>;
 
+export const announcementSchema = z.object({
+  id: z.string(),
+  text: z.string().trim().min(1).max(200),
+  expiresAt: z.number().nullable().default(null)
+});
+export type Announcement = z.infer<typeof announcementSchema>;
+
+export const stageFxSchema = z.enum(["confetti", "flash", "pulse"]);
+export type StageFx = z.infer<typeof stageFxSchema>;
+
+export const stageBackdropSchema = z.object({
+  mode: z.enum(["preset", "image", "video", "youtube"]),
+  preset: backdropPresetSchema.default("none"),
+  itemId: z.string().nullable().default(null),
+  videoId: z.string().nullable().default(null),
+  name: z.string().max(80).default(""),
+  dim: z.number().int().min(0).max(90).default(40),
+  blur: z.number().int().min(0).max(20).default(0)
+});
+export type StageBackdrop = z.infer<typeof stageBackdropSchema>;
+
 export const roomStateSchema = z.object({
   scene: sceneSchema,
   /** Prize shown on stage before the draw starts. */
@@ -51,7 +73,13 @@ export const roomStateSchema = z.object({
   /** Filled only while the scores are on stage. */
   scores: scoreboardSchema.nullable().default(null),
   /** The step of the run of show that was started last. */
-  cueId: z.string().nullable().default(null)
+  cueId: z.string().nullable().default(null),
+  /** Live announcement banner pinned or timed across the big screen and phones. */
+  announcement: announcementSchema.nullable().default(null),
+  /** Stage background layer: built-in preset, uploaded image/video, or YouTube loop. */
+  backdrop: stageBackdropSchema.nullable().default(null),
+  /** Instant blackout overlay on the big screen. */
+  blackout: z.boolean().default(false)
 });
 export type RoomState = z.infer<typeof roomStateSchema>;
 
@@ -81,7 +109,10 @@ export const logEntrySchema = z.object({
     "stage_on",
     "stage_off",
     "wall_hidden",
-    "wall_shown"
+    "wall_shown",
+    "announcement",
+    "backdrop",
+    "fx"
   ]),
   /** A name or title. For scene, game and staff_in it is the key of a translated label. */
   text: z.union([z.string(), localizedTextSchema]).default(""),
@@ -124,6 +155,15 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     soundId: z.string().uuid().nullable(),
     volume: z.number().min(0).max(1)
   }),
+  z.object({
+    type: z.literal("announce"),
+    text: z.string().trim().min(1).max(200),
+    seconds: z.number().int().min(0).max(300).optional()
+  }),
+  z.object({ type: z.literal("announce_clear") }),
+  z.object({ type: z.literal("backdrop_set"), backdrop: stageBackdropSchema.nullable() }),
+  z.object({ type: z.literal("fx_trigger"), fx: stageFxSchema }),
+  z.object({ type: z.literal("blackout"), active: z.boolean() }),
   /* Guest phones */
   z.object({ type: z.literal("reaction"), emoji: reactionSchema }),
   z.object({
@@ -144,10 +184,14 @@ export const serverMessageSchema = z.discriminatedUnion("type", [
   /** The whole log when a console connects, then one new entry at a time. */
   z.object({ type: z.literal("log"), entries: z.array(logEntrySchema) }),
   z.object({ type: z.literal("sfx"), sfxId: soundRefSchema, volume: z.number() }),
+  z.object({ type: z.literal("fx"), fx: stageFxSchema }),
   z.object({ type: z.literal("reaction"), emoji: reactionSchema }),
   z.object({ type: z.literal("player"), player: playerViewSchema }),
   /** Tells team screens to read a list again, instead of polling it. */
-  z.object({ type: z.literal("refresh"), topic: z.enum(["songs", "wall", "sounds", "cues", "contest"]) }),
+  z.object({
+    type: z.literal("refresh"),
+    topic: z.enum(["songs", "wall", "sounds", "backdrops", "cues", "contest"])
+  }),
   /* One changed row for guest phones: 500 of them must not all read the list again */
   z.object({ type: z.literal("wall_post"), post: wallPostSchema }),
   z.object({ type: z.literal("wall_remove"), id: z.string() }),

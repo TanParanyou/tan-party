@@ -1,5 +1,18 @@
 import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
-import { auditLogs, eventMembers, events, guests, staffAccess, users } from "@tan-party/db";
+import {
+  auditLogs,
+  contestEntries,
+  drawWinners,
+  eventMembers,
+  events,
+  guests,
+  prizes,
+  songs,
+  staffAccess,
+  users,
+  voteCategories,
+  wallPosts
+} from "@tan-party/db";
 import type { EventRepository } from "../../application/ports/repositories.js";
 import type { AppDatabase } from "../db/client.js";
 
@@ -30,7 +43,7 @@ export function createEventRepository(db: AppDatabase): EventRepository {
         .where(or(eq(events.ownerId, userId), eq(eventMembers.userId, userId)))
         .groupBy(events.id, eventMembers.role)
         .orderBy(desc(events.createdAt));
-      return rows.map(({ event: { ownerId, createdAt, ...event }, memberRole, ...counts }) => ({
+      return rows.map(({ event: { ownerId, blockedWords: _blocked, createdAt, ...event }, memberRole, ...counts }) => ({
         ...event,
         ...counts,
         myRole: ownerId === userId ? "OWNER" : (memberRole ?? "CHECKIN"),
@@ -38,10 +51,36 @@ export function createEventRepository(db: AppDatabase): EventRepository {
       }));
     },
 
-    update: async (eventId, patch) => {
-      if (Object.keys(patch).length > 0) {
+    update: async (eventId, patch, actor) => {
+      if (Object.keys(patch).length === 0) return;
+      if (actor) {
+        await db.batch([
+          db.update(events).set(patch).where(eq(events.id, eventId)),
+          db.insert(auditLogs).values({
+            id: crypto.randomUUID(),
+            eventId,
+            action: "EVENT_SETTINGS_UPDATED",
+            actor,
+            detail: {},
+            createdAt: new Date()
+          })
+        ]);
+      } else {
         await db.update(events).set(patch).where(eq(events.id, eventId));
       }
+    },
+
+    listAudit: async (eventId, limit = 500) => {
+      const rows = await db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.eventId, eventId))
+        .orderBy(desc(auditLogs.createdAt), sql`rowid desc`)
+        .limit(limit);
+      return rows.map(({ eventId: _event, createdAt, ...entry }) => ({
+        ...entry,
+        createdAt: createdAt.toISOString()
+      }));
     },
 
     setLogo: async (eventId, logoId) => {
@@ -218,7 +257,17 @@ export function createEventRepository(db: AppDatabase): EventRepository {
       return true;
     },
     remove: async (eventId) => {
-      await db.delete(events).where(eq(events.id, eventId));
+      // Delete referencing rows first so live events with winners/votes/posts can be removed cleanly.
+      await db.batch([
+        db.delete(drawWinners).where(eq(drawWinners.eventId, eventId)),
+        db.delete(wallPosts).where(eq(wallPosts.eventId, eventId)),
+        db.delete(voteCategories).where(eq(voteCategories.eventId, eventId)),
+        db.delete(contestEntries).where(eq(contestEntries.eventId, eventId)),
+        db.delete(songs).where(eq(songs.eventId, eventId)),
+        db.delete(prizes).where(eq(prizes.eventId, eventId)),
+        db.delete(guests).where(eq(guests.eventId, eventId)),
+        db.delete(events).where(eq(events.id, eventId))
+      ]);
     }
   };
 }

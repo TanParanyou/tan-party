@@ -18,7 +18,11 @@ export interface ContestRepository {
   findCategory(eventId: string, categoryId: string): Promise<VoteCategory | null>;
   createCategory(eventId: string, input: CreateCategoryInput): Promise<string>;
   /** False when missing, or when reopening a category whose results were already announced. */
-  updateCategory(eventId: string, categoryId: string, patch: UpdateCategoryInput): Promise<boolean>;
+  updateCategory(
+    eventId: string,
+    categoryId: string,
+    patch: Omit<UpdateCategoryInput, "showOnStage">
+  ): Promise<boolean>;
   /** False when missing or already voted on. */
   deleteCategory(eventId: string, categoryId: string): Promise<boolean>;
   /** False when another tap already advanced it. */
@@ -36,6 +40,13 @@ export interface ContestRepository {
     entry: { guestId: string | null; name: string; photoId: string; status: EntryStatus }
   ): Promise<boolean>;
   reviewEntry(eventId: string, entryId: string, status: EntryStatus): Promise<boolean>;
+  updateEntry(
+    eventId: string,
+    entryId: string,
+    patch: { status?: EntryStatus; name?: string }
+  ): Promise<boolean>;
+  deleteEntry(eventId: string, entryId: string): Promise<{ photoId: string } | "NOT_FOUND" | "IN_USE">;
+  bulkReviewEntries(eventId: string, ids: string[], status: "APPROVED" | "REJECTED"): Promise<number>;
 
   /** False when voting is closed, the entry is not approved, or the guest's quota is used up. */
   castVote(eventId: string, guestId: string, input: CastVoteInput): Promise<boolean>;

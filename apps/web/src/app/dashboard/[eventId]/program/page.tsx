@@ -7,25 +7,27 @@ import {
   quizQuestionSchema,
   type NewCue
 } from "@tan-party/contracts";
-import { Sparkles } from "lucide-react";
+import { SlidersHorizontal, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { z } from "zod";
 import { useEvent } from "@/components/admin/EventContext";
 import { PageHead } from "@/components/admin/PageHead";
 import { GamePanel } from "@/components/game/GamePanel";
+import { BackdropPanel } from "@/components/mc/BackdropPanel";
 import { DrawPanel } from "@/components/mc/DrawPanel";
 import { ShowPanel } from "@/components/mc/ShowPanel";
 import { Soundboard } from "@/components/mc/Soundboard";
 import { VotePanel } from "@/components/mc/VotePanel";
-import { Button } from "@/components/ui/Button";
-import { ErrorText, QueryGate } from "@/components/ui/Feedback";
+import { Button, buttonClass } from "@/components/ui/Button";
+import { ErrorText } from "@/components/ui/Feedback";
 import { Segmented } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { livePath } from "@/lib/live";
 
-const TABS = ["show", "draw", "vote", "game", "sounds"] as const;
+const TABS = ["show", "draw", "vote", "game", "sounds", "backdrops"] as const;
 type Tab = (typeof TABS)[number];
 
 const prizesSchema = z.array(prizeSchema);
@@ -38,10 +40,20 @@ export default function ProgramPage() {
   const { event, room } = useEvent();
   const [tab, setTab] = useState<Tab>("show");
   const isLive = room.status === "live";
+  const mode = event.isRehearsal ? "live" : "prep";
 
   return (
     <>
       <PageHead title={t.admin.program} hint={t.admin.programHint} />
+      {mode === "prep" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-wash px-4 py-3 text-sm">
+          <p className="text-ink-muted">{t.admin.prepModeNotice}</p>
+          <Link href={`/mc/${event.id}`} className={buttonClass("outline")}>
+            <SlidersHorizontal size={16} aria-hidden />
+            {t.admin.openMc}
+          </Link>
+        </div>
+      ) : null}
       <StarterBanner eventId={event.id} />
       <div className="overflow-x-auto">
         <Segmented
@@ -52,19 +64,17 @@ export default function ProgramPage() {
         />
       </div>
       {tab === "show" ? (
-        <ShowPanel eventId={event.id} cueId={room.state?.cueId ?? null} disabled={!isLive || room.isDrawing} />
+        <ShowPanel eventId={event.id} cueId={room.state?.cueId ?? null} disabled={!isLive || room.isDrawing} mode={mode} />
       ) : tab === "draw" ? (
-        room.state ? (
-          <DrawPanel eventId={event.id} state={room.state} isDrawing={room.isDrawing} isLive={isLive} send={room.send} />
-        ) : (
-          <QueryGate error={null} onRetry={() => undefined} />
-        )
+        <DrawPanel eventId={event.id} state={room.state} isDrawing={room.isDrawing} isLive={isLive} mode={mode} send={room.send} />
       ) : tab === "vote" ? (
-        <VotePanel eventId={event.id} onStage={room.state?.scene === "vote" ? room.state.vote : null} isDrawing={room.isDrawing} />
+        <VotePanel eventId={event.id} onStage={room.state?.scene === "vote" ? room.state.vote : null} isDrawing={room.isDrawing} mode={mode} />
       ) : tab === "game" ? (
-        <GamePanel eventId={event.id} game={room.state?.game ?? null} isLive={isLive} />
+        <GamePanel eventId={event.id} game={room.state?.game ?? null} isLive={isLive} mode={mode} />
+      ) : tab === "sounds" ? (
+        <Soundboard eventId={event.id} bgmId={room.state?.bgm?.soundId ?? null} isLive={isLive} mode={mode} send={room.send} />
       ) : (
-        <Soundboard eventId={event.id} bgmId={room.state?.bgm?.soundId ?? null} isLive={isLive} send={room.send} />
+        <BackdropPanel eventId={event.id} backdrop={room.state?.backdrop ?? null} isLive={isLive} mode={mode} send={room.send} />
       )}
     </>
   );
@@ -81,7 +91,7 @@ function StarterBanner({ eventId }: { eventId: string }) {
 
   const seed = useAction(async () => {
     await api("POST", `${base}/prizes`, {
-      name: { th: "iPad Air", en: "iPad Air" },
+      name: { th: t.admin.starterPrize1, en: "iPad Air" },
       quantity: 1,
       pool: "CHECKED_IN"
     });
@@ -106,29 +116,37 @@ function StarterBanner({ eventId }: { eventId: string }) {
     );
     const quiz1 = idSchema.parse(
       await api("POST", `${live}/quiz`, {
-        question: "ปีนี้บริษัทเราจัดงานเลี้ยงธีมอะไร?",
-        options: ["Neon Party", "Cowboy", "Medieval", "Outer Space"],
+        question: t.admin.starterQuiz1Q,
+        options: [t.admin.starterQuiz1A1, t.admin.starterQuiz1A2, t.admin.starterQuiz1A3, t.admin.starterQuiz1A4],
         correct: 0,
         seconds: 15
       })
     );
     await api("POST", `${live}/quiz`, {
-      question: "กิจกรรมไหนที่จะแจกของรางวัลใหญ่ที่สุดคืนนี้?",
-      options: ["Karaoke", "Lucky Draw", "Photo Wall", "Shake Race"],
+      question: t.admin.starterQuiz2Q,
+      options: [t.admin.starterQuiz2A1, t.admin.starterQuiz2A2, t.admin.starterQuiz2A3, t.admin.starterQuiz2A4],
       correct: 1,
       seconds: 15
     });
     const starterCues: NewCue[] = [
       { title: t.mc.welcome, action: { type: "scene", scene: "welcome" } },
       { title: `${t.game.race} (${t.game.SOLO})`, action: { type: "game", command: { action: "start_race", mode: "SOLO", seconds: 20 } } },
-      { title: quiz1.id ? "Quiz: ธีมงานเลี้ยงปีนี้" : t.game.quiz, action: { type: "game", command: { action: "start_quiz", questionId: quiz1.id } } },
-      { title: "โหวตชุดแต่งกายยอดเยี่ยม", action: { type: "vote", categoryId: category.id } },
-      { title: "จับรางวัล: Gift Voucher 1,000 บาท", action: { type: "prize", prizeId: voucher.id } },
+      { title: t.admin.starterCueQuiz, action: { type: "game", command: { action: "start_quiz", questionId: quiz1.id } } },
+      { title: t.admin.starterCueVote, action: { type: "vote", categoryId: category.id } },
+      { title: t.admin.starterCueDraw, action: { type: "prize", prizeId: voucher.id } },
       { title: t.mc.scores, action: { type: "scene", scene: "scores" } }
     ];
     await api("POST", `${live}/cues`, { cues: starterCues });
+    await api("POST", `${live}/backdrops/youtube`, {
+      name: "Lo-Fi Neon Stage",
+      url: "https://www.youtube.com/watch?v=jfKfPfyJRdk"
+    });
+    await api("POST", `${live}/backdrops/youtube`, {
+      name: "Concert Lights Loop",
+      url: "https://www.youtube.com/watch?v=5qap5aO4i9A"
+    });
     toast(t.admin.starterSeeded);
-  }, [`${base}/prizes`, `${base}/contest`, `${live}/quiz`, `${live}/cues`]);
+  }, [`${base}/prizes`, `${base}/contest`, `${live}/quiz`, `${live}/cues`, `${live}/backdrops`]);
 
   const isLoaded = Boolean(prizes.data && cues.data && questions.data && contest.data);
   const isEmpty =

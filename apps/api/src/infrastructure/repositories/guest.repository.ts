@@ -1,5 +1,14 @@
-import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
-import { auditLogs, guests } from "@tan-party/db";
+import { and, asc, count, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import {
+  auditLogs,
+  contestEntries,
+  drawWinners,
+  guests,
+  songs,
+  songVotes,
+  votes,
+  wallPosts
+} from "@tan-party/db";
 import type { GuestRecord, GuestRepository } from "../../application/ports/repositories.js";
 import type { AppDatabase } from "../db/client.js";
 
@@ -8,6 +17,36 @@ const SEARCH_LIMIT = 8;
 export function createGuestRepository(db: AppDatabase): GuestRepository {
   const inEvent = (eventId: string, guestId: string) =>
     and(eq(guests.eventId, eventId), eq(guests.id, guestId));
+
+  const unusedGuest = (eventId: string) =>
+    and(
+      notExists(
+        db
+          .select()
+          .from(drawWinners)
+          .where(and(eq(drawWinners.eventId, eventId), eq(drawWinners.guestId, guests.id)))
+      ),
+      notExists(
+        db
+          .select()
+          .from(contestEntries)
+          .where(and(eq(contestEntries.eventId, eventId), eq(contestEntries.guestId, guests.id)))
+      ),
+      notExists(db.select().from(votes).where(eq(votes.guestId, guests.id))),
+      notExists(
+        db
+          .select()
+          .from(songs)
+          .where(and(eq(songs.eventId, eventId), eq(songs.guestId, guests.id)))
+      ),
+      notExists(db.select().from(songVotes).where(eq(songVotes.guestId, guests.id))),
+      notExists(
+        db
+          .select()
+          .from(wallPosts)
+          .where(and(eq(wallPosts.eventId, eventId), eq(wallPosts.guestId, guests.id)))
+      )
+    );
 
   return {
     /**
@@ -58,6 +97,88 @@ export function createGuestRepository(db: AppDatabase): GuestRepository {
         checkedInAt: row.checkedIn ? now.toISOString() : null,
         hasDevice: false
       };
+    },
+
+    update: async (eventId, guestId, row, actor) => {
+      const existing = await db.select({ id: guests.id }).from(guests).where(inEvent(eventId, guestId)).get();
+      if (!existing) return "NOT_FOUND";
+      try {
+        await db.batch([
+          db
+            .update(guests)
+            .set({ name: row.name, code: row.code, department: row.department, tableNo: row.tableNo })
+            .where(inEvent(eventId, guestId)),
+          db.insert(auditLogs).values({
+            id: crypto.randomUUID(),
+            eventId,
+            action: "GUEST_UPDATED",
+            actor,
+            detail: { names: [row.name] },
+            createdAt: new Date()
+          })
+        ]);
+        return "OK";
+      } catch (error) {
+        if (String(error).includes("UNIQUE constraint failed")) return "DUPLICATE_CODE";
+        throw error;
+      }
+    },
+
+    remove: async (eventId, guestId, actor) => {
+      const existing = await db
+        .select({ name: guests.name })
+        .from(guests)
+        .where(inEvent(eventId, guestId))
+        .get();
+      if (!existing) return "NOT_FOUND";
+      const deleted = await db
+        .delete(guests)
+        .where(and(inEvent(eventId, guestId), unusedGuest(eventId)))
+        .returning({ id: guests.id });
+      if (deleted.length === 0) return "IN_USE";
+      await db.insert(auditLogs).values({
+        id: crypto.randomUUID(),
+        eventId,
+        action: "GUEST_DELETED",
+        actor,
+        detail: { names: [existing.name] },
+        createdAt: new Date()
+      });
+      return "OK";
+    },
+
+    bulkCheckin: async (eventId, ids, checkedIn) => {
+      const rows = await db
+        .update(guests)
+        .set({ checkedInAt: checkedIn ? sql`coalesce(${guests.checkedInAt}, ${Date.now()})` : null })
+        .where(and(eq(guests.eventId, eventId), inArray(guests.id, ids)))
+        .returning({ id: guests.id });
+      return rows.length;
+    },
+
+    bulkDelete: async (eventId, ids, actor) => {
+      const uniqueIds = [...new Set(ids)];
+      const existing = await db
+        .select({ total: count() })
+        .from(guests)
+        .where(and(eq(guests.eventId, eventId), inArray(guests.id, uniqueIds)))
+        .get();
+      const deleted = await db
+        .delete(guests)
+        .where(and(eq(guests.eventId, eventId), inArray(guests.id, uniqueIds), unusedGuest(eventId)))
+        .returning({ id: guests.id });
+      if (deleted.length > 0) {
+        await db.insert(auditLogs).values({
+          id: crypto.randomUUID(),
+          eventId,
+          action: "GUESTS_BULK_DELETED",
+          actor,
+          detail: { count: deleted.length },
+          createdAt: new Date()
+        });
+      }
+      const totalExisting = existing?.total ?? 0;
+      return { affected: deleted.length, skipped: Math.max(0, totalExisting - deleted.length) };
     },
 
     list: async (eventId) => {

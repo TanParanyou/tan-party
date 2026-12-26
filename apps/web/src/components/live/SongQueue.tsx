@@ -3,8 +3,10 @@
 import { songSchema, type Song, type SongAction } from "@tan-party/contracts";
 import { ArrowUpToLine, Check, Play, ThumbsUp, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
@@ -45,7 +47,9 @@ export function GuestSongs({ eventId, guestName }: { eventId: string; guestName:
         {!visible ? (
           <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
         ) : visible.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t.song.empty}</p>
+          <p className="rounded-card border border-dashed border-line-strong bg-wash px-4 py-8 text-center text-sm text-ink-muted">
+            {t.song.empty}
+          </p>
         ) : (
           <ul className="divide-y divide-line rounded-card border border-line">
             {visible.map((song) => (
@@ -89,19 +93,41 @@ export function SongPanel({ eventId, canAdd }: { eventId: string; canAdd: boolea
   const { t } = useI18n();
   const path = `${livePath(eventId)}/songs`;
   const songs = useSongs(eventId);
+  const [confirmRejectAll, setConfirmRejectAll] = useState(false);
   const update = useAction(
     ({ id, action }: { id: string; action: SongAction }) => api("PATCH", `${path}/${id}`, { action }),
     [path]
   );
+  const bulk = useAction(
+    ({ ids, action }: { ids: string[]; action: "APPROVE" | "REJECT" }) => api("POST", `${path}/bulk`, { ids, action }),
+    [path]
+  );
+  const pendingIds = (songs.data ?? []).filter((song) => song.status === "PENDING").map((song) => song.id);
   const act = (id: string, action: SongAction, label: string, Icon: typeof Check) => (
-    <Button disabled={update.isPending} onClick={() => update.mutate({ id, action })}>
+    <Button disabled={update.isPending || bulk.isPending} onClick={() => update.mutate({ id, action })}>
       <Icon size={18} aria-hidden />
       {label}
     </Button>
   );
   return (
     <Panel title={t.song.queue}>
-      <ErrorText error={update.error} />
+      {pendingIds.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="primary"
+            disabled={bulk.isPending}
+            onClick={() => bulk.mutate({ ids: pendingIds, action: "APPROVE" })}
+          >
+            <Check size={16} aria-hidden />
+            {fill(t.admin.approveAll, { n: pendingIds.length })}
+          </Button>
+          <Button disabled={bulk.isPending} onClick={() => setConfirmRejectAll(true)}>
+            <X size={16} aria-hidden />
+            {t.admin.rejectAll}
+          </Button>
+        </div>
+      ) : null}
+      <ErrorText error={update.error ?? bulk.error} />
       {!songs.data ? (
         <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
       ) : songs.data.length === 0 ? (
@@ -136,6 +162,22 @@ export function SongPanel({ eventId, canAdd }: { eventId: string; canAdd: boolea
           <summary className="min-h-11 cursor-pointer py-2 font-bold">{t.song.requestTitle}</summary>
           <SongAdd eventId={eventId} forGuest={false} />
         </details>
+      ) : null}
+      {confirmRejectAll ? (
+        <ConfirmDialog
+          title={fill(t.admin.rejectAllTitle, { n: pendingIds.length })}
+          body={t.admin.rejectAllBody}
+          confirmLabel={t.admin.rejectAll}
+          isLoading={bulk.isPending}
+          error={bulk.error}
+          onConfirm={() =>
+            bulk.mutate(
+              { ids: pendingIds, action: "REJECT" },
+              { onSuccess: () => setConfirmRejectAll(false) }
+            )
+          }
+          onClose={() => setConfirmRejectAll(false)}
+        />
       ) : null}
     </Panel>
   );

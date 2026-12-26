@@ -1,7 +1,7 @@
 "use client";
 
 import type { EventDetail } from "@tan-party/contracts";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useRoom } from "@/lib/use-room";
 
 interface EventAdmin {
@@ -16,7 +16,8 @@ const EventContext = createContext<EventAdmin | null>(null);
 /** One live connection for every page of the event, so moving between them never reconnects. */
 export function EventProvider({ event, children }: { event: EventDetail; children: ReactNode }) {
   const room = useRoom(event.id, "console");
-  return <EventContext.Provider value={{ event, path: `/v1/events/${event.id}`, room }}>{children}</EventContext.Provider>;
+  const value = useMemo(() => ({ event, path: `/v1/events/${event.id}`, room }), [event, room]);
+  return <EventContext.Provider value={value}>{children}</EventContext.Provider>;
 }
 
 export function useEvent(): EventAdmin {

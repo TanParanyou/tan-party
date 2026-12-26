@@ -33,6 +33,9 @@ export const createPrizeSchema = z
   });
 export type CreatePrizeInput = z.input<typeof createPrizeSchema>;
 
+export const updatePrizeSchema = createPrizeSchema;
+export type UpdatePrizeInput = z.input<typeof updatePrizeSchema>;
+
 export const prizeSchema = z.object({
   id: z.string(),
   name: localizedTextSchema,
@@ -92,7 +95,11 @@ export const auditEntrySchema = z.object({
     "DEVICE_RESET",
     "WALL_DELETE",
     "CLAIM",
-    "UNCLAIM"
+    "UNCLAIM",
+    "GUEST_UPDATED",
+    "GUEST_DELETED",
+    "GUESTS_BULK_DELETED",
+    "EVENT_SETTINGS_UPDATED"
   ]),
   actor: z.string(),
   detail: z.object({
@@ -100,7 +107,8 @@ export const auditEntrySchema = z.object({
     names: z.array(z.string()).optional(),
     reason: forfeitReasonSchema.optional(),
     role: z.string().optional(),
-    email: z.string().optional()
+    email: z.string().optional(),
+    count: z.number().int().optional()
   }),
   createdAt: z.string()
 });

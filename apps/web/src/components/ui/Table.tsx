@@ -10,7 +10,7 @@ import { Input } from "./Field";
 /** A table on a wide screen, a list of rows on a phone. The last column holds the row's action. */
 export function Table({ head, children }: { head: ReactNode[]; children: ReactNode }) {
   return (
-    <div className="overflow-hidden rounded-card border border-line">
+    <div className="overflow-x-auto rounded-card border border-line">
       <table className="w-full text-left max-md:block">
         <thead className="bg-wash text-xs max-md:sr-only">
           <tr>

@@ -14,7 +14,7 @@ import { fill, useI18n } from "@/lib/i18n";
 import { readXlsx } from "@/lib/xlsx";
 
 export function ImportDialog({ path, onClose }: { path: string; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [text, setText] = useState("");
   const [unreadable, setUnreadable] = useState(false);
   const { rows, skipped } = useMemo(() => parseGuests(text), [text]);
@@ -70,11 +70,19 @@ export function ImportDialog({ path, onClose }: { path: string; onClose: () => v
             onClick={() =>
               download(
                 "guests-template.csv",
-                toCsv([
-                  ["ชื่อ", "รหัส", "แผนก", "โต๊ะ"],
-                  ["สมชาย ใจดี", "EMP001", "Engineering", "A1"],
-                  ["สุดา รักงาน", "EMP002", "Marketing", "B2"]
-                ])
+                toCsv(
+                  locale === "en"
+                    ? [
+                        ["Name", "Code", "Department", "Table"],
+                        ["Alex Chen", "EMP001", "Engineering", "A1"],
+                        ["Suda Lee", "EMP002", "Marketing", "B2"]
+                      ]
+                    : [
+                        ["ชื่อ", "รหัส", "แผนก", "โต๊ะ"],
+                        ["สมชาย ใจดี", "EMP001", "Engineering", "A1"],
+                        ["สุดา รักงาน", "EMP002", "Marketing", "B2"]
+                      ]
+                )
               )
             }
           >

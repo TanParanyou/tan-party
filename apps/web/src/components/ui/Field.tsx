@@ -52,6 +52,12 @@ type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
 
 export function Select({ label, hideLabel, options, ...rest }: SelectProps) {
   const id = useId();
+  const seen = new Set<string>();
+  const uniqueOptions = options.filter((option) => {
+    if (seen.has(option.value)) return false;
+    seen.add(option.value);
+    return true;
+  });
   return (
     <Labelled id={id} label={label} hideLabel={hideLabel}>
       <div className="relative">
@@ -61,7 +67,7 @@ export function Select({ label, hideLabel, options, ...rest }: SelectProps) {
           className={cn(CONTROL, "appearance-none py-0 pr-11 leading-normal")}
           {...rest}
         >
-          {options.map((option) => (
+          {uniqueOptions.map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -75,7 +81,7 @@ export function Select({ label, hideLabel, options, ...rest }: SelectProps) {
 
 export function Checkbox({ label, ...rest }: InputHTMLAttributes<HTMLInputElement> & { label: string }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-bold">
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-3 py-1 text-sm font-semibold">
       <input type="checkbox" className="size-5 shrink-0 accent-carbon" {...rest} />
       {label}
     </label>

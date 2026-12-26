@@ -19,7 +19,7 @@ export function decodeCsv(bytes: ArrayBuffer): string {
 }
 
 /** RFC 4180 cells: quoted commas, quoted line breaks and doubled quotes. Tabs allow pasting from a sheet. */
-function parseCells(text: string): string[][] {
+export function parseCells(text: string): string[][] {
   const delimiter = text.split("\n", 1)[0]?.includes("\t") ? "\t" : ",";
   const rows: string[][] = [];
   let row: string[] = [];

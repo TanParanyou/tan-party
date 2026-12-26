@@ -119,7 +119,7 @@ export default function DashboardPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={homeForRole(event.id, event.myRole)}
-                            className="inline-flex min-h-(--ctl) items-center font-semibold break-words underline decoration-line-strong underline-offset-4"
+                            className="inline-flex min-h-(--ctl) items-center font-semibold break-words no-underline underline-offset-4 hover:underline"
                           >
                             {loc(event.name)}
                           </Link>

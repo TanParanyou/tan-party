@@ -11,6 +11,7 @@ import { eventStatus } from "../src/lib/event-status";
 import { toCsv, zipFiles } from "../src/lib/export";
 import { parseGuests } from "../src/lib/guest-csv";
 import { mergePost, mergeSong } from "../src/lib/live";
+import { parseQuizQuestions } from "../src/lib/quiz-csv";
 import { readXlsx } from "../src/lib/xlsx";
 
 /** An independent reader: names, the first corrupt file (none), and the first file's bytes. */
@@ -165,5 +166,21 @@ describe("arrivals", () => {
       { department: "HR", arrived: 1, total: 2 },
       { department: null, arrived: 1, total: 1 }
     ]);
+  });
+});
+
+describe("quiz CSV", () => {
+  it("parses Thai and English headers, A-D and 1-4 answers, and skips invalid rows", () => {
+    const csv =
+      "คำถาม,ตัวเลือก1,ตัวเลือก2,ตัวเลือก3,ตัวเลือก4,เฉลย,วินาที\n" +
+      '"2+2=?","3","4","5","6",B,15\n' +
+      "Color?,Red,Blue,,,1,\n" +
+      "Bad?,OnlyOne,,,,1,10\n";
+    const { rows, skipped } = parseQuizQuestions(csv);
+    expect(rows).toEqual([
+      { question: "2+2=?", options: ["3", "4", "5", "6"], correct: 1, seconds: 15 },
+      { question: "Color?", options: ["Red", "Blue"], correct: 0, seconds: 20 }
+    ]);
+    expect(skipped).toEqual([4]);
   });
 });

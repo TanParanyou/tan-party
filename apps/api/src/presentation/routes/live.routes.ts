@@ -1,10 +1,17 @@
 import { Hono, type Context } from "hono";
 import {
   addCuesSchema,
+  backdropNameSchema,
+  bulkSongsSchema,
+  bulkWallSchema,
   createQuizQuestionSchema,
   createWallPostSchema,
+  createYoutubeBackdropSchema,
   gameCommandSchema,
+  importQuizQuestionsSchema,
   MAX_AUDIO_BYTES,
+  MAX_BACKDROP_IMAGE_BYTES,
+  MAX_BACKDROP_VIDEO_BYTES,
   MAX_CUES,
   orderCuesSchema,
   parseVideoId,
@@ -12,7 +19,10 @@ import {
   reviewWallSchema,
   soundKindSchema,
   soundNameSchema,
+  updateBackdropSchema,
+  updateCueSchema,
   updateSongSchema,
+  updateSoundSchema,
   wallPanicSchema,
   wallTextSchema,
   type SongSearch
@@ -25,6 +35,7 @@ import {
 } from "../../domain/errors/domain-error.js";
 import { maskProfanity } from "../../domain/profanity.js";
 import { detectAudioType } from "../../application/utils/audio-type.js";
+import { detectBackdropType } from "../../application/utils/backdrop-type.js";
 import { POINTS } from "../../application/game-rules.js";
 import { toPlayer, type GuestRecord } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
@@ -68,12 +79,92 @@ export const liveRoutes = new Hono<HonoAppEnv>()
   .get("/sounds/:soundId/file", crew, async (c) =>
     sendFile(c, await c.get("container").soundFiles.get(c.get("event").id, c.req.param("soundId")))
   )
+  .patch("/sounds/:soundId", control, async (c) => {
+    const input = await readBody(c, updateSoundSchema);
+    const { live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const patch = {
+      ...(input.name !== undefined ? { name: input.name } : {}),
+      ...(input.kind !== undefined ? { kind: input.kind } : {})
+    };
+    if (!(await live.updateSound(eventId, c.req.param("soundId"), patch))) throw notFound();
+    await room.notify(eventId, "sounds");
+    return c.json({ ok: true });
+  })
   .delete("/sounds/:soundId", control, async (c) => {
     const { live, soundFiles, room } = c.get("container");
     const eventId = c.get("event").id;
     if (!(await live.deleteSound(eventId, c.req.param("soundId")))) throw notFound();
     await soundFiles.remove(eventId, c.req.param("soundId"));
     await room.notify(eventId, "sounds");
+    return c.json({ ok: true });
+  })
+
+  /* ---------- Stage backdrops ---------- */
+  .get("/backdrops", crew, async (c) => c.json(await c.get("container").live.listBackdrops(c.get("event").id)))
+  .post("/backdrops", control, async (c) => {
+    const name = backdropNameSchema.parse(c.req.query("name"));
+    const bytes = await readUpload(c, MAX_BACKDROP_VIDEO_BYTES);
+    const detected = detectBackdropType(bytes);
+    if (!detected) {
+      throw new ValidationError(
+        "ใช้รูป JPG, PNG, WebP (ไม่เกิน 5 MB) หรือวิดีโอ MP4, WebM (ไม่เกิน 25 MB)",
+        "Use JPG, PNG, WebP (up to 5 MB) or MP4, WebM (up to 25 MB)",
+        "INVALID_BACKDROP"
+      );
+    }
+    const maxBytes = detected.kind === "IMAGE" ? MAX_BACKDROP_IMAGE_BYTES : MAX_BACKDROP_VIDEO_BYTES;
+    if (bytes.byteLength > maxBytes) {
+      throw new ValidationError(
+        detected.kind === "IMAGE" ? "รูปพื้นหลังใหญ่เกิน 5 MB" : "วิดีโอพื้นหลังใหญ่เกิน 25 MB",
+        detected.kind === "IMAGE" ? "Backdrop image exceeds 5 MB" : "Backdrop video exceeds 25 MB",
+        "FILE_TOO_LARGE"
+      );
+    }
+    const { live, backdropFiles, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const id = crypto.randomUUID();
+    await backdropFiles.put(eventId, id, bytes, detected.mime);
+    await live.createBackdrop(eventId, { id, name, kind: detected.kind, mime: detected.mime, videoId: null });
+    await room.notify(eventId, "backdrops");
+    return c.json({ id, kind: detected.kind, mime: detected.mime }, 201);
+  })
+  .post("/backdrops/youtube", control, async (c) => {
+    const input = await readBody(c, createYoutubeBackdropSchema);
+    const videoId = parseVideoId(input.url);
+    if (!videoId) {
+      throw new ValidationError(
+        "ลิงก์ YouTube ไม่ถูกต้อง",
+        "Invalid YouTube URL or video ID",
+        "INVALID_VIDEO"
+      );
+    }
+    const { live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const id = crypto.randomUUID();
+    await live.createBackdrop(eventId, { id, name: input.name, kind: "YOUTUBE", mime: null, videoId });
+    await room.notify(eventId, "backdrops");
+    return c.json({ id, videoId }, 201);
+  })
+  .get("/backdrops/:backdropId/file", crew, async (c) =>
+    sendFile(c, await c.get("container").backdropFiles.get(c.get("event").id, c.req.param("backdropId")))
+  )
+  .patch("/backdrops/:backdropId", control, async (c) => {
+    const { name } = await readBody(c, updateBackdropSchema);
+    const { live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    if (!(await live.updateBackdrop(eventId, c.req.param("backdropId"), name))) throw notFound();
+    await room.notify(eventId, "backdrops");
+    return c.json({ ok: true });
+  })
+  .delete("/backdrops/:backdropId", control, async (c) => {
+    const { live, backdropFiles, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const backdropId = c.req.param("backdropId");
+    const removed = await live.deleteBackdrop(eventId, backdropId);
+    if (!removed) throw notFound();
+    if (removed.kind !== "YOUTUBE") await backdropFiles.remove(eventId, backdropId);
+    await room.notify(eventId, "backdrops");
     return c.json({ ok: true });
   })
 
@@ -124,6 +215,21 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     });
     await refreshQueue(c, [songId]);
     return c.json({ ok: true }, 201);
+  })
+  .post("/songs/bulk", reviewer, async (c) => {
+    const { ids, action } = await readBody(c, bulkSongsSchema);
+    const { live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const updatedIds = await live.bulkUpdateSongs(eventId, ids, action);
+    if (updatedIds.length > 0) {
+      await room.log(eventId, {
+        kind: action === "APPROVE" ? "approved" : "rejected",
+        text: `${updatedIds.length}`,
+        actor: c.get("actor").label
+      });
+      await refreshQueue(c, updatedIds);
+    }
+    return c.json({ affected: updatedIds.length });
   })
   .patch("/songs/:songId", reviewer, async (c) => {
     const { action } = await readBody(c, updateSongSchema);
@@ -176,6 +282,33 @@ export const liveRoutes = new Hono<HonoAppEnv>()
       post && (post.status === "APPROVED" || actor.role !== "GUEST" || post.guestId === actor.guest.id);
     return sendFile(c, visible ? await wallFiles.get(eventId, photoId) : null);
   })
+  .post("/wall/bulk", reviewer, async (c) => {
+    const { ids, status } = await readBody(c, bulkWallSchema);
+    const { guests, live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const updated = await live.bulkReviewWall(eventId, ids, status);
+    for (const post of updated) {
+      if (status === "HIDDEN") {
+        await room.tellGuests(eventId, { type: "wall_remove", id: post.id });
+      } else {
+        const { guestId: authorId, ...shown } = post;
+        await room.tellGuests(eventId, { type: "wall_post", post: shown });
+        const author = await guests.findById(eventId, authorId);
+        if (author) {
+          await room.award(eventId, { player: toPlayer(author), points: POINTS.wallPost, key: `wall:${post.id}` });
+        }
+      }
+    }
+    if (updated.length > 0) {
+      await room.log(eventId, {
+        kind: status === "APPROVED" ? "approved" : "rejected",
+        text: `${updated.length}`,
+        actor: c.get("actor").label
+      });
+      await room.notify(eventId, "wall");
+    }
+    return c.json({ affected: updated.length });
+  })
   .patch("/wall/:postId", reviewer, async (c) => {
     const { status } = await readBody(c, reviewWallSchema);
     const { live, room } = c.get("container");
@@ -227,6 +360,18 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     await room.notify(c.get("event").id, "cues");
     return c.json({ ok: true });
   })
+  .patch("/cues/:cueId", control, async (c) => {
+    const input = await readBody(c, updateCueSchema);
+    const { live, room } = c.get("container");
+    const eventId = c.get("event").id;
+    const patch = {
+      ...(input.title !== undefined ? { title: input.title } : {}),
+      ...(input.action !== undefined ? { action: input.action } : {})
+    };
+    if (!(await live.updateCue(eventId, c.req.param("cueId"), patch))) throw notFound();
+    await room.notify(eventId, "cues");
+    return c.json({ ok: true });
+  })
   .delete("/cues/:cueId", control, async (c) => {
     const { live, room } = c.get("container");
     if (!(await live.deleteCue(c.get("event").id, c.req.param("cueId")))) throw notFound();
@@ -243,6 +388,18 @@ export const liveRoutes = new Hono<HonoAppEnv>()
     const question = await readBody(c, createQuizQuestionSchema);
     const id = await c.get("container").live.createQuestion(c.get("event").id, question);
     return c.json({ id }, 201);
+  })
+  .post("/quiz/import", control, async (c) => {
+    const { questions } = await readBody(c, importQuizQuestionsSchema);
+    const imported = await c.get("container").live.importQuestions(c.get("event").id, questions);
+    return c.json({ imported }, 201);
+  })
+  .patch("/quiz/:questionId", control, async (c) => {
+    const question = await readBody(c, createQuizQuestionSchema);
+    if (!(await c.get("container").live.updateQuestion(c.get("event").id, c.req.param("questionId"), question))) {
+      throw notFound();
+    }
+    return c.json({ ok: true });
   })
   .delete("/quiz/:questionId", control, async (c) => {
     const { live } = c.get("container");
@@ -277,7 +434,7 @@ async function addPost(c: Context<HonoAppEnv>, text: string, photo: { bytes: Uin
   const { id } = await live.addWallPost(event.id, {
     guestId: guest.id,
     name: guest.name,
-    text: maskProfanity(text),
+    text: maskProfanity(text, event.blockedWords),
     photoId,
     status: event.wallMode === "INSTANT" ? "APPROVED" : "PENDING"
   });

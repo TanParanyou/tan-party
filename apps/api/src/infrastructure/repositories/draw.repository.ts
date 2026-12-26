@@ -54,6 +54,16 @@ export function createDrawRepository(db: AppDatabase): DrawRepository {
       await db.insert(prizes).values({ ...prize, id, eventId, createdAt: new Date() });
       return id;
     },
+    updatePrize: async (eventId, prizeId, prize) => {
+      const row = await selectPrizes().where(inEvent(eventId, prizeId)).get();
+      if (!row) return "NOT_FOUND";
+      if (prize.quantity < row.won) return "QUANTITY_BELOW_WON";
+      await db
+        .update(prizes)
+        .set({ name: prize.name, quantity: prize.quantity, pool: prize.pool, department: prize.department })
+        .where(inEvent(eventId, prizeId));
+      return "OK";
+    },
     deletePrize: async (eventId, prizeId) => {
       const rows = await db
         .delete(prizes)

@@ -50,7 +50,7 @@ export function GuestContest({ eventId }: { eventId: string }) {
       {open.length === 0 ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-base font-semibold">{t.contest.entries}</h2>
-          <p className="text-sm text-ink-muted">
+          <p className="rounded-card border border-dashed border-line-strong bg-wash px-4 py-8 text-center text-sm text-ink-muted">
             {contest.data.entries.length > 0 ? t.contest.notOpen : t.contest.noEntries}
           </p>
           <ul className="grid grid-cols-2 gap-3">

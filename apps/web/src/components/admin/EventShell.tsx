@@ -9,6 +9,7 @@ import {
   Copy,
   Ellipsis,
   FlaskConical,
+  History,
   Languages,
   LayoutDashboard,
   LogOut,
@@ -18,7 +19,8 @@ import {
   Shirt,
   SlidersHorizontal,
   UserCheck,
-  Users
+  Users,
+  X
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,6 +32,7 @@ import { ErrorText } from "@/components/ui/Feedback";
 import { Menu, menuItemClass } from "@/components/ui/Menu";
 import { Tag } from "@/components/ui/Tag";
 import { useApi } from "@/lib/api";
+import { formatDay } from "@/lib/event-status";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { ColorModeButton } from "./ColorModeButton";
@@ -49,7 +52,8 @@ const LIVE_PAGES = [
   { slug: "monitor", Icon: Activity }
 ] as const;
 const POST_PAGES = [
-  { slug: "summary", Icon: ChartNoAxesColumn }
+  { slug: "summary", Icon: ChartNoAxesColumn },
+  { slug: "audit", Icon: History }
 ] as const;
 const PAGES = [...PREP_PAGES, ...LIVE_PAGES, ...POST_PAGES] as const;
 const ON_PHONE = ["overview", "monitor", "guests", "program"] as const;
@@ -73,6 +77,7 @@ export function EventShell({ children }: { children: ReactNode }) {
   const nav = useNav();
   const clone = useClone(path);
   const current = nav.find(({ isCurrent }) => isCurrent);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   return (
     <div className="grid min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh border-r border-line bg-wash lg:block">
@@ -81,18 +86,23 @@ export function EventShell({ children }: { children: ReactNode }) {
       <div
         id={DRAWER}
         popover="auto"
+        role="dialog"
+        aria-label={t.admin.menu}
+        onToggle={(event) => setDrawerOpen(event.newState === "open")}
         // Following a link closes it; opening the event list inside does not
         onClick={(click) => {
           if (click.target instanceof Element && click.target.closest("a")) click.currentTarget.hidePopover();
         }}
-        className="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none w-[min(18rem,86vw)] border-r border-line bg-wash p-0 text-carbon backdrop:bg-carbon/45 lg:hidden"
+        className="fixed inset-y-0 right-auto left-0 m-0 h-dvh max-h-none w-[min(18rem,86vw)] border-r border-line bg-wash p-0 text-carbon backdrop:bg-scrim-soft lg:hidden"
       >
-        <Rail />
+        {drawerOpen ? (
+          <Rail onClose={() => (document.getElementById(DRAWER) as HTMLElement | null)?.hidePopover?.()} />
+        ) : null}
       </div>
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-10 flex min-h-15 items-center gap-2 border-b border-line bg-paper px-4 py-2 lg:px-8">
           <nav aria-label={t.admin.allEvents} className="mr-auto flex min-w-0 items-center gap-2">
-            <Link href="/dashboard" className="hidden underline decoration-line-strong underline-offset-4 lg:inline">
+            <Link href="/dashboard" className="hidden text-ink-muted underline-offset-4 hover:text-carbon hover:underline lg:inline">
               {t.admin.allEvents}
             </Link>
             <span aria-hidden className="hidden text-ink-muted lg:inline">
@@ -177,7 +187,7 @@ const tabClass = (isCurrent: boolean) =>
     isCurrent && "font-bold text-carbon"
   );
 
-function Rail() {
+function Rail({ onClose }: { onClose?: () => void }) {
   const { t, toggleLocale } = useI18n();
   const { event } = useEvent();
   const nav = useNav();
@@ -185,9 +195,21 @@ function Rail() {
   const waiting = useEntries(event.id).data?.filter(({ status }) => status === "PENDING").length ?? 0;
   return (
     <div className="flex h-full flex-col gap-3.5 overflow-y-auto px-3 py-3.5">
-      <Link href="/dashboard" className="px-2 py-1.5 font-display text-xl leading-none">
-        {t.common.appName}
-      </Link>
+      <div className="flex items-center justify-between gap-2">
+        <Link href="/dashboard" className="px-2 py-1.5 font-display text-xl leading-none">
+          {t.common.appName}
+        </Link>
+        {onClose ? (
+          <button
+            type="button"
+            aria-label={t.common.close}
+            onClick={onClose}
+            className={buttonClass("quiet", "px-0")}
+          >
+            <X size={18} aria-hidden />
+          </button>
+        ) : null}
+      </div>
       <EventSwitcher />
       <nav aria-label={t.admin.menu} className="flex flex-col gap-3">
         <div>
@@ -317,7 +339,7 @@ function Rail() {
 }
 
 function EventSwitcher() {
-  const { t, loc } = useI18n();
+  const { t, loc, locale } = useI18n();
   const { event } = useEvent();
   const events = useApi("/v1/events", eventsSchema);
   return (
@@ -338,9 +360,15 @@ function EventSwitcher() {
           key={one.id}
           href={`/dashboard/${one.id}`}
           aria-current={one.id === event.id ? "true" : undefined}
-          className={menuItemClass("max-w-72 aria-[current]:bg-mist")}
+          className={menuItemClass("max-w-72 flex-col items-start gap-0.5 py-2 aria-[current]:bg-mist")}
         >
-          <span className="truncate">{loc(one.name)}</span>
+          <span className="flex w-full items-center gap-2">
+            <span className="min-w-0 flex-1 truncate">{loc(one.name)}</span>
+            {one.isRehearsal ? <Tag tone="warn">{t.admin.rehearsal}</Tag> : null}
+          </span>
+          {one.eventDate ? (
+            <span className="text-xs font-normal text-ink-muted">{formatDay(one.eventDate, locale)}</span>
+          ) : null}
         </Link>
       ))}
       <Link href="/dashboard" className={menuItemClass("text-ink-muted")}>
@@ -378,7 +406,7 @@ export function Dot({ tone }: { tone: "on" | "bad" | "off" }) {
   return (
     <span
       aria-hidden
-      className={cn("inline-block size-2 shrink-0 rounded-full", { on: "bg-[#27c93f]", bad: "bg-bad", off: "bg-gray" }[tone])}
+      className={cn("inline-block size-2 shrink-0 rounded-full", { on: "bg-live", bad: "bg-bad", off: "bg-gray" }[tone])}
     />
   );
 }

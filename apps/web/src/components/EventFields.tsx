@@ -52,7 +52,7 @@ export function CheckinFields({ event }: Fields) {
   );
 }
 
-const SWATCHES = ["bg-wash", "bg-accent", "bg-accent-2"];
+const SWATCHES = ["bg-ribbon", "bg-accent", "bg-accent-2"];
 
 export function ThemeField({ event }: Fields) {
   const { t } = useI18n();
@@ -73,7 +73,7 @@ export function ThemeField({ event }: Fields) {
               className="size-4 shrink-0 accent-carbon"
             />
             {t.themes[theme]}
-            <span aria-hidden data-theme={theme} className="ml-auto flex">
+            <span aria-hidden data-theme={theme} className="live ml-auto flex">
               {SWATCHES.map((color) => (
                 <span key={color} className={cn("-ml-1 size-5 rounded-full border border-line-strong", color)} />
               ))}

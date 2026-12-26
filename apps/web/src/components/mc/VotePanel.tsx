@@ -8,13 +8,14 @@ import {
   type UpdateCategoryInput,
   type VoteCategory
 } from "@tan-party/contracts";
-import { Plus, Trash2, Trophy } from "lucide-react";
+import { Pencil, Plus, Trash2, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonClass } from "@/components/ui/Button";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
 import { Checkbox, Input } from "@/components/ui/Field";
+import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -25,13 +26,15 @@ interface VotePanelProps {
   eventId: string;
   onStage: StageVote | null;
   isDrawing: boolean;
+  mode?: "live" | "prep";
 }
 
-export function VotePanel({ eventId, onStage, isDrawing }: VotePanelProps) {
+export function VotePanel({ eventId, onStage, isDrawing, mode = "live" }: VotePanelProps) {
   const { t, loc } = useI18n();
   const base = `/v1/events/${eventId}/contest`;
   const contest = useApi(base, contestSchema);
   const [isAdding, setIsAdding] = useState(false);
+  const [editing, setEditing] = useState<VoteCategory | null>(null);
   const [deleting, setDeleting] = useState<VoteCategory | null>(null);
   const remove = useAction(
     async (category: VoteCategory) => {
@@ -69,12 +72,15 @@ export function VotePanel({ eventId, onStage, isDrawing }: VotePanelProps) {
               category={category}
               onStage={onStage?.categoryId === category.id ? onStage : null}
               disabled={isDrawing}
+              mode={mode}
+              onEdit={() => setEditing(category)}
               onDelete={() => setDeleting(category)}
             />
           ))}
         </ul>
       )}
       {isAdding ? <AddCategoryDialog base={base} onClose={() => setIsAdding(false)} /> : null}
+      {editing ? <EditCategoryDialog base={base} category={editing} onClose={() => setEditing(null)} /> : null}
       {deleting ? (
         <ConfirmDialog
           title={t.vote.deleteTitle}
@@ -95,12 +101,16 @@ function CategoryCard({
   category,
   onStage,
   disabled,
+  mode,
+  onEdit,
   onDelete
 }: {
   base: string;
   category: VoteCategory;
   onStage: StageVote | null;
   disabled: boolean;
+  mode: "live" | "prep";
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const { t, loc } = useI18n();
@@ -131,53 +141,126 @@ function CategoryCard({
             {fill(t.vote.voters, { n: tally.data?.voters ?? 0 })}
           </p>
         </div>
-        {tally.data?.voters === 0 ? (
-          <Button
-            aria-label={fill(t.vote.deleteCategory, { name: loc(category.name) })}
-            disabled={busy}
-            onClick={onDelete}
-            className="shrink-0 px-0"
-          >
-            <Trash2 size={18} aria-hidden />
-          </Button>
-        ) : null}
+        <div className="flex shrink-0 gap-1">
+          {announced ? null : (
+            <Button
+              aria-label={fill(t.vote.editCategory, { name: loc(category.name) })}
+              disabled={busy}
+              onClick={onEdit}
+              className="px-0"
+            >
+              <Pencil size={18} aria-hidden />
+            </Button>
+          )}
+          {tally.data?.voters === 0 ? (
+            <Button
+              aria-label={fill(t.vote.deleteCategory, { name: loc(category.name) })}
+              disabled={busy}
+              onClick={onDelete}
+              className="px-0"
+            >
+              <Trash2 size={18} aria-hidden />
+            </Button>
+          ) : null}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {category.status === "OPEN" ? (
-          <Button variant="ember" disabled={busy} onClick={() => update.mutate({ status: "CLOSED" })}>
-            {t.vote.close}
-          </Button>
-        ) : announced ? null : (
-          <Button
-            variant={category.status === "DRAFT" ? "accent" : "outline"}
-            disabled={busy}
-            onClick={() => update.mutate({ status: "OPEN" })}
-          >
-            {category.status === "DRAFT" ? t.vote.open : t.vote.reopen}
-          </Button>
-        )}
-        {category.status === "CLOSED" && !(onStage?.isFinal ?? false) ? (
-          <Button variant="primary" disabled={busy} onClick={() => reveal.mutate(category.revealStep + 1)}>
-            <Trophy size={18} aria-hidden />
-            {t.vote.reveal}
-          </Button>
-        ) : null}
-        {onStage ? null : (
-          <Button disabled={busy} onClick={() => update.mutate({})}>
-            {t.vote.show}
-          </Button>
-        )}
-      </div>
+      {mode === "live" ? (
+        <div className="flex flex-wrap gap-2">
+          {category.status === "OPEN" ? (
+            <Button variant="ember" disabled={busy} onClick={() => update.mutate({ status: "CLOSED" })}>
+              {t.vote.close}
+            </Button>
+          ) : announced ? null : (
+            <Button
+              variant={category.status === "DRAFT" ? "accent" : "outline"}
+              disabled={busy}
+              onClick={() => update.mutate({ status: "OPEN" })}
+            >
+              {category.status === "DRAFT" ? t.vote.open : t.vote.reopen}
+            </Button>
+          )}
+          {category.status === "CLOSED" && !(onStage?.isFinal ?? false) ? (
+            <Button variant="primary" disabled={busy} onClick={() => reveal.mutate(category.revealStep + 1)}>
+              <Trophy size={18} aria-hidden />
+              {t.vote.reveal}
+            </Button>
+          ) : null}
+          {onStage ? null : (
+            <Button disabled={busy} onClick={() => update.mutate({})}>
+              {t.vote.show}
+            </Button>
+          )}
+        </div>
+      ) : null}
       {announced ? null : (
         <Checkbox
           label={t.vote.blind}
           checked={category.blind}
           disabled={busy}
-          onChange={(event) => update.mutate({ blind: event.target.checked })}
+          onChange={(event) =>
+            update.mutate({
+              blind: event.target.checked,
+              ...(mode === "prep" ? { showOnStage: false } : {})
+            })
+          }
         />
       )}
       <ErrorText error={update.error ?? reveal.error} />
     </li>
+  );
+}
+
+function EditCategoryDialog({
+  base,
+  category,
+  onClose
+}: {
+  base: string;
+  category: VoteCategory;
+  onClose: () => void;
+}) {
+  const { t, loc } = useI18n();
+  const save = useAction(
+    async (form: FormData) => {
+      const name = String(form.get("name"));
+      await api("PATCH", `${base}/categories/${category.id}`, {
+        name: createLocalizedTextFromSingleInput(name),
+        quota: Number(form.get("quota")),
+        blind: form.get("blind") === "on",
+        showOnStage: false
+      });
+      toast(fill(t.vote.updated, { name }));
+      onClose();
+    },
+    [base]
+  );
+  return (
+    <Dialog
+      title={fill(t.vote.editCategory, { name: loc(category.name) })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button type="submit" form="edit-category" variant="primary" isLoading={save.isPending}>
+            {t.common.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="edit-category"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(new FormData(event.currentTarget));
+        }}
+        className="flex flex-col gap-4 pb-2"
+      >
+        <Input label={t.vote.categoryName} name="name" defaultValue={loc(category.name)} required maxLength={120} autoComplete="off" />
+        <Input label={t.vote.quota} name="quota" type="number" min={1} max={10} defaultValue={category.quota} required />
+        <Checkbox label={t.vote.blind} name="blind" defaultChecked={category.blind} />
+        <ErrorText error={save.error} />
+      </form>
+    </Dialog>
   );
 }
 

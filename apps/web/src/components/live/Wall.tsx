@@ -1,13 +1,15 @@
 "use client";
 
-import { wallPostSchema, type WallPost } from "@tan-party/contracts";
+import { wallPostSchema, type WallPost, type WallStatus } from "@tan-party/contracts";
 import { Check, EyeOff, Send, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { z } from "zod";
 import { PhotoPicker } from "@/components/contest/PhotoPicker";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { Segmented } from "@/components/ui/Field";
+import { SearchInput } from "@/components/ui/Table";
 import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
@@ -96,10 +98,13 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
   );
 }
 
-export function WallPanel({ eventId, hidden }: { eventId: string; hidden: boolean }) {
+export function WallPanel({ eventId, hidden, hidePanic = false }: { eventId: string; hidden: boolean; hidePanic?: boolean }) {
   const { t } = useI18n();
   const base = `${livePath(eventId)}/wall`;
   const posts = useWall(eventId, "/all");
+  const [filter, setFilter] = useState<"ALL" | WallStatus>("ALL");
+  const [query, setQuery] = useState("");
+  const needle = useDeferredValue(query).trim().toLowerCase();
   const [deleting, setDeleting] = useState<WallPost | null>(null);
   const paths = [base, `${base}/all`];
   const panic = useAction((next: boolean) => api("POST", `${base}/panic`, { hidden: next }));
@@ -107,32 +112,72 @@ export function WallPanel({ eventId, hidden }: { eventId: string; hidden: boolea
     ({ id, status }: { id: string; status: "APPROVED" | "HIDDEN" }) => api("PATCH", `${base}/${id}`, { status }),
     paths
   );
+  const bulk = useAction(
+    ({ ids, status }: { ids: string[]; status: "APPROVED" | "HIDDEN" }) => api("POST", `${base}/bulk`, { ids, status }),
+    paths
+  );
   const remove = useAction(async (id: string) => {
     await api("DELETE", `${base}/${id}`);
     setDeleting(null);
   }, paths);
 
+  const allPosts = posts.data ?? [];
+  const pendingIds = allPosts.filter((post) => post.status === "PENDING").map((post) => post.id);
+  const shown = [...allPosts]
+    .filter(
+      (post) =>
+        (filter === "ALL" || post.status === filter) &&
+        (!needle || post.name.toLowerCase().includes(needle) || post.text.toLowerCase().includes(needle))
+    )
+    .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"));
+
   return (
     <Panel
       title={t.wall.title}
       action={
-        <Button variant={hidden ? "primary" : "ember"} isLoading={panic.isPending} onClick={() => panic.mutate(!hidden)}>
-          {panic.isPending ? null : <EyeOff size={18} aria-hidden />}
-          {hidden ? t.wall.restore : t.wall.panic}
-        </Button>
+        hidePanic ? undefined : (
+          <Button variant={hidden ? "primary" : "ember"} isLoading={panic.isPending} onClick={() => panic.mutate(!hidden)}>
+            {panic.isPending ? null : <EyeOff size={18} aria-hidden />}
+            {hidden ? t.wall.restore : t.wall.panic}
+          </Button>
+        )
       }
     >
-      <ErrorText error={panic.error ?? review.error} />
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchInput label={t.wall.search} value={query} onChange={setQuery} />
+        <div className="max-w-full overflow-x-auto">
+          <Segmented
+            label={t.admin.filter}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "ALL", label: t.admin.all },
+              { value: "PENDING", label: pendingIds.length > 0 ? `${t.wall.PENDING} (${pendingIds.length})` : t.wall.PENDING },
+              { value: "APPROVED", label: t.wall.APPROVED },
+              { value: "HIDDEN", label: t.wall.HIDDEN }
+            ]}
+          />
+        </div>
+        {pendingIds.length > 0 ? (
+          <Button
+            variant="primary"
+            disabled={bulk.isPending}
+            onClick={() => bulk.mutate({ ids: pendingIds, status: "APPROVED" })}
+          >
+            <Check size={16} aria-hidden />
+            {fill(t.admin.approveAll, { n: pendingIds.length })}
+          </Button>
+        ) : null}
+      </div>
+      <ErrorText error={panic.error ?? review.error ?? bulk.error} />
       {!posts.data ? (
         <QueryGate error={posts.error} onRetry={() => void posts.refetch()} />
-      ) : posts.data.length === 0 ? (
+      ) : shown.length === 0 ? (
         <p className="text-sm">{t.wall.empty}</p>
       ) : (
         <ul className="grid max-h-[70dvh] grid-cols-2 gap-3 overflow-y-auto p-0.5">
           {/* Waiting posts first: they are what needs a decision */}
-          {[...posts.data]
-            .sort((a, b) => Number(b.status === "PENDING") - Number(a.status === "PENDING"))
-            .map((post) => (
+          {shown.map((post) => (
               <li key={post.id} className="flex flex-col overflow-hidden rounded-card border border-line">
                 <PostCard eventId={eventId} post={post} />
                 <div className="mt-auto flex flex-wrap items-center gap-2 p-2">

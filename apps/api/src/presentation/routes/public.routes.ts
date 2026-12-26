@@ -20,8 +20,12 @@ import { grantAccess, revokeAccess } from "../middleware/access.middleware.js";
 
 const PIN_ATTEMPTS = 10;
 
-export const toPublicEvent = ({ ownerId: _o, createdAt: _c, ...event }: EventRecord): PublicEvent =>
-  event;
+export const toPublicEvent = ({
+  ownerId: _o,
+  blockedWords: _b,
+  createdAt: _c,
+  ...event
+}: EventRecord): PublicEvent => event;
 
 /** Reachable with only the event code: finding the event, checking in, and staff PIN login. */
 export const publicRoutes = new Hono<HonoAppEnv>()

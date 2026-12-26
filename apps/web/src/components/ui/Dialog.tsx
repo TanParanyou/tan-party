@@ -60,7 +60,7 @@ export function Dialog({ title, onClose, footer, children }: DialogProps) {
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className="m-auto w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-panel border border-line-strong bg-paper p-0 text-carbon backdrop:bg-carbon/60"
+      className="m-auto w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-panel border border-line-strong bg-paper p-0 text-carbon backdrop:bg-scrim"
     >
       <div className="flex max-h-[90dvh] flex-col">
         <header className="flex shrink-0 items-center justify-between gap-3 p-4 pb-2">
@@ -84,6 +84,7 @@ interface ConfirmProps {
   confirmLabel: string;
   variant?: ButtonVariant;
   isLoading: boolean;
+  confirmDisabled?: boolean;
   error?: Error | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -96,6 +97,7 @@ export function ConfirmDialog({
   confirmLabel,
   variant = "ember",
   isLoading,
+  confirmDisabled = false,
   error,
   onConfirm,
   onClose,
@@ -109,7 +111,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button onClick={onClose}>{t.common.cancel}</Button>
-          <Button variant={variant} onClick={onConfirm} isLoading={isLoading}>
+          <Button variant={variant} onClick={onConfirm} isLoading={isLoading} disabled={confirmDisabled}>
             {confirmLabel}
           </Button>
         </>

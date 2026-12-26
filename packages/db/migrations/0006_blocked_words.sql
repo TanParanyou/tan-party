@@ -1,0 +1,1 @@
+ALTER TABLE `events` ADD `blocked_words` text DEFAULT '[]' NOT NULL;

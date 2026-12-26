@@ -25,9 +25,12 @@ Real-time event entertainment & stage control suite for company parties and even
 2. **Create local environment files from examples:**
    - Copy `apps/api/.dev.vars.example` to `apps/api/.dev.vars` and set `BETTER_AUTH_SECRET` (at least 32 random chars).
    - Copy `apps/web/.env.example` to `apps/web/.env.local`.
-3. **Apply local D1 migrations:**
+3. **Apply local D1 migrations and seed sample data:**
    ```bash
    pnpm --filter @tan-party/api db:migrate:local
+   pnpm db:seed
+   # To wipe and recreate seeded events:
+   pnpm db:seed -- --reset
    ```
 4. **Start dev servers:**
    ```bash

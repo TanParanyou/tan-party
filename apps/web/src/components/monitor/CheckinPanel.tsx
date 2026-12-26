@@ -9,6 +9,7 @@ import { Panel, QueryGate } from "@/components/ui/Feedback";
 import { arrivalsByDepartment, arrivalsByTime } from "@/lib/arrivals";
 import { fill, useI18n } from "@/lib/i18n";
 
+const CLOCK_FMT = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
 const percent = (part: number, whole: number) => `${whole > 0 ? (part / whole) * 100 : 0}%`;
 
 export function CheckinPanel({ checkedIn, total }: { checkedIn: number; total: number }) {
@@ -18,7 +19,6 @@ export function CheckinPanel({ checkedIn, total }: { checkedIn: number; total: n
   const departments = useMemo(() => arrivalsByDepartment(guests.data ?? []), [guests.data]);
   const times = useMemo(() => arrivalsByTime(guests.data ?? []), [guests.data]);
   const most = Math.max(1, ...times.map(({ count }) => count));
-  const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit" });
   return (
     <Panel
       title={t.admin.checkinTitle}
@@ -53,7 +53,7 @@ export function CheckinPanel({ checkedIn, total }: { checkedIn: number; total: n
             {times.length === 0 ? (
               <p className="text-ink-muted">{t.admin.noArrivals}</p>
             ) : (
-              <ol className="flex h-32 gap-1.5 font-mono text-[0.6875rem] text-ink-muted">
+              <ol className="flex h-32 gap-1.5 font-mono text-xs text-ink-muted">
                 {times.map(({ at, count }) => (
                   <li key={at} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
                     <span className="text-carbon">{count}</span>
@@ -62,7 +62,7 @@ export function CheckinPanel({ checkedIn, total }: { checkedIn: number; total: n
                       className="min-h-0.5 w-full rounded-t-sm bg-carbon"
                       style={{ height: `${(count / most) * 70}%` }}
                     />
-                    <time dateTime={new Date(at).toISOString()}>{clock.format(at)}</time>
+                    <time dateTime={new Date(at).toISOString()}>{CLOCK_FMT.format(at)}</time>
                   </li>
                 ))}
               </ol>

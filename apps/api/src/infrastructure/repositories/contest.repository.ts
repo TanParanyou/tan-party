@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, desc, eq, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, desc, eq, inArray, ne, notExists, sql } from "drizzle-orm";
 import { contestEntries, voteCategories, votes } from "@tan-party/db";
 import type { ContestRepository } from "../../application/ports/contest.js";
 import type { AppDatabase } from "../db/client.js";
@@ -50,7 +50,9 @@ export function createContestRepository(db: AppDatabase): ContestRepository {
         .where(
           and(
             inCategory(eventId, categoryId),
-            patch.status === "OPEN" ? eq(voteCategories.revealStep, 0) : undefined
+            patch.status === "OPEN" || patch.quota !== undefined
+              ? eq(voteCategories.revealStep, 0)
+              : undefined
           )
         )
         .returning({ id: voteCategories.id });
@@ -116,6 +118,41 @@ export function createContestRepository(db: AppDatabase): ContestRepository {
         .where(and(eq(contestEntries.eventId, eventId), eq(contestEntries.id, entryId)))
         .returning({ id: contestEntries.id });
       return rows.length > 0;
+    },
+    updateEntry: async (eventId, entryId, patch) => {
+      const rows = await db
+        .update(contestEntries)
+        .set(patch)
+        .where(and(eq(contestEntries.eventId, eventId), eq(contestEntries.id, entryId)))
+        .returning({ id: contestEntries.id });
+      return rows.length > 0;
+    },
+    deleteEntry: async (eventId, entryId) => {
+      const existing = await db
+        .select({ photoId: contestEntries.photoId })
+        .from(contestEntries)
+        .where(and(eq(contestEntries.eventId, eventId), eq(contestEntries.id, entryId)))
+        .get();
+      if (!existing) return "NOT_FOUND";
+      const deleted = await db
+        .delete(contestEntries)
+        .where(
+          and(
+            eq(contestEntries.eventId, eventId),
+            eq(contestEntries.id, entryId),
+            notExists(db.select().from(votes).where(eq(votes.entryId, entryId)))
+          )
+        )
+        .returning({ id: contestEntries.id });
+      return deleted.length > 0 ? { photoId: existing.photoId } : "IN_USE";
+    },
+    bulkReviewEntries: async (eventId, ids, status) => {
+      const rows = await db
+        .update(contestEntries)
+        .set({ status })
+        .where(and(eq(contestEntries.eventId, eventId), inArray(contestEntries.id, ids)))
+        .returning({ id: contestEntries.id });
+      return rows.length;
     },
 
     castVote: async (eventId, guestId, { categoryId, entryId, selected }) => {

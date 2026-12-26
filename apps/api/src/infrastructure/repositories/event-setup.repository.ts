@@ -1,5 +1,5 @@
 import { asc, eq, sql, type SQL } from "drizzle-orm";
-import { cues, events, prizes, quizQuestions, sounds, voteCategories } from "@tan-party/db";
+import { backdrops, cues, events, prizes, quizQuestions, sounds, voteCategories } from "@tan-party/db";
 import type { CueAction } from "@tan-party/contracts";
 import type { EventSetupRepository } from "../../application/ports/repositories.js";
 import type { AppDatabase } from "../db/client.js";
@@ -13,15 +13,19 @@ export function createEventSetupRepository(db: AppDatabase): EventSetupRepositor
 
   return {
     copy: async (fromId, event) => {
-      const [prizeRows, categoryRows, questionRows, soundRows, cueRows] = await Promise.all([
+      const [prizeRows, categoryRows, questionRows, soundRows, cueRows, backdropRows] = await Promise.all([
         db.select().from(prizes).where(eq(prizes.eventId, fromId)).orderBy(asc(prizes.createdAt)),
         db.select().from(voteCategories).where(eq(voteCategories.eventId, fromId)).orderBy(asc(voteCategories.createdAt)),
         db.select().from(quizQuestions).where(eq(quizQuestions.eventId, fromId)).orderBy(asc(quizQuestions.createdAt)),
         db.select().from(sounds).where(eq(sounds.eventId, fromId)).orderBy(asc(sounds.createdAt)),
-        db.select().from(cues).where(eq(cues.eventId, fromId)).orderBy(asc(cues.position))
+        db.select().from(cues).where(eq(cues.eventId, fromId)).orderBy(asc(cues.position)),
+        db.select().from(backdrops).where(eq(backdrops.eventId, fromId)).orderBy(asc(backdrops.createdAt))
       ]);
       const ids = new Map(
-        [...prizeRows, ...categoryRows, ...questionRows, ...soundRows].map((row) => [row.id, crypto.randomUUID()])
+        [...prizeRows, ...categoryRows, ...questionRows, ...soundRows, ...backdropRows].map((row) => [
+          row.id,
+          crypto.randomUUID()
+        ])
       );
       const fresh = <T extends { id: string; createdAt: Date }>(rows: T[]) =>
         rows.map((row) => ({ ...row, id: ids.get(row.id), createdAt: row.createdAt.getTime() }));
@@ -56,6 +60,11 @@ export function createEventSetupRepository(db: AppDatabase): EventSetupRepositor
           INSERT INTO cues (id, event_id, position, title, action)
           SELECT r.value ->> 'id', ${event.id}, r.value ->> 'position', r.value ->> 'title', r.value -> 'action'
           FROM ${rowsOf(steps)}`);
+        await db.run(sql`
+          INSERT INTO backdrops (id, event_id, name, kind, mime, video_id, created_at)
+          SELECT r.value ->> 'id', ${event.id}, r.value ->> 'name', r.value ->> 'kind',
+                 r.value ->> 'mime', r.value ->> 'videoId', r.value ->> 'createdAt'
+          FROM ${rowsOf(fresh(backdropRows))}`);
       } catch (error) {
         // drizzle cannot batch raw statements on D1, so a half-made copy is removed here
         await db.delete(events).where(eq(events.id, event.id));
@@ -63,7 +72,10 @@ export function createEventSetupRepository(db: AppDatabase): EventSetupRepositor
       }
       return {
         sounds: soundRows.map((row) => ({ from: row.id, to: ids.get(row.id) ?? row.id })),
-        prizePhotos: prizeRows.flatMap((row) => row.photoId ?? [])
+        prizePhotos: prizeRows.flatMap((row) => row.photoId ?? []),
+        backdrops: backdropRows
+          .filter((row) => row.kind !== "YOUTUBE")
+          .map((row) => ({ from: row.id, to: ids.get(row.id) ?? row.id }))
       };
     },
 

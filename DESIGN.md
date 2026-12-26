@@ -2,175 +2,72 @@
 
 เอกสารนี้เป็น Single Source of Truth สำหรับงานออกแบบ UI/UX และ Styling ของ **TAN PARTY** ทุกหน้าจอโต้ตอบใช้ภาษาภาพ **Minimal (tan-pms)** ชุดเดียวกันทั้งหมด:
 
-| พื้นผิว | ผู้ใช้ | ภาษาภาพ | อ่านหัวข้อ |
-| :--- | :--- | :--- | :--- |
-| **ทุกหน้าจอโต้ตอบ:** `/`, `/e/**`, `/login`, `/dashboard/**`, `/mc`, `/desk`, `/contest`, `/staff` | แขก, ผู้จัดงาน และทีมงาน | **Minimal (tan-pms)**: ขาว/ดำ/เทา, เส้นบาง, แคปซูล, มุม `12px`, รองรับ Light/Dark/System | **0** และ 5.2 |
-| **จอโปรเจกเตอร์ & Live Overlay:** `/stage`, Soundboard pads, เกมเต็มจอ | ผู้ชมในฮอลล์ | **Dark Stage (`#0b0b0b`)** + สีเน้นตามธีมงาน เพื่อให้อ่านชัดในห้องมืด โดยใช้การ์ด/ฟอนต์ชุดเดียวกัน | 1–4, 5.1 |
-
-สีธีมของงาน (`--ribbon`, `--accent-*`) ใช้เฉพาะภายใน `.live` (จอโปรเจกเตอร์ `/stage`, ปุ่ม Soundboard และเอฟเฟกต์เกมสด) เท่านั้น ไม่เปลี่ยนโครงสีของหน้าเว็บหลักหรือมือถือแขก
-
-Prototype: หลังบ้าน [`mock-ui/admin.html`](mock-ui/admin.html) • หน้างาน [`mock-ui/index.html`](mock-ui/index.html) (ส่วน MC ในไฟล์นี้ถูกแทนด้วยหัวข้อ 0) • ทางเลือกที่ไม่ได้ใช้: [`mock-ui/directions.html`](mock-ui/directions.html)
-
----
-
-## 0. หลังบ้าน (Admin): มาตรฐานเดียวกับ tan-pms
-
-ต้นฉบับคือ `design.md` ของโปรเจกต์ `tan-pms` ค่าที่ใช้ในโปรเจกต์นี้มีดังนี้
-
-### 0.1 Tokens
-
-| Token | Light | Dark | ใช้กับ |
-| :--- | :--- | :--- | :--- |
-| `canvas` | `#ffffff` | `#0a0a0a` | พื้นหน้าและการ์ด |
-| `surface-soft` | `#fafafa` | `#171717` | เมนูซ้าย, หัวตาราง, แถบสถานะ, แท็บ |
-| `ink` / `primary` | `#000000` | `#ffffff` | ข้อความหลัก, ปุ่มหลัก, เมนูที่เลือก |
-| `charcoal` | `#525252` | `#d4d4d4` | ข้อความในแถบสถานะ, hover ของปุ่มหลัก |
-| `body` | `#737373` | `#a3a3a3` | ข้อความรอง (สีอ่อนสุดที่ใช้กับข้อความได้) |
-| `hairline` / `hairline-strong` | `#e5e5e5` / `#d4d4d4` | `#262626` / `#404040` | เส้นคั่นและขอบการ์ด / ขอบปุ่มและช่องกรอก |
-| `success` | `#065f46` บน `#dff7e2` | `#6ee7b7` บน `#0d2c1b` | มาแล้ว, อนุมัติแล้ว, พร้อม |
-| `warning` | `#92400e` บน `#fff2d5` | `#fcd34d` บน `#332407` | รออนุมัติ, ยังไม่พร้อม |
-| `destructive` | `#b91c1c` บน `#fdecec` | `#fca5a5` บน `#3a1414` | จอหลุด, การกระทำที่ย้อนไม่ได้ |
-| `live` | `#27c93f` | `#27c93f` | จุดสถานะเชื่อมต่อ (ต้องมีข้อความกำกับเสมอ) |
-
-- สีมีไว้บอกสถานะเท่านั้น ไม่ใช้ตกแต่ง
-- ค่าเริ่มต้นเป็น Light และสลับ Light / Dark / System ได้ เพราะทีมงานใช้หน้านี้ในห้องมืด
-
-### 0.2 Typography
-
-- หัวข้อ: `SF Pro Rounded`, สำรอง `Nunito` + `Noto Sans Thai` น้ำหนัก 600 (`h1` 24px, `h2` 16–18px)
-- เนื้อหา: `ui-sans-serif, system-ui` + `Noto Sans Thai` ขนาด 14px, ข้อความรองขั้นต่ำ 12px, input บนมือถือ 16px
-- รหัสงาน, PIN, เวลา, ตัวเลขสถิติ: `ui-monospace` + `tabular-nums`
-- `Antonio` ใช้ได้เฉพาะโลโก้ TAN PARTY และภาพตัวอย่างจอใหญ่
-
-### 0.3 Shape & Components
-
-- **ทรงแคปซูล `9999px`:** ปุ่ม, input, select, แท็บ, เมนู, badge • **มุม `12px`:** การ์ด, ตาราง, dialog, textarea, ปุ่มเปลี่ยนฉาก
-- ไม่มีเงาและ gradient ห้ามซ้อนการ์ดในการ์ด ให้ใช้เส้นคั่นแทน
-- **ปุ่ม:** สูง 36px (มือถือและจอสัมผัส เช่น แท็บเล็ตที่โต๊ะ MC 44px) ปุ่มหลักพื้นดำ ปุ่มรองขอบบาง ปุ่มหลักของเนื้อหามีได้ 1 ปุ่มต่อส่วน • **Input:** สูง 40px (มือถือ 44px)
-- **แท็บ/ตัวกรอง:** ราง `surface-soft` ตัวที่เลือกพื้นดำตัวขาว
-- **ตาราง:** หัว `surface-soft` 12px แถวสูง 52px มีค้นหา กรอง และแบ่งหน้า บนมือถือเปลี่ยนเป็นรายการ
-- **Terminal card:** จุด 3 สี + monospace ใช้กับบันทึกเหตุการณ์เท่านั้น
-- **พื้นดำเข้ม:** ไม่เกิน 1 จุดต่อหน้า หน้า Monitor ใช้สิทธิ์นี้กับภาพตัวอย่างจอใหญ่
-
-### 0.4 โครงหน้า
-
-- **เดสก์ท็อป:** เมนูซ้าย 240px (ตัวสลับงาน + เมนู) • แถบบน (breadcrumb, เปิดจอใหญ่, หน้าควบคุม MC) • แถบสถานะล่าง 32px (รหัสงาน, มือถือออนไลน์, เช็กอิน, สถานะจอใหญ่, เวลา)
-- **มือถือ:** แท็บล่าง 5 ช่อง ช่องสุดท้าย “เพิ่มเติม” เปิดเมนูเต็ม
-- **เมนู:** ภาพรวม, Monitor งานสด, แขก, ผู้เข้าประกวด, ทีมงานและ PIN, สรุปงาน, ตั้งค่า
-
-**ในโค้ด (`globals.css`):** `.admin` ครอบทุกหน้าของทีมงาน (`AdminSurface`) และเปลี่ยนค่า token ให้คอมโพเนนต์ชุดเดียวกับ Live • `.live` คืนค่า Live ให้ภาพตัวอย่างจอใหญ่และปุ่มกระดานเสียง • โหมดมืดใช้ `data-mode` บน `<html>` เก็บใน `localStorage`
-
-### 0.5 Monitor งานสด
-
-หน้าเดียวที่ผู้จัดงานเปิดค้างไว้ตลอดงาน ต้องตอบได้ว่า “ตอนนี้เกิดอะไร มีอะไรต้องจัดการ และต่อไปคืออะไร”
-
-1. **แถบเตือน** แสดงเฉพาะเมื่อมีปัญหา เช่น จอใหญ่หลุด พร้อมปุ่มแก้
-2. **ตัวเลขสด:** มือถือออนไลน์, เช็กอิน, รออนุมัติ, รางวัลรอมอบ, สถานะจอใหญ่
-3. **บนจอใหญ่ตอนนี้:** ภาพจริงจาก `StageCanvas`, ปุ่มเปลี่ยนฉาก 7 ฉาก, รายละเอียดของฉากที่กำลังแสดง
-4. **ลำดับงาน:** ขั้นที่กำลังแสดง และปุ่ม “ถัดไป” ปุ่มเดียว
-5. **รออนุมัติ:** รวม Wall, เพลง และผู้เข้าประกวดไว้คิวเดียว อนุมัติหรือปฏิเสธได้ในแถว
-6. **การเช็กอิน:** แยกตามแผนก และจำนวนที่มาถึงตามเวลา
-7. **บันทึกเหตุการณ์** และปุ่มฉุกเฉิน หยุดเสียง / ซ่อน Wall ที่หัวหน้า
-
-การจับรางวัลและประกาศผลโหวตทำที่หน้า MC เท่านั้น เพื่อไม่ให้สองคนกดซ้อนกัน
-
----
-
-## 1. Principles (Live)
-
-> หัวข้อ 1–4 ใช้กับพื้นผิว Live เท่านั้น หลังบ้านใช้หัวข้อ 0
-
-| สิ่งที่ปฏิเสธ | มาตรฐาน TAN PARTY |
-| :--- | :--- |
-| Emoji แทนไอคอนปุ่ม/เมนู/แท็บ | **Pure SVG Stroke Icons** (`lucide-react`, `stroke-width: 2–2.2`, round caps) — Emoji ใช้ได้เฉพาะ **Reaction Sticker ของแขก** |
-| เงาฟุ้งและ Gradient ไล่สี | **Zero `box-shadow` & Zero Gradients** — สีพื้นทึบ + ขอบ `1px solid #000` (ยกเว้นวงล้อ Lucky Draw ที่เป็นช่องสีด้วย `conic-gradient`) |
-| การ์ดซ้อนการ์ด / แถวรายการแยกกล่อง | **2-Line List Rows ใน `list-group`** (กรอบเดียว คั่นด้วยเส้นดำ) และใน MC แยกโซนด้วยเส้นคั่น ไม่ใช่การ์ด |
-| ความสนุกกระจายทุกจุดจนรก | **สนุกจุดเดียวต่อจอ:** หัวข้อซีน Antonio บนริบบิ้น (จอใหญ่), Pad สติกเกอร์ (MC), แท็บ active แบบ pill สี (แขก) — ที่เหลือเรียบ |
-| จอสว่างแยงตาในห้องมืด | ทุกพื้นผิว **Live** (Big Screen, Live Takeover บนมือถือ) ใช้ **Dark Stage `#0b0b0b`** แบบ Daily Triage ของ tan-home |
-| ปุ่มเล็กกดพลาด | Touch target ≥ `44×44px`, Soundboard pad ≥ `64×64px` (ใช้จริง `80px`) |
-
----
-
-## 2. Color Tokens
-
-### 2.1 Base (เหมือน tan-home)
-| Token | Hex | Usage |
+| พื้นผิว | ผู้ใช้ | ภาษาภาพ |
 | :--- | :--- | :--- |
-| `--color-carbon` | `#000000` | ข้อความหลัก, ขอบ `1px` ทุกชิ้น, Primary CTA (ตัวหนังสือขาว) |
-| `--color-paper-white` | `#ffffff` | พื้นการ์ด/รายการ/ปุ่มรอง |
-| `--color-soft-mist` | `#e9e9e9` | พื้นหลังหน้า, สถานะ Hidden |
-| `--color-concrete-gray` | `#cccccc` | ตัวแบ่ง/ธีม Minimal |
-| `--color-ink-muted` | `#3b4652` | ข้อความรองบนพื้นสว่าง (≥ 4.5:1) |
-| `--color-triage-bg` | `#0b0b0b` | พื้น Dark Stage (Big Screen, Live Takeover) |
-| `--color-triage-surface` | `#181818` | แผงบน Dark Stage (ticker, player, bingo cell) |
-| Sticker `sunburst` | `#ffd731` | ซีนที่ออกจอ, ผู้ชนะ, Pad หมวด Hype |
-| Sticker `mint-pop` | `#55db9c` | สำเร็จ/ขึ้นจอแล้ว, Pad หมวด Win |
-| Sticker `lavender` | `#e9ccff` | Pad หมวด Comedy, การ์ดสติกเกอร์ |
-| Sticker `electric-blue` | `#4da2ff` | **ริบบิ้น/แถบความคืบหน้าเท่านั้น** (ไม่ใช้เป็นสีปุ่ม) |
-| `--danger` (`ember`) | `#fb4903` | Tally "ออกจอ", Stop All, Pad หมวด Alert (ตัวหนังสือดำ) |
+| **ทุกหน้าจอโต้ตอบ:** `/`, `/e/**`, `/login`, `/dashboard/**`, `/mc`, `/desk`, `/contest`, `/staff` | แขก, ผู้จัดงาน และทีมงาน | **Minimal (tan-pms)**: ขาว/ดำ/เทา, เส้นบาง 1px, แคปซูล, มุม `12px`, รองรับ Light/Dark |
+| **จอโปรเจกเตอร์ & Live Overlay:** `/stage`, `GameGuest`, `WinDialog`, Live Spotlight Card | ผู้ชมในฮอลล์ / แขกขณะเล่นเกมสด | **Dark Stage (`#0b0b0b`)** + `.live.on-dark` + สีเน้นตามธีมงาน (`data-theme`) |
 
-> สติกเกอร์ทุกสีใช้ **ตัวหนังสือดำ** เสมอ
-
-### 2.2 Per-Event Theme Presets
-Preset ไม่เปลี่ยนโครงสร้าง — สลับแค่ `--wash` (แถบหัว/พื้น Band), `--ribbon` และชุดสติกเกอร์ `--accent-*`
-
-| Preset | `--wash` | `--ribbon` | `--accent-primary` | `--accent-secondary` | `--accent-highlight` |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `Neon` (default) | `#dceeff` | `#4da2ff` | `#ffd731` | `#55db9c` | `#e9ccff` |
-| `Gala` | `#fff3c4` | `#ffd731` | `#ffd731` | `#e9ccff` | `#fff3c4` |
-| `Tropical` | `#d6f6e6` | `#55db9c` | `#55db9c` | `#4da2ff` | `#ffd731` |
-| `Minimal` | `#e9e9e9` | `#cccccc` | `#ffffff` | `#e9e9e9` | `#ffffff` |
+สีธีมของงาน (`--ribbon`, `--accent-*`) ใช้เฉพาะภายใน `.live` เท่านั้น ไม่เปลี่ยนโครงสีของหน้าเว็บหลัก, หลังบ้าน, Soundboard, หรือมือถือแขกปกติ
 
 ---
 
-## 3. Typography
+## 1. Color Tokens (`apps/web/src/app/globals.css`)
 
-- **Display (`--font-display`):** `Antonio` 700, uppercase, `line-height: 0.82`, `letter-spacing: -0.02em` — ใช้กับหัวข้อซีนบนจอใหญ่ (`LIVE WALL`, `LUCKY DRAW`, `BEST DRESSED`), ชื่อผู้ชนะ, เลขบิงโก, คะแนนโพเดียม และนาฬิกาเกม (Antonio ไม่มีอักษรไทย → หัวข้อซีนเป็นภาษาอังกฤษทั้งสองภาษา เหมือน `TODAY` ของ tan-home)
-- **UI & Thai (`--font-sans`):** `DM Sans` + `IBM Plex Sans Thai` weight `500`/`700` (ห้ามใช้ `Inter`)
-- Body `15px`, รองขั้นต่ำ `12px`, input `16px`; ตัวเลขทั้งหมดใช้ `tabular-nums`
-- หัวข้อ section เป็น sentence case `15px` bold — ไม่ใช้ ALL CAPS tracking
+| Token | Light | Dark | `.on-dark` (Stage/Game Lock) | ใช้กับ |
+| :--- | :--- | :--- | :--- | :--- |
+| `--color-paper` | `#ffffff` | `#0a0a0a` | `#ffffff` (text) | พื้นหน้าและการ์ด |
+| `--color-wash` | `#fafafa` | `#171717` | — | Sidebar, หัวตาราง, แถบสถานะ, การ์ดรอง |
+| `--color-carbon` | `#000000` | `#ffffff` | `#000000` (ink on accent) | ข้อความหลัก, ปุ่มหลัก, เมนูที่เลือก |
+| `--color-ink-muted` | `#6f6f6f` | `#a3a3a3` | `#a3a3a3` | ข้อความรอง (contrast ≥ 4.5:1) |
+| `--color-line` / `--color-line-strong` | `#e5e5e5` / `#d4d4d4` | `#262626` / `#404040` | `#2a2a2a` / `#404040` | เส้นคั่น / ขอบปุ่มและช่องกรอก |
+| `--color-scrim` / `--color-scrim-soft` | `rgb(0 0 0 / 0.6)` / `0.45` | คงเดิม | — | Backdrop ของ Dialog และ Mobile Drawer |
+| `--color-live` | `#22c55e` | `#22c55e` | — | จุดสถานะเชื่อมต่อ (ต้องมีข้อความกำกับเสมอ) |
+| `--color-ok` / `--color-ok-bg` | `#065f46` / `#dff7e2` | `#86efac` / `#0d2c1b` | — | มาแล้ว, อนุมัติแล้ว, พร้อม |
+| `--color-warn` / `--color-warn-bg` | `#92400e` / `#fff2d5` | `#fde047` / `#332407` | — | รออนุมัติ, ยังไม่พร้อม |
+| `--color-bad` / `--color-bad-bg` | `#b91c1c` / `#fdecec` | `#fca5a5` / `#3a1414` | — | จอหลุด, การกระทำที่ย้อนไม่ได้ |
 
----
+- `.on-dark` ล็อก token พื้นดำ/หมึกขาวไว้เสมอ เพื่อไม่ให้หน้า `WinDialog`, `GameGuest`, และ `/stage` overlay กลับสีตาม `html[data-mode="dark"]`
+- Light/Dark toggle สลับทันทีระหว่าง `light` และ `dark` ตามโหมดที่แสดงผลจริงอยู่ (ไม่มีคลิกว่าง)
 
-## 4. Shape & Components
+### Per-Event Theme Presets (`.live[data-theme="..."]`)
 
-- **รอบมุม:** การ์ด/รายการ `18px`, แผง/Sheet `20px`, ปุ่ม/Pill/Input/Badge `rounded-full` (`1600px`)
-- **ปุ่ม:** Primary = พื้นดำตัวขาว; รอง = ขาวขอบดำ; สถานะ = สติกเกอร์สี; ขั้นต่ำ `44px`
-- **Status pill:** `ขึ้นจอแล้ว` (mint), `รออนุมัติ` (sunburst), `ซ่อนแล้ว` (mist + ขีดฆ่า) — แปลครบ `th/en`
-- **Tally "ออกจอ":** pill สี ember มีจุดดำกะพริบ บนหัวแผง Big Screen + จุด ember บนปุ่มซีนที่ active ใน MC
-- **Sticker บน Dark Stage:** การ์ดสีทึบไม่มีขอบ เอียง `±0.4–1.5deg` สลับกัน (Wall, รูป, ผู้เข้าประกวด, ช่องสล็อตผู้โชคดี)
-
----
-
-## 5. 3-View Layout
-
-### 5.1 Big Screen (`16:9`, Dark Stage)
-- `.stage-canvas` เป็น `container-type: inline-size`; **ทุกขนาดใช้หน่วย `cqw`** ให้ทั้งภาพขยายตามจอโปรเจกเตอร์ (ข้อความ Wall ≈ `2.8cqw` ≈ 54px บนจอ 1920)
-- **Hero:** หัวข้อซีน Antonio `5.6cqw` (ใหญ่กว่านี้รายชื่อผู้ได้รางวัล 10 คนและกระดานคะแนนจะล้นจอ) วางบนริบบิ้น SVG สี `--ribbon` + แถว meta (`LIVE`, ชื่องาน, จำนวนเช็กอิน)
-- **QR sticker สีขาว** มุมขวาบนคงอยู่ทุกซีน
-- **Bottom ticker** pill `#181818`: `กำลังร้อง` / `คิวถัดไป` แยกสองช่อง
-- Reaction Emoji ลอย + Confetti (ชิ้นสติกเกอร์มีขอบดำ)
-
-### 5.2 MC Console (หลังบ้าน, ใช้หัวข้อ 0)
-1. โครง สี และปุ่มทั้งหมดใช้มาตรฐานหลังบ้าน พร้อมทางกลับไปหน้าจัดการงาน
-2. **สลับซีน** ปุ่มมุม `12px` ซีนที่ออกจอพื้นดำตัวขาว + จุด ember
-3. **Soundboard:** ข้อยกเว้นเดียวที่ใช้สีสติกเกอร์ในหลังบ้าน เพราะ MC ต้องแยกหมวดเสียงได้ในพริบตา ปุ่ม ≥ `64×64px`, hotkey เป็น pill ขาว, กดแล้วกลับสีเป็นดำ, ปุ่ม `หยุดเสียง` สี ember
-4. **Context panel** ตามซีน + Moderation เป็นรายการคั่นด้วยเส้น
-
-### 5.3 Guest Mobile (สว่าง, Live Takeover มืด)
-1. Header `--wash` ชื่อ/โต๊ะ + pill `เช็กอินแล้ว`
-2. ฟอร์มใน Band `--wash` ขอบดำ, รายการใน `list-group`
-3. Reaction dock ปุ่มวงกลมขาวขอบดำ `52×44px`
-4. Bottom nav `64px`: แท็บ active = ไอคอนใน pill สติกเกอร์ `--accent-primary`
-5. **Live Takeover** = Dark Stage ของแขก (Shake pad สติกเกอร์ sunburst, ตัวเลข Antonio, Quiz 4 สีสติกเกอร์, Bingo cell มืด/ติ๊กแล้วเป็น sunburst)
+| Preset | `--ribbon` | `--accent-primary` | `--accent-secondary` | `--accent-highlight` |
+| :--- | :--- | :--- | :--- | :--- |
+| `neon` (default) | `#4da2ff` | `#ffd731` | `#55db9c` | `#e9ccff` |
+| `gala` | `#ffd731` | `#ffd731` | `#e9ccff` | `#fff3c4` |
+| `tropical` | `#55db9c` | `#55db9c` | `#4da2ff` | `#ffd731` |
+| `minimal` | `#cccccc` | `#ffffff` | `#e9e9e9` | `#ffffff` |
 
 ---
 
-## 6. Motion, Audio & Accessibility
+## 2. Typography (`apps/web/src/app/layout.tsx`)
 
-- Animate เฉพาะ `transform` / `opacity`; รองรับ `prefers-reduced-motion`
-- Motion ที่ไม่ได้มาจากผู้ใช้มีแค่: จุด tally กะพริบ, Emoji ลอย, Confetti ตอนประกาศผล
-- Focus ring `2px` ดำ (ขาวบน Dark Stage), offset `2px`
-- Soundboard ใช้ Web Audio `AudioBuffer` pre-cache + iOS audio unlock จากการแตะครั้งแรก
-- `Shake Race` ขอ `DeviceMotionEvent.requestPermission()` บน iOS และมีปุ่ม Tap รัวสำรองเสมอ
-- Modal/Drawer: ref-counted scroll lock, โครง `flex flex-col overflow-hidden` (`shrink-0` header/footer, `min-h-0 flex-1 overflow-y-auto` body)
+- **Headings (`--font-round`):** `SF Pro Rounded`, `ui-rounded`, `Nunito`, `Noto Sans Thai` (weight `600`)
+- **Body (`--font-sans`):** `ui-sans-serif, system-ui`, `Noto Sans Thai` (14px base, ข้อความรองขั้นต่ำ `12px`, input บนมือถือ `16px`)
+- **Monospace (`--font-mono`):** `ui-monospace` + `tabular-nums` (รหัสงาน, PIN, เวลา, สถิติ)
+- **Display (`--font-display`):** `Antonio` + `Noto Sans Thai` (ใช้เฉพาะโลโก้ `TAN PARTY` และหัวข้อซีนบน `.live` / Big Screen)
+
+---
+
+## 3. Shape, Layout & Components
+
+- **Radius:** แคปซูล `9999px` สำหรับปุ่ม, input, select, segmented tabs, tag • `12px` สำหรับการ์ด, ตาราง, dialog, textarea, ปุ่มเปลี่ยนฉาก, และ soundboard pad
+- **Shadows & Chrome:** Zero `box-shadow`, zero gradient text, zero glassmorphism, zero macOS traffic-light dots บน `EventLog`
+- **Touch Targets:** Interactive controls บนมือถือ ≥ `44×44px` (`--ctl: 2.75rem`, `--field: 2.75rem`); Soundboard pads ≥ `80px` (`min-h-20`)
+- **Loading & Empty States:** ใช้ Skeleton placeholders ใน `QueryGate` (พร้อมข้อความ slow-connection + retry หลัง 8s) แทน spinner เปล่า; empty state ใช้กรอบ dashed + `bg-wash`
+- **Soundboard (Minimal):** พื้น `bg-paper` ขอบ `border-line-strong` ใช้จุดสีสถานะขนาด 8px บอกหมวดเสียง (`hype`/`win`/`comedy`/`alert`) คู่กับ pill hotkey `1–8` และสวิตช์เปิด/ปิด Hotkeys (หยุดทำงานอัตโนมัติเมื่อเปิด Dialog/Popover หรือโฟกัสในปุ่ม/input)
+- **Prep vs Live Separation:**
+  - `/dashboard/[eventId]/program`: **โหมดเตรียมข้อมูล (`mode="prep"`)** สำหรับ CRUD ลำดับงาน, รางวัล, หมวดโหวต, คำถามควิซ, และทดลองฟังเสียงบนเครื่องเท่านั้น (เปิดยิงสดได้เฉพาะงาน `isRehearsal`)
+  - `/mc/[eventId]`: **โหมดควบคุมสด (`mode="live"`)**Layout 2 คอลัมน์สมดุล (Stage Preview + 7 Scenes ด้านซ้าย, Panel ควบคุมด้านขวา) + Soundboard เต็มความกว้างด้านล่าง พร้อม Panic Bar เดียว (`หยุดเสียง` / `ซ่อน Wall`)
+  - Destructive live actions (`End Game`, `Reset Quiz Scores`, `Remove Cue`, `Redraw`, `Revoke PIN`, `Delete`) ต้องผ่าน `ConfirmDialog` เสมอ
+
+---
+
+## 4. Motion & Accessibility
+
+- `--animate-pop`: `240ms cubic-bezier(0.22, 1, 0.36, 1)` (exponential ease-out, ไม่มี bounce/overshoot)
+- Focus ring: `2px solid #3b82f6` (`#ffffff` ภายใน `.on-dark`), `outline-offset: 2px`
+- `GameGuest` ใช้ native `<dialog>` พร้อม focus trap, scroll lock, และปุ่มย่อเป็น pill `"กลับเข้าเกม"` ให้แขกไม่ถูกขังเต็มจอ
+- `EventShell` mount `<Rail />` เพียงชุดเดียวบน DOM (mobile drawer mount เฉพาะตอนเปิด) และ `<Menu>` รองรับ `role="menu"`, viewport clamping และ Arrow/Home/End keys
+- ปุ่ม Reaction Emoji ทุกปุ่มมี `aria-label` สองภาษา (`th`/`en`) และตารางสิทธิ์บทบาทใน `/staff` พับเก็บใน `<details>` พร้อม `sr-only` ทุกช่อง
+- Big Screen (`/stage`): `.stage-canvas` ใช้ `@container` + `cqw` ทำให้ Preview และโปรเจกเตอร์ตรงกัน 1:1; QR Code ในซีน Karaoke กว้าง `16cqw` เพื่อสแกนจากท้ายห้องได้ชัดเจน

@@ -8,12 +8,13 @@ import {
   type Cue,
   type NewCue
 } from "@tan-party/contracts";
-import { ArrowDown, ArrowUp, ListPlus, Play, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
-import { Dialog } from "@/components/ui/Dialog";
+import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
 import { ErrorText, Panel, QueryGate } from "@/components/ui/Feedback";
+import { Input, Segmented, Select } from "@/components/ui/Field";
 import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
@@ -72,14 +73,29 @@ function useSteps(eventId: string) {
   };
 }
 
-export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId: string | null; disabled: boolean }) {
+export function ShowPanel({
+  eventId,
+  cueId,
+  disabled,
+  mode = "live"
+}: {
+  eventId: string;
+  cueId: string | null;
+  disabled: boolean;
+  mode?: "live" | "prep";
+}) {
   const { t } = useI18n();
   const { path, cues, run } = useCues(eventId);
   const steps = useSteps(eventId);
   const [isAdding, setIsAdding] = useState(false);
+  const [editing, setEditing] = useState<Cue | null>(null);
+  const [deleting, setDeleting] = useState<Cue | null>(null);
   const add = useAction((added: NewCue[]) => api("POST", path, { cues: added }), [path]);
   const order = useAction((ids: string[]) => api("PUT", `${path}/order`, { ids }), [path]);
-  const remove = useAction((id: string) => api("DELETE", `${path}/${id}`), [path]);
+  const remove = useAction(async (id: string) => {
+    await api("DELETE", `${path}/${id}`);
+    setDeleting(null);
+  }, [path]);
   const list = cues.data ?? [];
   const busy = order.isPending || remove.isPending;
 
@@ -125,11 +141,13 @@ export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId
               number={i + 1}
               isCurrent={cue.id === cueId}
               busy={busy}
+              mode={mode}
               cannotRun={disabled || run.isPending}
               onRun={() => run.mutate(cue)}
               onUp={i > 0 ? () => move(i, -1) : undefined}
               onDown={i < list.length - 1 ? () => move(i, 1) : undefined}
-              onRemove={() => remove.mutate(cue.id)}
+              onEdit={() => setEditing(cue)}
+              onRemove={() => setDeleting(cue)}
             />
           ))}
         </ol>
@@ -166,6 +184,18 @@ export function ShowPanel({ eventId, cueId, disabled }: { eventId: string; cueId
           </div>
         </Dialog>
       ) : null}
+      {editing ? <EditCueDialog path={path} cue={editing} onClose={() => setEditing(null)} /> : null}
+      {deleting ? (
+        <ConfirmDialog
+          title={fill(t.show.removeTitle, { name: deleting.title })}
+          body={t.show.removeBody}
+          confirmLabel={t.wall.deleteConfirm}
+          isLoading={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(deleting.id)}
+          onClose={() => setDeleting(null)}
+        />
+      ) : null}
     </Panel>
   );
 }
@@ -175,20 +205,24 @@ function CueRow({
   number,
   isCurrent,
   busy,
+  mode,
   cannotRun,
   onRun,
   onUp,
   onDown,
+  onEdit,
   onRemove
 }: {
   cue: Cue;
   number: number;
   isCurrent: boolean;
   busy: boolean;
+  mode: "live" | "prep";
   cannotRun: boolean;
   onRun: () => void;
   onUp: (() => void) | undefined;
   onDown: (() => void) | undefined;
+  onEdit: () => void;
   onRemove: () => void;
 }) {
   const { t } = useI18n();
@@ -206,18 +240,94 @@ function CueRow({
         <Button aria-label={fill(t.show.down, { name: cue.title })} className="px-0" disabled={busy || !onDown} onClick={onDown}>
           <ArrowDown size={18} aria-hidden />
         </Button>
+        <Button aria-label={fill(t.show.editTitle, { name: cue.title })} className="px-0" disabled={busy} onClick={onEdit}>
+          <Pencil size={18} aria-hidden />
+        </Button>
         <Button aria-label={fill(t.show.remove, { name: cue.title })} className="px-0" disabled={busy} onClick={onRemove}>
           <Trash2 size={18} aria-hidden />
         </Button>
-        <Button
-          aria-label={fill(t.show.run, { name: cue.title })}
-          className="px-0"
-          disabled={cannotRun}
-          onClick={onRun}
-        >
-          <Play size={18} aria-hidden />
-        </Button>
+        {mode === "live" ? (
+          <Button
+            aria-label={fill(t.show.run, { name: cue.title })}
+            className="px-0"
+            disabled={cannotRun}
+            onClick={onRun}
+          >
+            <Play size={18} aria-hidden />
+          </Button>
+        ) : null}
       </span>
     </li>
+  );
+}
+
+function EditCueDialog({ path, cue, onClose }: { path: string; cue: Cue; onClose: () => void }) {
+  const { t } = useI18n();
+  const isRace = cue.action.type === "game" && cue.action.command.action === "start_race";
+  const initialMode =
+    cue.action.type === "game" && cue.action.command.action === "start_race" ? cue.action.command.mode : "SOLO";
+  const initialSeconds =
+    cue.action.type === "game" && cue.action.command.action === "start_race"
+      ? String(cue.action.command.seconds)
+      : "20";
+  const [raceMode, setRaceMode] = useState<"SOLO" | "TABLE" | "DEPARTMENT">(initialMode);
+  const save = useAction(async (form: FormData) => {
+    const title = String(form.get("title") ?? "").trim();
+    const action = isRace
+      ? {
+          type: "game" as const,
+          command: {
+            action: "start_race" as const,
+            mode: raceMode,
+            seconds: Number(form.get("seconds") ?? 20)
+          }
+        }
+      : cue.action;
+    await api("PATCH", `${path}/${cue.id}`, { title, action });
+    toast(fill(t.show.updated, { name: title }));
+    onClose();
+  }, [path]);
+
+  return (
+    <Dialog
+      title={fill(t.show.editTitle, { name: cue.title })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button type="submit" form="edit-cue" variant="primary" isLoading={save.isPending}>
+            {t.common.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="edit-cue"
+        onSubmit={(submit) => {
+          submit.preventDefault();
+          save.mutate(new FormData(submit.currentTarget));
+        }}
+        className="flex flex-col gap-4 pb-2"
+      >
+        <Input label={t.show.cueTitle} name="title" defaultValue={cue.title} required maxLength={200} autoComplete="off" />
+        {isRace ? (
+          <>
+            <Segmented
+              label={t.game.mode}
+              value={raceMode}
+              onChange={setRaceMode}
+              options={(["SOLO", "TABLE", "DEPARTMENT"] as const).map((value) => ({ value, label: t.game[value] }))}
+            />
+            <Select
+              label={t.game.seconds}
+              name="seconds"
+              defaultValue={initialSeconds}
+              options={["10", "20", "30", "60"].map((value) => ({ value, label: value }))}
+            />
+          </>
+        ) : null}
+        <ErrorText error={save.error} />
+      </form>
+    </Dialog>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { DrawResult } from "@tan-party/contracts";
+import type { DrawResult, ThemePreset } from "@tan-party/contracts";
 import { useEffect, useRef } from "react";
 import { Confetti } from "@/components/stage/Confetti";
 import { Button } from "@/components/ui/Button";
@@ -8,7 +8,17 @@ import { useI18n } from "@/lib/i18n";
 import { prizePhotoUrl } from "@/lib/live";
 
 /** Covers whatever tab the winner is on, at the second their name stops on the big screen. */
-export function WinDialog({ eventId, draw, onClose }: { eventId: string; draw: DrawResult; onClose: () => void }) {
+export function WinDialog({
+  eventId,
+  theme,
+  draw,
+  onClose
+}: {
+  eventId: string;
+  theme: ThemePreset;
+  draw: DrawResult;
+  onClose: () => void;
+}) {
   const { t, loc } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -26,7 +36,8 @@ export function WinDialog({ eventId, draw, onClose }: { eventId: string; draw: D
         event.preventDefault();
         onClose();
       }}
-      className="on-dark @container h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-stage text-paper"
+      data-theme={theme}
+      className="live on-dark @container h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-stage text-paper"
     >
       <Confetti />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-5 px-6 py-10 text-center">

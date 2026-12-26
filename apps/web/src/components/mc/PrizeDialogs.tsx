@@ -89,6 +89,77 @@ export function AddPrizeDialog({ base, onClose }: { base: string; onClose: () =>
   );
 }
 
+export function EditPrizeDialog({ base, prize, onClose }: { base: string; prize: Prize; onClose: () => void }) {
+  const { t, loc } = useI18n();
+  const [pool, setPool] = useState<PrizePool>(prize.pool);
+  const departments = useApi(`${base}/departments`, departmentsSchema).data ?? [];
+  const save = useAction(
+    async (form: FormData) => {
+      const name = String(form.get("name"));
+      await api("PATCH", `${base}/prizes/${prize.id}`, {
+        name: createLocalizedTextFromSingleInput(name),
+        quantity: Number(form.get("quantity")),
+        pool,
+        department: pool === "DEPARTMENT" ? form.get("department") : null
+      });
+      toast(fill(t.draw.updated, { name }));
+      onClose();
+    },
+    [`${base}/prizes`]
+  );
+  return (
+    <Dialog
+      title={fill(t.draw.editPrize, { name: loc(prize.name) })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t.common.cancel}</Button>
+          <Button type="submit" form="edit-prize" variant="primary" isLoading={save.isPending}>
+            {t.common.save}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="edit-prize"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate(new FormData(event.currentTarget));
+        }}
+        className="flex flex-col gap-4 pb-2"
+      >
+        <Input label={t.draw.prizeName} name="name" defaultValue={loc(prize.name)} required maxLength={120} />
+        <Input
+          label={t.draw.quantity}
+          name="quantity"
+          type="number"
+          min={Math.max(1, prize.quantity - prize.remaining)}
+          max={500}
+          defaultValue={prize.quantity}
+          required
+        />
+        <Select
+          label={t.draw.pool}
+          value={pool}
+          onChange={(event) => setPool(prizePoolSchema.parse(event.target.value))}
+          options={prizePoolSchema.options.map((value) => ({ value, label: t.draw[`pool${value}`] }))}
+        />
+        {pool !== "DEPARTMENT" ? null : departments.length > 0 ? (
+          <Select
+            label={t.draw.department}
+            name="department"
+            defaultValue={prize.department ?? departments[0]}
+            options={departments.map((name) => ({ value: name, label: name }))}
+          />
+        ) : (
+          <Input label={t.draw.department} name="department" defaultValue={prize.department ?? ""} required maxLength={80} />
+        )}
+        <ErrorText error={save.error} />
+      </form>
+    </Dialog>
+  );
+}
+
 export function PrizePhotoDialog({ base, prize, onClose }: { base: string; prize: Prize; onClose: () => void }) {
   const { t, loc } = useI18n();
   const [photo, setPhoto] = useState<Blob | null>(null);

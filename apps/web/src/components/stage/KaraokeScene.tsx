@@ -94,16 +94,22 @@ export function KaraokeScene({
       <aside className="flex w-[24cqw] shrink-0 flex-col gap-[1cqw]">
         <h2 className="font-display text-[2.8cqw] leading-none text-ribbon">{t.song.upNext}</h2>
         <ol className="flex min-h-0 flex-1 flex-col gap-[0.8cqw] overflow-hidden">
-          {karaoke?.next.map((song) => (
-            <li key={song.songId} className="rounded-[1cqw] bg-paper px-[1.2cqw] py-[0.6cqw] text-carbon">
-              <p className="truncate text-[1.7cqw] leading-[1.4] font-bold">{song.title}</p>
-              <p className="truncate text-[1.4cqw] leading-[1.4]">{song.singer}</p>
+          {karaoke?.next.length ? (
+            karaoke.next.map((song) => (
+              <li key={song.songId} className="rounded-[1cqw] bg-paper px-[1.2cqw] py-[0.6cqw] text-carbon">
+                <p className="truncate text-[1.7cqw] leading-[1.4] font-bold">{song.title}</p>
+                <p className="truncate text-[1.4cqw] leading-[1.4]">{song.singer}</p>
+              </li>
+            ))
+          ) : (
+            <li className="rounded-[1cqw] border border-paper/20 px-[1.2cqw] py-[1cqw] text-[1.4cqw] text-paper/60">
+              {t.song.empty}
             </li>
-          ))}
+          )}
         </ol>
-        <div className="shrink-0 rounded-[1cqw] bg-paper p-[0.6cqw] text-center text-carbon">
-          <QrCode value={joinUrl} label={t.stage.qrAlt} className="mx-auto w-[9cqw]" />
-          <p className="font-display text-[1.8cqw]">{event.code}</p>
+        <div className="shrink-0 rounded-[1.2cqw] bg-paper p-[1cqw] text-center text-carbon">
+          <QrCode value={joinUrl} label={t.stage.qrAlt} className="mx-auto w-[16cqw]" />
+          <p className="mt-[0.4cqw] font-display text-[2.2cqw] leading-none">{event.code}</p>
         </div>
       </aside>
     </div>

@@ -28,6 +28,9 @@ export const eventCodeSchema = z
 /** The calendar day at the venue, YYYY-MM-DD. No time zone: it is a day, not an instant. */
 export const eventDateSchema = z.string().date().nullable();
 
+export const blockedWordsSchema = z.array(z.string().trim().min(1).max(40)).max(200);
+export type BlockedWords = z.infer<typeof blockedWordsSchema>;
+
 export const createEventSchema = z.object({
   name: localizedTextSchema,
   theme: themePresetSchema.default("neon"),
@@ -44,6 +47,7 @@ export const updateEventSchema = z
     checkinMode: checkinModeSchema,
     openJoin: z.boolean(),
     wallMode: wallModeSchema,
+    blockedWords: blockedWordsSchema,
     eventDate: eventDateSchema
   })
   .partial();
@@ -74,7 +78,8 @@ export type EventSummary = z.infer<typeof eventSummarySchema>;
 
 export const eventDetailSchema = eventSummarySchema.extend({
   /** Roles that already have an active PIN. The PIN itself is only shown once, when issued. */
-  staffRoles: z.array(staffRoleSchema)
+  staffRoles: z.array(staffRoleSchema),
+  blockedWords: blockedWordsSchema.default([])
 });
 export type EventDetail = z.infer<typeof eventDetailSchema>;
 

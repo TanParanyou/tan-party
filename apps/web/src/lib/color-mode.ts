@@ -27,11 +27,12 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** Colours of the admin console only. The big screen and guests' phones keep the party look. */
+/** Light/Dark theme preference shared across all Minimal interactive surfaces. */
 export function useColorMode(): { mode: ColorMode; next: () => void } {
   const mode = useSyncExternalStore<ColorMode>(subscribe, read, () => "light");
   const next = () => {
-    localStorage.setItem(COLOR_MODE_KEY, MODES[(MODES.indexOf(mode) + 1) % MODES.length] ?? "light");
+    const resolvedDark = document.documentElement.dataset.mode === "dark";
+    localStorage.setItem(COLOR_MODE_KEY, resolvedDark ? "light" : "dark");
     apply();
   };
   return { mode, next };

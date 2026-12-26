@@ -91,6 +91,10 @@ export class EventRoomDO extends DurableObject {
     const outcome = applyClientMessage(current, role, message);
     if (outcome.state !== current) await this.publish(outcome.state);
     if (outcome.toStage) this.broadcast(outcome.toStage, ["STAGE"]);
+    if (outcome.toVisuals) {
+      this.broadcast(outcome.toVisuals, ["STAGE", "CONTROL"]);
+      if (outcome.toVisuals.type === "fx") await this.log({ kind: "fx", text: outcome.toVisuals.fx });
+    }
     if (outcome.toSender) send(ws, outcome.toSender);
   }
 
@@ -140,6 +144,15 @@ export class EventRoomDO extends DurableObject {
     if (before.scene !== after.scene) await this.log({ kind: "scene", text: after.scene });
     if (before.wallHidden !== after.wallHidden) {
       await this.log({ kind: after.wallHidden ? "wall_hidden" : "wall_shown" });
+    }
+    if (after.announcement && after.announcement.id !== before.announcement?.id) {
+      await this.log({ kind: "announcement", text: after.announcement.text });
+    }
+    if (JSON.stringify(before.backdrop) !== JSON.stringify(after.backdrop)) {
+      await this.log({ kind: "backdrop", text: after.backdrop?.name || after.backdrop?.preset || "none" });
+    }
+    if (before.blackout !== after.blackout) {
+      await this.log({ kind: "fx", text: after.blackout ? "blackout_on" : "blackout_off" });
     }
   }
 

@@ -65,11 +65,32 @@ export function usePending(eventId: string) {
     [`${live}/wall/all`, `${live}/songs`, `${contest}/entries`, contest]
   );
 
+  const decideBulk = useAction(
+    async ({ items: target, ok }: { items: PendingItem[]; ok: boolean }) => {
+      const wallIds = target.filter((item) => item.kind === "wall").map((item) => item.id);
+      const songIds = target.filter((item) => item.kind === "song").map((item) => item.id);
+      const entryIds = target.filter((item) => item.kind === "entry").map((item) => item.id);
+      const jobs: Promise<unknown>[] = [];
+      if (wallIds.length > 0) {
+        jobs.push(api("POST", `${live}/wall/bulk`, { ids: wallIds, status: ok ? "APPROVED" : "HIDDEN" }));
+      }
+      if (songIds.length > 0) {
+        jobs.push(api("POST", `${live}/songs/bulk`, { ids: songIds, action: ok ? "APPROVE" : "REJECT" }));
+      }
+      if (entryIds.length > 0) {
+        jobs.push(api("POST", `${contest}/entries/bulk`, { ids: entryIds, status: ok ? "APPROVED" : "REJECTED" }));
+      }
+      await Promise.all(jobs);
+    },
+    [`${live}/wall`, `${live}/wall/all`, `${live}/songs`, `${contest}/entries`, contest]
+  );
+
   return {
     items,
     isReady: Boolean(wall.data && songs.data && entries.data),
     error: wall.error ?? songs.error ?? entries.error,
     refetch: () => void Promise.all([wall.refetch(), songs.refetch(), entries.refetch()]),
-    decide
+    decide,
+    decideBulk
   };
 }

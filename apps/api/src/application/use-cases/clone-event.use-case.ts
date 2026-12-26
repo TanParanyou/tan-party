@@ -22,7 +22,12 @@ export class CloneEventUseCase {
   constructor(
     private readonly setup: EventSetupRepository,
     private readonly room: EventRoomPort,
-    private readonly files: { logos: FileStoragePort; sounds: FileStoragePort; prizes: FileStoragePort }
+    private readonly files: {
+      logos: FileStoragePort;
+      sounds: FileStoragePort;
+      prizes: FileStoragePort;
+      backdrops: FileStoragePort;
+    }
   ) {}
 
   async execute(source: EventRecord, rehearsal: boolean): Promise<EventRecord> {
@@ -37,11 +42,12 @@ export class CloneEventUseCase {
       eventDate: rehearsal ? source.eventDate : null,
       createdAt: new Date()
     };
-    const { sounds, prizePhotos } = await this.setup.copy(source.id, event);
+    const { sounds, prizePhotos, backdrops } = await this.setup.copy(source.id, event);
     const copies = [
       ...(source.logoId ? [this.files.logos.copy(source.id, source.logoId, event.id, source.logoId)] : []),
       ...prizePhotos.map((id) => this.files.prizes.copy(source.id, id, event.id, id)),
-      ...sounds.map(({ from, to }) => this.files.sounds.copy(source.id, from, event.id, to))
+      ...sounds.map(({ from, to }) => this.files.sounds.copy(source.id, from, event.id, to)),
+      ...backdrops.map(({ from, to }) => this.files.backdrops.copy(source.id, from, event.id, to))
     ];
     await Promise.all(copies);
     if (rehearsal) {

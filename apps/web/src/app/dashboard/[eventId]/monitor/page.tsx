@@ -6,6 +6,7 @@ import { z } from "zod";
 import { Dot } from "@/components/admin/EventShell";
 import { useEvent, useStageStatus } from "@/components/admin/EventContext";
 import { usePending } from "@/components/admin/usePending";
+import { AnnouncementButton } from "@/components/live/Announcement";
 import { ApprovalQueue } from "@/components/monitor/ApprovalQueue";
 import { CheckinPanel } from "@/components/monitor/CheckinPanel";
 import { EventLog } from "@/components/monitor/EventLog";
@@ -34,11 +35,12 @@ export default function MonitorPage() {
   const isLive = status === "live";
 
   if (status === "denied") return <p role="alert">{t.common.denied}</p>;
-  if (!state || !stats) return <QueryGate error={null} onRetry={() => undefined} />;
+  if (!state || !stats) return <QueryGate error={null} onRetry={room.reconnect} />;
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-2xl font-semibold">{t.admin.monitor}</h1>
+        <AnnouncementButton announcement={state.announcement} isLive={isLive} send={room.send} />
         <Button
           disabled={!isLive}
           onClick={() => {
@@ -49,7 +51,7 @@ export default function MonitorPage() {
           {t.admin.stopSound}
         </Button>
         <Button
-          variant={state.wallHidden ? "primary" : "outline"}
+          variant={state.wallHidden ? "primary" : "ember"}
           isLoading={panic.isPending}
           onClick={() => panic.mutate(!state.wallHidden)}
         >

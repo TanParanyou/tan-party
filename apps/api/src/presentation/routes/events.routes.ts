@@ -1,6 +1,7 @@
 import { Hono, type Context } from "hono";
 import {
   addEventMemberSchema,
+  bulkGuestsSchema,
   can,
   cloneEventSchema,
   createEventSchema,
@@ -15,6 +16,9 @@ import {
   staffRoleSchema,
   updateEventMemberSchema,
   updateEventSchema,
+  updateGuestSchema,
+  updatePrizeSchema,
+  type BulkGuestsResult,
   type EventAccess,
   type EventDetail,
   type EventSummaryReport,
@@ -25,6 +29,7 @@ import {
 import { z } from "zod";
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError
 } from "../../domain/errors/domain-error.js";
@@ -54,6 +59,9 @@ const deletePerm = requirePermission("event:delete");
 const viewSummary = requirePermission("event:view_summary");
 const readGuests = requirePermission("guests:read");
 const createGuest = requirePermission("guests:create");
+const updateGuest = requirePermission("guests:update");
+const deleteGuest = requirePermission("guests:delete");
+const bulkGuests = requirePermission("guests:checkin", "guests:delete");
 const importGuests = requirePermission("guests:import");
 const checkinGuest = requirePermission("guests:checkin");
 const resetDevice = requirePermission("guests:reset_device");
@@ -72,6 +80,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     const event = {
       ...input,
       wallMode: "PRE_APPROVE" as const,
+      blockedWords: [] as string[],
       logoId: null,
       isRehearsal: false,
       id: crypto.randomUUID(),
@@ -93,13 +102,19 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
       guestCount: counts.total,
       checkedInCount: counts.checkedIn,
       myRole: c.get("actor").role,
-      staffRoles: staff.map((row) => row.role)
+      staffRoles: staff.map((row) => row.role),
+      blockedWords: event.blockedWords
     } satisfies EventDetail);
   })
   .patch("/:eventId", updateSettings, async (c) => {
-    await c.get("container").events.update(c.get("event").id, await readBody(c, updateEventSchema));
+    await c
+      .get("container")
+      .events.update(c.get("event").id, await readBody(c, updateEventSchema), c.get("actor").label);
     return c.json({ ok: true });
   })
+  .get("/:eventId/audit", viewAdmin, async (c) =>
+    c.json(await c.get("container").events.listAudit(c.get("event").id))
+  )
   .post("/:eventId/clone", clonePerm, async (c) => {
     const { rehearsal } = await readBody(c, cloneEventSchema);
     const event = await c.get("container").cloneEvent.execute(c.get("event"), rehearsal);
@@ -108,11 +123,14 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   .delete("/:eventId", deletePerm, async (c) => {
     const event = c.get("event");
     if (!event.isRehearsal) {
-      throw new ConflictError(
-        "ลบได้เฉพาะงานซ้อม",
-        "Only a rehearsal can be deleted",
-        "NOT_A_REHEARSAL"
-      );
+      const confirmCode = c.req.query("confirmCode")?.trim().toUpperCase();
+      if (confirmCode !== event.code) {
+        throw new ConflictError(
+          "ยืนยันรหัสงานก่อนลบงานจริง",
+          "Provide matching event code to delete a live event",
+          "CONFIRM_CODE_REQUIRED"
+        );
+      }
     }
     const { events, room, logoFiles } = c.get("container");
     await events.remove(event.id);
@@ -280,6 +298,52 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     const { total } = await publishCounts(c);
     return c.json({ received: rows.length, total } satisfies ImportResult);
   })
+  .post("/:eventId/guests/bulk", bulkGuests, async (c) => {
+    const input = await readBody(c, bulkGuestsSchema);
+    const required = input.action === "DELETE" ? "guests:delete" : "guests:checkin";
+    if (!can(c.get("actor").role, required)) throw new ForbiddenError();
+    const { guests } = c.get("container");
+    const eventId = c.get("event").id;
+    let result: BulkGuestsResult;
+    if (input.action === "DELETE") {
+      result = await guests.bulkDelete(eventId, input.ids, c.get("actor").label);
+    } else {
+      const affected = await guests.bulkCheckin(eventId, input.ids, input.action === "CHECKIN");
+      result = { affected, skipped: 0 };
+    }
+    await publishCounts(c);
+    return c.json(result);
+  })
+  .patch("/:eventId/guests/:guestId", updateGuest, async (c) => {
+    const input = await readBody(c, updateGuestSchema);
+    const outcome = await c
+      .get("container")
+      .guests.update(c.get("event").id, c.req.param("guestId"), input, c.get("actor").label);
+    if (outcome === "NOT_FOUND") throw guestNotFound();
+    if (outcome === "DUPLICATE_CODE") {
+      throw new ConflictError(
+        "รหัสแขกนี้ซ้ำในงานแล้ว",
+        "A guest with this code already exists",
+        "DUPLICATE_GUEST_CODE"
+      );
+    }
+    return c.json({ ok: true });
+  })
+  .delete("/:eventId/guests/:guestId", deleteGuest, async (c) => {
+    const outcome = await c
+      .get("container")
+      .guests.remove(c.get("event").id, c.req.param("guestId"), c.get("actor").label);
+    if (outcome === "NOT_FOUND") throw guestNotFound();
+    if (outcome === "IN_USE") {
+      throw new ConflictError(
+        "ลบไม่ได้ เพราะแขกคนนี้มีกิจกรรมในงานแล้ว",
+        "This guest already has activity in this event and cannot be deleted",
+        "GUEST_IN_USE"
+      );
+    }
+    await publishCounts(c);
+    return c.json({ ok: true });
+  })
   .put("/:eventId/guests/:guestId/checkin", checkinGuest, async (c) => {
     const { checkedIn } = await readBody(c, setCheckinSchema);
     const { guests, room } = c.get("container");
@@ -308,6 +372,21 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     const prize = await readBody(c, createPrizeSchema);
     const id = await c.get("container").draws.createPrize(c.get("event").id, prize);
     return c.json({ id }, 201);
+  })
+  .patch("/:eventId/prizes/:prizeId", drawManage, async (c) => {
+    const prize = await readBody(c, updatePrizeSchema);
+    const outcome = await c
+      .get("container")
+      .draws.updatePrize(c.get("event").id, c.req.param("prizeId"), prize);
+    if (outcome === "NOT_FOUND") throw new NotFoundError("ไม่พบรางวัลนี้", "Prize not found");
+    if (outcome === "QUANTITY_BELOW_WON") {
+      throw new ConflictError(
+        "ลดจำนวนต่ำกว่าผู้โชคดีที่จับไปแล้วไม่ได้",
+        "Quantity cannot be less than the number of prizes already won",
+        "QUANTITY_BELOW_WON"
+      );
+    }
+    return c.json({ ok: true });
   })
   .delete("/:eventId/prizes/:prizeId", drawManage, async (c) => {
     const { draws, prizeFiles } = c.get("container");

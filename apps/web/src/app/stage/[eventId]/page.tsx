@@ -10,6 +10,7 @@ import { RoomStatus } from "@/components/RoomStatus";
 import { useFloating } from "@/components/live/Reactions";
 import { useSongs } from "@/components/live/SongQueue";
 import { StageCanvas } from "@/components/stage/StageCanvas";
+import { useStageFx } from "@/components/stage/StageFxOverlay";
 import { Button } from "@/components/ui/Button";
 import { api, useApi } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -37,6 +38,7 @@ function Stage({ event }: { event: PublicEvent }) {
   useWakeLock();
   const names = useStageNames(event.id);
   const { floating, add } = useFloating();
+  const { effects, trigger: triggerFx } = useStageFx();
   const room = useRoom(
     event.id,
     "stage",
@@ -46,7 +48,8 @@ function Stage({ event }: { event: PublicEvent }) {
       if (builtIn.success) playSfx(builtIn.data, message.volume);
       else playClip(soundUrl(event.id, message.sfxId), message.volume);
     },
-    add
+    add,
+    triggerFx
   );
 
   const bgm = room.state?.bgm;
@@ -80,7 +83,7 @@ function Stage({ event }: { event: PublicEvent }) {
   return (
     <main
       data-theme={event.theme}
-      className="on-dark flex min-h-dvh items-center justify-center overflow-hidden bg-stage text-paper"
+      className="live on-dark flex min-h-dvh items-center justify-center overflow-hidden bg-stage text-paper"
     >
       {/* Largest 16:9 box that fits, so every projector shape shows the whole picture */}
       <div className="w-[min(100vw,calc(100dvh*16/9))]">
@@ -94,6 +97,8 @@ function Stage({ event }: { event: PublicEvent }) {
             joinUrl={`${window.location.origin}/e/${event.code}`}
             names={names}
             reactions={floating}
+            fxEvents={effects}
+            isProjector={started}
             {...(started ? { onSongEnded: (id: string) => void songEnded(id) } : {})}
           />
         ) : (

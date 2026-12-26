@@ -39,7 +39,7 @@ export function PhotoPicker({
       <label
         className={buttonClass(
           "outline",
-          "relative cursor-pointer focus-within:outline-2 focus-within:outline-offset-2"
+          "relative min-h-11 cursor-pointer focus-within:outline-2 focus-within:outline-offset-2"
         )}
       >
         <Camera size={18} aria-hidden />

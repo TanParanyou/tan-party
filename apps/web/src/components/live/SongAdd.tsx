@@ -52,7 +52,15 @@ export function SongAdd({
         }}
         className="flex items-end gap-2"
       >
-        <Input label={t.song.search} type="search" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} wrapperClassName="flex-1" />
+        <Input
+          label={t.song.search}
+          placeholder={t.song.searchPlaceholder}
+          type="search"
+          value={text}
+          maxLength={300}
+          onChange={(e) => setText(e.target.value)}
+          wrapperClassName="flex-1"
+        />
         {isLink(text) ? (
           <Button type="submit" variant="primary" className="h-(--field)" isLoading={add.isPending}>
             {t.song.request}

@@ -43,6 +43,14 @@ export function ReactionOverlay({ floating }: { floating: Floating[] }) {
 
 export function ReactionBar({ onReact }: { onReact: (emoji: Reaction) => void }) {
   const { t } = useI18n();
+  const labels: Record<Reaction, string> = {
+    "👏": t.wall.react_clap,
+    "❤️": t.wall.react_heart,
+    "😂": t.wall.react_laugh,
+    "🎉": t.wall.react_party,
+    "🔥": t.wall.react_fire,
+    "😍": t.wall.react_love
+  };
   const [bursts, setBursts] = useState<{ id: number; emoji: Reaction; index: number }[]>([]);
   const fire = (emoji: Reaction, index: number) => {
     onReact(emoji);
@@ -69,10 +77,11 @@ export function ReactionBar({ onReact }: { onReact: (emoji: Reaction) => void })
           <button
             key={emoji}
             type="button"
+            aria-label={labels[emoji]}
             onClick={() => fire(emoji, index)}
             className="min-h-11 rounded-full border border-line-strong bg-paper text-xl transition-transform hover:bg-mist active:scale-90"
           >
-            {emoji}
+            <span aria-hidden>{emoji}</span>
           </button>
         ))}
       </div>

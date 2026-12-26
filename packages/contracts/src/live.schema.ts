@@ -13,6 +13,52 @@ export const soundNameSchema = z.string().trim().min(1).max(60);
 export const soundSchema = z.object({ id: z.string(), name: z.string(), kind: soundKindSchema });
 export type Sound = z.infer<typeof soundSchema>;
 
+export const updateSoundSchema = z
+  .object({
+    name: soundNameSchema.optional(),
+    kind: soundKindSchema.optional()
+  })
+  .refine((v) => v.name !== undefined || v.kind !== undefined, { message: "name or kind required" });
+export type UpdateSoundInput = z.infer<typeof updateSoundSchema>;
+
+/* ---------- Stage backdrops ---------- */
+
+export const BACKDROP_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export const BACKDROP_VIDEO_TYPES = ["video/mp4", "video/webm"] as const;
+export type BackdropMediaType =
+  | (typeof BACKDROP_IMAGE_TYPES)[number]
+  | (typeof BACKDROP_VIDEO_TYPES)[number];
+export const MAX_BACKDROP_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_BACKDROP_VIDEO_BYTES = 25 * 1024 * 1024;
+
+export const backdropKindSchema = z.enum(["IMAGE", "VIDEO", "YOUTUBE"]);
+export type BackdropKind = z.infer<typeof backdropKindSchema>;
+
+export const backdropPresetSchema = z.enum(["none", "aurora", "spotlight", "particles", "grid"]);
+export type BackdropPreset = z.infer<typeof backdropPresetSchema>;
+
+export const backdropNameSchema = z.string().trim().min(1).max(80);
+
+export const backdropSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: backdropKindSchema,
+  mime: z.string().nullable(),
+  videoId: z.string().nullable()
+});
+export type BackdropItem = z.infer<typeof backdropSchema>;
+
+export const createYoutubeBackdropSchema = z.object({
+  name: backdropNameSchema,
+  url: z.string().trim().min(1).max(300)
+});
+export type CreateYoutubeBackdropInput = z.infer<typeof createYoutubeBackdropSchema>;
+
+export const updateBackdropSchema = z.object({
+  name: backdropNameSchema
+});
+export type UpdateBackdropInput = z.infer<typeof updateBackdropSchema>;
+
 /* ---------- Karaoke ---------- */
 
 export const songStatusSchema = z.enum(["PENDING", "QUEUED", "PLAYING", "DONE", "REJECTED"]);
@@ -30,6 +76,12 @@ export const updateSongSchema = z.object({
   action: z.enum(["APPROVE", "REJECT", "PLAY", "DONE", "TOP"])
 });
 export type SongAction = z.infer<typeof updateSongSchema>["action"];
+
+export const bulkSongsSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  action: z.enum(["APPROVE", "REJECT"])
+});
+export type BulkSongsInput = z.infer<typeof bulkSongsSchema>;
 
 export const songSchema = z.object({
   id: z.string(),
@@ -101,6 +153,12 @@ export const createWallPostSchema = z.object({ text: wallTextSchema.min(1) });
 export const reviewWallSchema = z.object({ status: z.enum(["APPROVED", "HIDDEN"]) });
 export const wallPanicSchema = z.object({ hidden: z.boolean() });
 
+export const bulkWallSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  status: z.enum(["APPROVED", "HIDDEN"])
+});
+export type BulkWallInput = z.infer<typeof bulkWallSchema>;
+
 export const wallPostSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -130,6 +188,11 @@ export const createQuizQuestionSchema = z
   })
   .refine((q) => q.correct < q.options.length, { path: ["correct"], message: "not an option" });
 export type CreateQuizQuestionInput = z.infer<typeof createQuizQuestionSchema>;
+
+export const importQuizQuestionsSchema = z.object({
+  questions: z.array(createQuizQuestionSchema).min(1).max(100)
+});
+export type ImportQuizQuestionsInput = z.infer<typeof importQuizQuestionsSchema>;
 export const quizQuestionSchema = z.object({
   id: z.string(),
   question: z.string(),
@@ -246,6 +309,10 @@ export const cueActionSchema = z.discriminatedUnion("type", [
 export type CueAction = z.infer<typeof cueActionSchema>;
 export const newCueSchema = z.object({ title: z.string().trim().min(1).max(200), action: cueActionSchema });
 export type NewCue = z.infer<typeof newCueSchema>;
+export const updateCueSchema = newCueSchema
+  .partial()
+  .refine((v) => v.title !== undefined || v.action !== undefined, { message: "title or action required" });
+export type UpdateCueInput = z.infer<typeof updateCueSchema>;
 export const cueSchema = newCueSchema.extend({ id: z.string() });
 export type Cue = z.infer<typeof cueSchema>;
 export const MAX_CUES = 100;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DRAW_ANIMATION_MS,
   REVEAL_STEP_MS,
@@ -19,11 +19,14 @@ import {
   type RoomStats,
   type ServerMessage,
   type Song,
+  type StageFx,
   type WallPost
 } from "@tan-party/contracts";
 import { api, ApiError } from "./api";
 import { syncClock } from "./clock";
 import { livePath, mergePost, mergeSong } from "./live";
+import { useI18n } from "./i18n";
+import { toast } from "@/components/ui/Toast";
 
 const PING_MS = 30_000;
 /** How long a phone that was just unlocked waits before it stops trusting its old connection. */
@@ -37,8 +40,10 @@ export function useRoom(
   eventId: string,
   view: "console" | "stage" | "guest",
   onSound?: (message: Extract<ServerMessage, { type: "sfx" | "sfx_stop" }>) => void,
-  onReaction?: (emoji: Reaction) => void
+  onReaction?: (emoji: Reaction) => void,
+  onFx?: (fx: StageFx) => void
 ) {
+  const { t } = useI18n();
   const [player, setPlayer] = useState<PlayerView | null>(null);
   const queryClient = useQueryClient();
   const [status, setStatus] = useState<RoomStatus>("connecting");
@@ -46,6 +51,7 @@ export function useRoom(
   const [stats, setStats] = useState<RoomStats | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [points, setPoints] = useState<Points | null>(null);
+  const [connKey, setConnKey] = useState(0);
   /** How many winners of the running draw may be seen. A draw that was not watched live hides none. */
   const [revealed, setRevealed] = useState(Infinity);
   const isDrawing = revealed < (state?.draw?.winners.length ?? 0);
@@ -54,6 +60,10 @@ export function useRoom(
   onSoundRef.current = onSound;
   const onReactionRef = useRef(onReaction);
   onReactionRef.current = onReaction;
+  const onFxRef = useRef(onFx);
+  onFxRef.current = onFx;
+  const roomMessagesRef = useRef({ rejected: t.room.rejected, rateLimited: t.room.rateLimited });
+  roomMessagesRef.current = { rejected: t.room.rejected, rateLimited: t.room.rateLimited };
 
   useEffect(() => {
     let stopped = false;
@@ -111,6 +121,9 @@ export function useRoom(
         case "sfx_stop":
           onSoundRef.current?.(message);
           break;
+        case "fx":
+          onFxRef.current?.(message.fx);
+          break;
         case "reaction":
           onReactionRef.current?.(message.emoji);
           break;
@@ -137,7 +150,8 @@ export function useRoom(
           refresh(message.topic === "contest" ? contestPath : `${livePath(eventId)}/${message.topic}`);
           break;
         case "error":
-          console.warn("room rejected a message:", message.code);
+          toast(roomMessagesRef.current.rejected);
+          break;
       }
     };
 
@@ -237,7 +251,7 @@ export function useRoom(
       socketRef.current = null;
       socket?.close();
     };
-  }, [eventId, view, queryClient]);
+  }, [eventId, view, queryClient, connKey]);
 
   /** False when there is no connection, so a tap that went nowhere is not shown as done. */
   const send = useCallback((message: ClientMessage): boolean => {
@@ -246,5 +260,13 @@ export function useRoom(
     return true;
   }, []);
 
-  return { status, state, stats, log, isDrawing, revealed, player, points, send };
+  const reconnect = useCallback(() => {
+    setStatus("connecting");
+    setConnKey((n) => n + 1);
+  }, []);
+
+  return useMemo(
+    () => ({ status, state, stats, log, isDrawing, revealed, player, points, send, reconnect }),
+    [status, state, stats, log, isDrawing, revealed, player, points, send, reconnect]
+  );
 }

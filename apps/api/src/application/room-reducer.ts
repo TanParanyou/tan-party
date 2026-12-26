@@ -17,7 +17,10 @@ export const INITIAL_ROOM_STATE: RoomState = {
   bgm: null,
   game: null,
   scores: null,
-  cueId: null
+  cueId: null,
+  announcement: null,
+  backdrop: null,
+  blackout: false
 };
 
 export interface RoomOutcome {
@@ -25,11 +28,17 @@ export interface RoomOutcome {
   /** Sent to everyone, or only to the projector for sounds. */
   toAll?: ServerMessage;
   toStage?: ServerMessage;
+  toVisuals?: ServerMessage;
   toSender?: ServerMessage;
 }
 
 /** Pure room rules, kept out of the Durable Object so they can be tested directly. */
-export function applyClientMessage(state: RoomState, role: SocketRole, message: ClientMessage): RoomOutcome {
+export function applyClientMessage(
+  state: RoomState,
+  role: SocketRole,
+  message: ClientMessage,
+  now = Date.now()
+): RoomOutcome {
   if (role !== "CONTROL") return { state, toSender: { type: "error", code: "FORBIDDEN" } };
 
   switch (message.type) {
@@ -47,6 +56,23 @@ export function applyClientMessage(state: RoomState, role: SocketRole, message: 
         ...state,
         bgm: message.soundId ? { soundId: message.soundId, volume: message.volume } : null
       });
+    case "announce":
+      return withState({
+        ...state,
+        announcement: {
+          id: crypto.randomUUID(),
+          text: message.text,
+          expiresAt: message.seconds && message.seconds > 0 ? now + message.seconds * 1000 : null
+        }
+      });
+    case "announce_clear":
+      return withState({ ...state, announcement: null });
+    case "backdrop_set":
+      return withState({ ...state, backdrop: message.backdrop });
+    case "blackout":
+      return withState({ ...state, blackout: message.active });
+    case "fx_trigger":
+      return { state, toVisuals: { type: "fx", fx: message.fx } };
     default:
       // Guest messages; a console never sends them
       return { state };

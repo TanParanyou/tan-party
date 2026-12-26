@@ -13,8 +13,8 @@ import {
   type MemberRole,
   type StaffRole
 } from "@tan-party/contracts";
-import { Check, Minus, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, Minus, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/admin/CopyButton";
 import { useEvent } from "@/components/admin/EventContext";
 import { PageHead } from "@/components/admin/PageHead";
@@ -54,6 +54,11 @@ export default function StaffPage() {
   const [revoking, setRevoking] = useState<StaffRole | null>(null);
   const [isAddingMember, setIsAddingMember] = useState(false);
   const [removing, setRemoving] = useState<EventMember | null>(null);
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   const issue = useAction(
     async (role: StaffRole) => {
@@ -93,7 +98,7 @@ export default function StaffPage() {
   return (
     <>
       <PageHead title={t.admin.staff} hint={t.admin.staffHint}>
-        <CopyButton text={`${window.location.origin}/staff/${event.code}`} label={t.admin.copyStaffLink} />
+        <CopyButton text={`${origin}/staff/${event.code}`} label={t.admin.copyStaffLink} />
       </PageHead>
 
       {/* Section 1: Account-based team members */}
@@ -108,7 +113,10 @@ export default function StaffPage() {
           ) : null
         }
       >
-        <p className="text-ink-muted">{t.admin.teamMembersHint}</p>
+        <p className="text-ink-muted">
+          {t.admin.teamMembersHint}
+          {team.data && team.data.members.length === 0 ? ` · ${t.admin.noMembers}` : null}
+        </p>
         <ErrorText error={changeRole.error ?? (removing ? null : removeMember.error)} />
         {!team.data ? (
           <QueryGate error={team.error} onRetry={() => void team.refetch()} />
@@ -184,9 +192,6 @@ export default function StaffPage() {
             ))}
           </Table>
         )}
-        {team.data && team.data.members.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t.admin.noMembers}</p>
-        ) : null}
       </Panel>
 
       {/* Section 2: Day-of scoped PINs */}
@@ -224,7 +229,7 @@ export default function StaffPage() {
                         text={fill(t.admin.pinShareText, {
                           event: loc(event.name),
                           role: t.roles[role],
-                          url: `${window.location.origin}/staff/${event.code}`,
+                          url: `${origin}/staff/${event.code}`,
                           pin: issue.data.pin
                         })}
                       />
@@ -260,46 +265,59 @@ export default function StaffPage() {
         </Table>
       </Panel>
 
-      {/* Section 3: Live RBAC Permission Matrix */}
-      <Panel title={t.admin.rbacMatrix}>
-        <p className="text-ink-muted">{t.admin.rbacMatrixHint}</p>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-line bg-wash text-left text-xs font-medium text-ink-muted">
-                <th className="px-3 py-2.5">{t.admin.permissionCol}</th>
-                {RBAC_MATRIX_ROLES.map((role) => (
-                  <th key={role} className="px-3 py-2.5 text-center whitespace-nowrap">
-                    {t.roles[role]}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {RBAC_MATRIX_CAPABILITIES.map((perm) => (
-                <tr key={perm}>
-                  <td className="px-3 py-2.5 font-medium">{permLabels[perm]}</td>
-                  {RBAC_MATRIX_ROLES.map((role) => {
-                    const allowed = can(role, perm);
-                    return (
-                      <td key={role} className="px-3 py-2.5 text-center">
-                        {allowed ? (
-                          <span className="inline-flex size-6 items-center justify-center rounded-full bg-ok-bg text-ok">
-                            <Check size={14} aria-hidden />
-                            <span className="sr-only">{t.admin.ready}</span>
-                          </span>
-                        ) : (
-                          <Minus size={14} aria-hidden className="mx-auto text-ink-muted/50" />
-                        )}
-                      </td>
-                    );
-                  })}
+      {/* Section 3: Collapsible Role Permission Matrix */}
+      <details className="group rounded-card border border-line bg-paper p-4">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+          <span>{t.admin.rbacMatrix}</span>
+          <ChevronDown
+            size={18}
+            aria-hidden
+            className="shrink-0 text-ink-muted transition-transform duration-150 group-open:rotate-180"
+          />
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <p className="text-sm text-ink-muted">{t.admin.rbacMatrixHint}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-line bg-wash text-left text-xs font-medium text-ink-muted">
+                  <th className="px-3 py-2.5">{t.admin.permissionCol}</th>
+                  {RBAC_MATRIX_ROLES.map((role) => (
+                    <th key={role} className="px-3 py-2.5 text-center whitespace-nowrap">
+                      {t.roles[role]}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {RBAC_MATRIX_CAPABILITIES.map((perm) => (
+                  <tr key={perm}>
+                    <td className="px-3 py-2.5 font-medium">{permLabels[perm]}</td>
+                    {RBAC_MATRIX_ROLES.map((role) => {
+                      const allowed = can(role, perm);
+                      return (
+                        <td key={role} className="px-3 py-2.5 text-center">
+                          {allowed ? (
+                            <span className="inline-flex size-6 items-center justify-center rounded-full bg-ok-bg text-ok">
+                              <Check size={14} aria-hidden />
+                              <span className="sr-only">{t.admin.ready}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center justify-center text-ink-muted">
+                              <Minus size={14} aria-hidden />
+                              <span className="sr-only">{t.admin.notAllowed}</span>
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </Panel>
+      </details>
 
       {isAddingMember ? (
         <AddMemberDialog path={path} onClose={() => setIsAddingMember(false)} />

@@ -20,6 +20,20 @@ export type ContestEntry = z.infer<typeof contestEntrySchema>;
 export const entryNameSchema = z.string().trim().min(1).max(120);
 export const reviewEntrySchema = z.object({ status: z.enum(["APPROVED", "REJECTED"]) });
 
+export const updateEntrySchema = z
+  .object({
+    status: z.enum(["APPROVED", "REJECTED"]).optional(),
+    name: entryNameSchema.optional()
+  })
+  .refine((v) => v.status !== undefined || v.name !== undefined, { message: "status or name required" });
+export type UpdateEntryInput = z.infer<typeof updateEntrySchema>;
+
+export const bulkEntriesSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(200),
+  status: z.enum(["APPROVED", "REJECTED"])
+});
+export type BulkEntriesInput = z.infer<typeof bulkEntriesSchema>;
+
 export const categoryStatusSchema = z.enum(["DRAFT", "OPEN", "CLOSED"]);
 export type CategoryStatus = z.infer<typeof categoryStatusSchema>;
 
@@ -33,8 +47,11 @@ export const createCategorySchema = z.object({
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 
 export const updateCategorySchema = z.object({
+  name: localizedTextSchema.optional(),
+  quota: z.number().int().min(1).max(10).optional(),
   status: z.enum(["OPEN", "CLOSED"]).optional(),
-  blind: z.boolean().optional()
+  blind: z.boolean().optional(),
+  showOnStage: z.boolean().optional()
 });
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 

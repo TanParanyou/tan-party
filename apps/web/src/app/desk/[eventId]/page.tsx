@@ -19,7 +19,7 @@ import { Segmented, Select } from "@/components/ui/Field";
 import { SearchInput } from "@/components/ui/Table";
 import { fill, useI18n } from "@/lib/i18n";
 
-const VISIBLE_LIMIT = 100;
+const PAGE_STEP = 100;
 type Filter = "all" | "waiting" | "arrived" | "prizes";
 
 export default function DeskPage() {
@@ -39,6 +39,7 @@ function Desk({ event, role }: { event: PublicEvent; role: EventRole }) {
   const [department, setDepartment] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [resetting, setResetting] = useState<Guest | null>(null);
+  const [visible, setVisible] = useState(PAGE_STEP);
   const needle = useDeferredValue(query).trim().toLowerCase();
 
   const departments = useMemo(
@@ -86,12 +87,14 @@ function Desk({ event, role }: { event: PublicEvent; role: EventRole }) {
             </div>
           ) : null}
         </div>
-        <Segmented
-          label={t.desk.title}
-          value={filter}
-          onChange={setFilter}
-          options={(["all", "waiting", "arrived", "prizes"] as const).map((value) => ({ value, label: t.desk[value] }))}
-        />
+        <div className="overflow-x-auto">
+          <Segmented
+            label={t.desk.title}
+            value={filter}
+            onChange={setFilter}
+            options={(["all", "waiting", "arrived", "prizes"] as const).map((value) => ({ value, label: t.desk[value] }))}
+          />
+        </div>
         <ErrorText error={checkin.error} />
         {filter === "prizes" ? (
           <PrizeDesk eventId={event.id} needle={needle} />
@@ -101,7 +104,7 @@ function Desk({ event, role }: { event: PublicEvent; role: EventRole }) {
           <p className="p-8 text-center">{t.desk.none}</p>
         ) : (
           <ul className="divide-y divide-line rounded-card border border-line px-4">
-            {matches.slice(0, VISIBLE_LIMIT).map((guest) => (
+            {matches.slice(0, visible).map((guest) => (
               <li key={guest.id} className="flex flex-wrap items-center gap-2 py-3">
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="font-semibold break-words">{guest.name}</p>
@@ -129,8 +132,12 @@ function Desk({ event, role }: { event: PublicEvent; role: EventRole }) {
             ))}
           </ul>
         )}
-        {filter !== "prizes" && matches.length > VISIBLE_LIMIT ? (
-          <p className="text-center text-sm">{fill(t.desk.more, { n: VISIBLE_LIMIT })}</p>
+        {filter !== "prizes" && matches.length > visible ? (
+          <div className="flex justify-center">
+            <Button onClick={() => setVisible((n) => n + PAGE_STEP)}>
+              {fill(t.desk.showMore, { n: Math.min(PAGE_STEP, matches.length - visible) })}
+            </Button>
+          </div>
         ) : null}
       </main>
       {isAdding ? <AddGuestDialog eventId={event.id} defaultCheckedIn onClose={() => setIsAdding(false)} /> : null}
