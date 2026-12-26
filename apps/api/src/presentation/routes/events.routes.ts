@@ -1,5 +1,7 @@
 import { Hono, type Context } from "hono";
 import {
+  addEventMemberSchema,
+  can,
   cloneEventSchema,
   createEventSchema,
   createGuestSchema,
@@ -11,6 +13,7 @@ import {
   setClaimedSchema,
   socketRoleSchema,
   staffRoleSchema,
+  updateEventMemberSchema,
   updateEventSchema,
   type EventAccess,
   type EventDetail,
@@ -29,7 +32,7 @@ import { createEventCode, createPin, hmac, signToken, verifyToken } from "../../
 import { toPlayer } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
 import { readBody, readImage, sendFile } from "../http.js";
-import { requireEventRole, requireOrganizer } from "../middleware/access.middleware.js";
+import { requireOrganizer, requirePermission } from "../middleware/access.middleware.js";
 import { toPublicEvent } from "./public.routes.js";
 
 const STAGE_NAMES = 40;
@@ -43,16 +46,26 @@ const wsTicketPayloadSchema = z.object({
     .optional()
 });
 
-const admin = requireEventRole("ADMIN");
-const control = requireEventRole("ADMIN", "MC");
-const desk = requireEventRole("ADMIN", "CHECKIN");
-const handOver = requireEventRole("ADMIN", "MC", "CHECKIN");
-const crew = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN");
-const everyone = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST");
+const viewAdmin = requirePermission("event:view_admin");
+const updateSettings = requirePermission("event:update_settings");
+const manageTeam = requirePermission("event:manage_team");
+const clonePerm = requirePermission("event:clone");
+const deletePerm = requirePermission("event:delete");
+const viewSummary = requirePermission("event:view_summary");
+const readGuests = requirePermission("guests:read");
+const createGuest = requirePermission("guests:create");
+const importGuests = requirePermission("guests:import");
+const checkinGuest = requirePermission("guests:checkin");
+const resetDevice = requirePermission("guests:reset_device");
+const drawManage = requirePermission("draw:manage");
+const handOver = requirePermission("prizes:handover");
+const stageView = requirePermission("stage:view");
+const showRead = requirePermission("show:read");
+const guestOnly = requirePermission("guest:participate");
 
 export const eventsRoutes = new Hono<HonoAppEnv>()
   .get("/", requireOrganizer, async (c) =>
-    c.json(await c.get("container").events.listByOwner(c.get("userId")))
+    c.json(await c.get("container").events.listForUser(c.get("userId")))
   )
   .post("/", requireOrganizer, async (c) => {
     const input = await readBody(c, createEventSchema);
@@ -70,7 +83,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     return c.json(toPublicEvent(event), 201);
   })
 
-  .get("/:eventId", admin, async (c) => {
+  .get("/:eventId", viewAdmin, async (c) => {
     const { events, guests } = c.get("container");
     const event = c.get("event");
     const [counts, staff] = await Promise.all([guests.counts(event.id), events.listStaff(event.id)]);
@@ -79,19 +92,20 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
       createdAt: event.createdAt.toISOString(),
       guestCount: counts.total,
       checkedInCount: counts.checkedIn,
+      myRole: c.get("actor").role,
       staffRoles: staff.map((row) => row.role)
     } satisfies EventDetail);
   })
-  .patch("/:eventId", admin, async (c) => {
+  .patch("/:eventId", updateSettings, async (c) => {
     await c.get("container").events.update(c.get("event").id, await readBody(c, updateEventSchema));
     return c.json({ ok: true });
   })
-  .post("/:eventId/clone", admin, async (c) => {
+  .post("/:eventId/clone", clonePerm, async (c) => {
     const { rehearsal } = await readBody(c, cloneEventSchema);
     const event = await c.get("container").cloneEvent.execute(c.get("event"), rehearsal);
     return c.json(toPublicEvent(event), 201);
   })
-  .delete("/:eventId", admin, async (c) => {
+  .delete("/:eventId", deletePerm, async (c) => {
     const event = c.get("event");
     if (!event.isRehearsal) {
       throw new ConflictError(
@@ -105,7 +119,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     await Promise.all([room.destroy(event.id), logoFiles.removeEvent(event.id)]);
     return c.json({ ok: true });
   })
-  .get("/:eventId/summary", admin, async (c) => {
+  .get("/:eventId/summary", viewSummary, async (c) => {
     const { guests, draws, live, room } = c.get("container");
     const eventId = c.get("event").id;
     const [counts, history, scores, games, photos] = await Promise.all([
@@ -117,7 +131,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     ]);
     return c.json({ guests: counts, winners: history.winners, scores, games, photos } satisfies EventSummaryReport);
   })
-  .put("/:eventId/logo", admin, async (c) => {
+  .put("/:eventId/logo", updateSettings, async (c) => {
     const { events, logoFiles } = c.get("container");
     const event = c.get("event");
     const { bytes, type } = await readImage(c);
@@ -127,14 +141,14 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     if (event.logoId) await logoFiles.remove(event.id, event.logoId);
     return c.json({ ok: true });
   })
-  .delete("/:eventId/logo", admin, async (c) => {
+  .delete("/:eventId/logo", updateSettings, async (c) => {
     const { events, logoFiles } = c.get("container");
     const event = c.get("event");
     await events.setLogo(event.id, null);
     if (event.logoId) await logoFiles.remove(event.id, event.logoId);
     return c.json({ ok: true });
   })
-  .post("/:eventId/pins/:role", admin, async (c) => {
+  .post("/:eventId/pins/:role", manageTeam, async (c) => {
     const { events, room, secret } = c.get("container");
     const event = c.get("event");
     const role = staffRoleSchema.parse(c.req.param("role"));
@@ -148,9 +162,69 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     if (role === "MC") await room.disconnectControl(event.id);
     return c.json({ role, pin } satisfies IssuedPin, 201);
   })
+  .delete("/:eventId/pins/:role", manageTeam, async (c) => {
+    const { events, room } = c.get("container");
+    const event = c.get("event");
+    const role = staffRoleSchema.parse(c.req.param("role"));
+    const revoked = await events.revokeStaffPin(event.id, role, c.get("actor").label);
+    if (!revoked) throw new NotFoundError("ไม่พบ PIN ของบทบาทนี้", "No active PIN for this role");
+    if (role === "MC") await room.disconnectControl(event.id);
+    return c.json({ ok: true });
+  })
+
+  /* ---------- Team members (RBAC) ---------- */
+  .get("/:eventId/members", viewAdmin, async (c) => {
+    const team = await c.get("container").events.getTeam(c.get("event").id);
+    if (!team) throw new NotFoundError("ไม่พบงานนี้", "Event not found");
+    return c.json(team);
+  })
+  .post("/:eventId/members", manageTeam, async (c) => {
+    const { events } = c.get("container");
+    const event = c.get("event");
+    const input = await readBody(c, addEventMemberSchema);
+    const user = await events.findUserByEmail(input.email);
+    if (!user) {
+      throw new NotFoundError(
+        "ไม่พบบัญชีผู้ใช้จากอีเมลนี้ ให้เจ้าตัวสมัครบัญชีก่อน",
+        "No registered account matches this email",
+        "USER_NOT_FOUND"
+      );
+    }
+    if (user.id === event.ownerId) {
+      throw new ConflictError(
+        "ผู้ใช้นี้เป็นเจ้าของงานอยู่แล้ว",
+        "This user is already the event owner",
+        "ALREADY_OWNER"
+      );
+    }
+    const added = await events.addMember(event.id, user.id, user.name, input.role, c.get("actor").label);
+    if (!added) {
+      throw new ConflictError(
+        "ผู้ใช้นี้อยู่ในทีมงานแล้ว",
+        "This user is already a member of this event",
+        "ALREADY_MEMBER"
+      );
+    }
+    return c.json({ userId: user.id, role: input.role }, 201);
+  })
+  .patch("/:eventId/members/:userId", manageTeam, async (c) => {
+    const input = await readBody(c, updateEventMemberSchema);
+    const updated = await c
+      .get("container")
+      .events.updateMemberRole(c.get("event").id, c.req.param("userId"), input.role, c.get("actor").label);
+    if (!updated) throw new NotFoundError("ไม่พบสมาชิกคนนี้ในทีม", "Member not found");
+    return c.json({ ok: true });
+  })
+  .delete("/:eventId/members/:userId", manageTeam, async (c) => {
+    const removed = await c
+      .get("container")
+      .events.removeMember(c.get("event").id, c.req.param("userId"), c.get("actor").label);
+    if (!removed) throw new NotFoundError("ไม่พบสมาชิกคนนี้ในทีม", "Member not found");
+    return c.json({ ok: true });
+  })
 
   /* ---------- Who am I in this event ---------- */
-  .get("/:eventId/access", crew, async (c) =>
+  .get("/:eventId/access", stageView, async (c) =>
     c.json({
       event: toPublicEvent(c.get("event")),
       role: c.get("actor").role,
@@ -158,7 +232,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
       wins: []
     } satisfies EventAccess)
   )
-  .get("/:eventId/me", requireEventRole("GUEST"), async (c) => {
+  .get("/:eventId/me", guestOnly, async (c) => {
     const actor = c.get("actor");
     if (actor.role !== "GUEST") throw new UnauthorizedError();
     const { deviceId: _device, ...guest } = actor.guest;
@@ -171,16 +245,16 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   })
 
   /* ---------- Guests ---------- */
-  .get("/:eventId/guests", desk, async (c) =>
+  .get("/:eventId/guests", readGuests, async (c) =>
     c.json(await c.get("container").guests.list(c.get("event").id))
   )
-  .get("/:eventId/departments", control, async (c) =>
+  .get("/:eventId/departments", drawManage, async (c) =>
     c.json(await c.get("container").guests.departments(c.get("event").id))
   )
-  .get("/:eventId/stage-names", crew, async (c) =>
+  .get("/:eventId/stage-names", stageView, async (c) =>
     c.json(await c.get("container").guests.sampleNames(c.get("event").id, STAGE_NAMES))
   )
-  .post("/:eventId/guests", desk, async (c) => {
+  .post("/:eventId/guests", createGuest, async (c) => {
     const { guests, room } = c.get("container");
     const eventId = c.get("event").id;
     const input = await readBody(c, createGuestSchema);
@@ -198,7 +272,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     await publishCounts(c);
     return c.json(created, 201);
   })
-  .post("/:eventId/guests/import", admin, async (c) => {
+  .post("/:eventId/guests/import", importGuests, async (c) => {
     const { guests } = c.get("container");
     const eventId = c.get("event").id;
     const { rows } = await readBody(c, importGuestsSchema);
@@ -206,7 +280,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     const { total } = await publishCounts(c);
     return c.json({ received: rows.length, total } satisfies ImportResult);
   })
-  .put("/:eventId/guests/:guestId/checkin", desk, async (c) => {
+  .put("/:eventId/guests/:guestId/checkin", checkinGuest, async (c) => {
     const { checkedIn } = await readBody(c, setCheckinSchema);
     const { guests, room } = c.get("container");
     const eventId = c.get("event").id;
@@ -218,7 +292,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     await publishCounts(c);
     return c.json({ ok: true });
   })
-  .delete("/:eventId/guests/:guestId/device", desk, async (c) => {
+  .delete("/:eventId/guests/:guestId/device", resetDevice, async (c) => {
     const found = await c
       .get("container")
       .guests.resetDevice(c.get("event").id, c.req.param("guestId"), c.get("actor").label);
@@ -227,15 +301,15 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   })
 
   /* ---------- Lucky draw ---------- */
-  .get("/:eventId/prizes", control, async (c) =>
+  .get("/:eventId/prizes", drawManage, async (c) =>
     c.json(await c.get("container").draws.listPrizes(c.get("event").id))
   )
-  .post("/:eventId/prizes", control, async (c) => {
+  .post("/:eventId/prizes", drawManage, async (c) => {
     const prize = await readBody(c, createPrizeSchema);
     const id = await c.get("container").draws.createPrize(c.get("event").id, prize);
     return c.json({ id }, 201);
   })
-  .delete("/:eventId/prizes/:prizeId", control, async (c) => {
+  .delete("/:eventId/prizes/:prizeId", drawManage, async (c) => {
     const { draws, prizeFiles } = c.get("container");
     const eventId = c.get("event").id;
     const prize = await draws.findPrize(eventId, c.req.param("prizeId"));
@@ -250,7 +324,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     if (prize?.photoId) await prizeFiles.remove(eventId, prize.photoId);
     return c.json({ ok: true });
   })
-  .put("/:eventId/prizes/:prizeId/photo", control, async (c) => {
+  .put("/:eventId/prizes/:prizeId/photo", drawManage, async (c) => {
     const { draws, prizeFiles } = c.get("container");
     const eventId = c.get("event").id;
     const { bytes, type } = await readImage(c);
@@ -262,7 +336,7 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     if (!saved) throw new NotFoundError("ไม่พบรางวัลนี้", "Prize not found");
     return c.json({ ok: true });
   })
-  .get("/:eventId/prize-photos/:photoId", everyone, async (c) =>
+  .get("/:eventId/prize-photos/:photoId", showRead, async (c) =>
     sendFile(c, await c.get("container").prizeFiles.get(c.get("event").id, c.req.param("photoId")))
   )
   .get("/:eventId/winners", handOver, async (c) =>
@@ -276,17 +350,17 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
     }
     return c.json({ ok: true });
   })
-  .get("/:eventId/draws", control, async (c) =>
+  .get("/:eventId/draws", drawManage, async (c) =>
     c.json(await c.get("container").draws.history(c.get("event").id))
   )
-  .post("/:eventId/draws", control, async (c) => {
+  .post("/:eventId/draws", drawManage, async (c) => {
     const input = await readBody(c, runDrawSchema);
     const result = await c
       .get("container")
       .runDraw.draw(c.get("event").id, input, c.get("actor").label);
     return c.json(result, 201);
   })
-  .post("/:eventId/winners/:winnerId/redraw", control, async (c) => {
+  .post("/:eventId/winners/:winnerId/redraw", drawManage, async (c) => {
     const input = await readBody(c, redrawSchema);
     const result = await c
       .get("container")
@@ -295,12 +369,12 @@ export const eventsRoutes = new Hono<HonoAppEnv>()
   })
 
   /* ---------- Realtime ---------- */
-  .post("/:eventId/ws-ticket/console", crew, (c) => {
+  .post("/:eventId/ws-ticket/console", stageView, (c) => {
     const { role } = c.get("actor");
-    return issueTicket(c, role === "ADMIN" || role === "MC" ? "CONTROL" : "STAFF");
+    return issueTicket(c, can(role, "stage:control") ? "CONTROL" : "STAFF");
   })
-  .post("/:eventId/ws-ticket/stage", crew, (c) => issueTicket(c, "STAGE"))
-  .post("/:eventId/ws-ticket/guest", requireEventRole("GUEST"), (c) => issueTicket(c, "GUEST"))
+  .post("/:eventId/ws-ticket/stage", stageView, (c) => issueTicket(c, "STAGE"))
+  .post("/:eventId/ws-ticket/guest", guestOnly, (c) => issueTicket(c, "GUEST"))
   // Browsers connect straight to the Worker (Vercel cannot proxy WebSockets) where our
   // cookies are absent, so a short-lived signed ticket carries the role instead.
   .get("/:eventId/ws", async (c) => {

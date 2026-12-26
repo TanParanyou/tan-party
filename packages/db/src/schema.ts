@@ -9,6 +9,7 @@ import type {
   GameView,
   Video,
   LocalizedText,
+  MemberRole,
   PrizePool,
   StaffRole,
   ThemePreset,
@@ -116,6 +117,27 @@ export const staffAccess = sqliteTable(
   (table) => [
     uniqueIndex("staff_access_event_role_uq").on(table.eventId, table.role),
     uniqueIndex("staff_access_event_pin_uq").on(table.eventId, table.pinHash)
+  ]
+);
+
+/** Account-based invited event team members (co-organizers or persistent crew accounts). */
+export const eventMembers = sqliteTable(
+  "event_members",
+  {
+    id: text("id").primaryKey(),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").$type<MemberRole>().notNull(),
+    addedBy: text("added_by").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull()
+  },
+  (table) => [
+    uniqueIndex("event_members_event_user_uq").on(table.eventId, table.userId),
+    index("event_members_user_idx").on(table.userId)
   ]
 );
 

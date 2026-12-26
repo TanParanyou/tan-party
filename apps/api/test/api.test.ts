@@ -473,3 +473,46 @@ describe("run of show, hand-over and copies", () => {
     expect(cues[0].title).toBe("Opening");
   });
 });
+
+describe("RBAC", () => {
+  it("invites a co-organizer, changes role, removes member, and revokes PINs", async () => {
+    const { browser: owner, base, join, event } = await organizerWithEvent();
+    const coworker = new Browser();
+    const email = `coworker-${crypto.randomUUID()}@example.test`;
+    await coworker.call("POST", "/api/auth/sign-up/email", { name: "Co", email, password: crypto.randomUUID() });
+
+    await owner.call("POST", `${base}/members`, { email: "nobody@example.test", role: "CO_ORGANIZER" }, 404);
+    await owner.call("POST", `${base}/members`, { email, role: "CO_ORGANIZER" }, 201);
+    await owner.call("POST", `${base}/members`, { email, role: "MC" }, 409);
+
+    const listed = await coworker.call("GET", "/v1/events");
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ id: event.id, myRole: "CO_ORGANIZER" });
+    expect((await coworker.call("GET", base)).myRole).toBe("CO_ORGANIZER");
+    await coworker.call("POST", `${base}/guests/import`, { rows: people(1) });
+    await coworker.call("PATCH", base, { openJoin: true });
+    await coworker.call("GET", `${base}/summary`);
+    // Co-organizer cannot manage team or delete events
+    await coworker.call("POST", `${base}/pins/MC`, {}, 403);
+    await coworker.call("DELETE", base, undefined, 403);
+
+    const team = await owner.call("GET", `${base}/members`);
+    const memberId = team.members[0].userId;
+    await owner.call("PATCH", `${base}/members/${memberId}`, { role: "CHECKIN" });
+    await coworker.call("GET", `${base}/guests`);
+    await coworker.call("POST", `${base}/guests`, { name: "Walk In", checkedIn: true }, 201);
+    await coworker.call("GET", base, undefined, 403);
+    await coworker.call("GET", `${base}/prizes`, undefined, 403);
+
+    await owner.call("DELETE", `${base}/members/${memberId}`);
+    await coworker.call("GET", `${base}/guests`, undefined, 403);
+    expect(await coworker.call("GET", "/v1/events")).toHaveLength(0);
+
+    const { pin } = await owner.call("POST", `${base}/pins/CHECKIN`, {}, 201);
+    const desk = new Browser();
+    await desk.call("POST", `${join}/staff-login`, { pin });
+    await desk.call("GET", `${base}/guests`);
+    await owner.call("DELETE", `${base}/pins/CHECKIN`);
+    await desk.call("GET", `${base}/guests`, undefined, 403);
+  });
+});

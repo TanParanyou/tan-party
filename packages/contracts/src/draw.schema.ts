@@ -81,13 +81,26 @@ export type DrawResult = z.infer<typeof drawResultSchema>;
 
 export const auditEntrySchema = z.object({
   id: z.string(),
-  action: z.enum(["DRAW", "FORFEIT", "PIN_ISSUED", "DEVICE_RESET", "WALL_DELETE", "CLAIM", "UNCLAIM"]),
+  action: z.enum([
+    "DRAW",
+    "FORFEIT",
+    "PIN_ISSUED",
+    "PIN_REVOKED",
+    "MEMBER_ADDED",
+    "MEMBER_REMOVED",
+    "MEMBER_ROLE_CHANGED",
+    "DEVICE_RESET",
+    "WALL_DELETE",
+    "CLAIM",
+    "UNCLAIM"
+  ]),
   actor: z.string(),
   detail: z.object({
     prizeName: localizedTextSchema.optional(),
     names: z.array(z.string()).optional(),
     reason: forfeitReasonSchema.optional(),
-    role: z.string().optional()
+    role: z.string().optional(),
+    email: z.string().optional()
   }),
   createdAt: z.string()
 });

@@ -18,9 +18,12 @@ export interface ApiBindings {
 }
 
 export type Actor =
-  | { role: "ADMIN"; label: string }
-  | { role: "MC" | "MODERATOR" | "CHECKIN"; label: string }
-  | { role: "GUEST"; label: string; guest: GuestRecord };
+  | {
+      role: "OWNER" | "CO_ORGANIZER" | "MC" | "MODERATOR" | "CHECKIN";
+      label: string;
+      auth: "account" | "pin";
+    }
+  | { role: "GUEST"; label: string; auth: "guest"; guest: GuestRecord };
 
 export interface ApiVariables {
   traceId: string;

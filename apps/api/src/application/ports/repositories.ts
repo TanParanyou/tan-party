@@ -2,10 +2,12 @@ import type {
   AuditEntry,
   DrawHistory,
   EventSummary,
+  EventTeam,
   Guest,
   GuestImportRow,
   GuestSearchResult,
   LocalizedText,
+  MemberRole,
   Prize,
   PrizePool,
   PublicEvent,
@@ -43,13 +45,23 @@ export interface EventRepository {
   create(event: EventRecord): Promise<void>;
   findById(eventId: string): Promise<EventRecord | null>;
   findByCode(code: string): Promise<EventRecord | null>;
-  listByOwner(ownerId: string): Promise<EventSummary[]>;
+  /** Lists events the user owns or belongs to as an invited team member, including their role. */
+  listForUser(userId: string): Promise<EventSummary[]>;
   update(eventId: string, patch: UpdateEventInput): Promise<void>;
   setLogo(eventId: string, logoId: string | null): Promise<void>;
   /** Replaces the role's PIN; the new row id invalidates tokens issued for the old one. */
   replaceStaffPin(eventId: string, role: StaffRole, pinHash: string, actor: string): Promise<void>;
+  /** Deletes the active PIN for a role so existing staff tokens stop working immediately. */
+  revokeStaffPin(eventId: string, role: StaffRole, actor: string): Promise<boolean>;
   findStaffByPin(eventId: string, pinHash: string): Promise<{ id: string; role: StaffRole } | null>;
   listStaff(eventId: string): Promise<{ id: string; role: StaffRole }[]>;
+  /* ---------- Account-based team members ---------- */
+  findMember(eventId: string, userId: string): Promise<{ role: MemberRole } | null>;
+  findUserByEmail(email: string): Promise<{ id: string; name: string; email: string } | null>;
+  getTeam(eventId: string): Promise<EventTeam | null>;
+  addMember(eventId: string, userId: string, userName: string, role: MemberRole, actor: string): Promise<boolean>;
+  updateMemberRole(eventId: string, userId: string, role: MemberRole, actor: string): Promise<boolean>;
+  removeMember(eventId: string, userId: string, actor: string): Promise<boolean>;
   /** Deletes the event and everything in it. */
   remove(eventId: string): Promise<void>;
 }

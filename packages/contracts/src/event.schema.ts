@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { wallModeSchema } from "./live.schema.js";
 import { localizedTextSchema } from "./localized-text.js";
+import { eventRoleSchema, staffRoleSchema } from "./rbac.js";
+
+export {
+  staffRoleSchema,
+  memberRoleSchema,
+  eventRoleSchema,
+  type StaffRole,
+  type MemberRole,
+  type EventRole
+} from "./rbac.js";
 
 export const themePresetSchema = z.enum(["neon", "gala", "tropical", "minimal"]);
 export type ThemePreset = z.infer<typeof themePresetSchema>;
@@ -8,13 +18,6 @@ export type ThemePreset = z.infer<typeof themePresetSchema>;
 /** NAME: guests pick themselves from the list. CODE: guests type their employee/ticket code. */
 export const checkinModeSchema = z.enum(["NAME", "CODE"]);
 export type CheckinMode = z.infer<typeof checkinModeSchema>;
-
-export const staffRoleSchema = z.enum(["MC", "MODERATOR", "CHECKIN"]);
-export type StaffRole = z.infer<typeof staffRoleSchema>;
-
-/** Everyone who can act inside one event. ADMIN is the organizer who owns it. */
-export const eventRoleSchema = z.enum(["ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST"]);
-export type EventRole = z.infer<typeof eventRoleSchema>;
 
 export const eventCodeSchema = z
   .string()
@@ -64,7 +67,8 @@ export type PublicEvent = z.infer<typeof publicEventSchema>;
 export const eventSummarySchema = publicEventSchema.extend({
   createdAt: z.string(),
   guestCount: z.number().int(),
-  checkedInCount: z.number().int()
+  checkedInCount: z.number().int(),
+  myRole: eventRoleSchema.default("OWNER")
 });
 export type EventSummary = z.infer<typeof eventSummarySchema>;
 

@@ -1,5 +1,5 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
-import { auditLogs, events, guests, staffAccess } from "@tan-party/db";
+import { and, asc, count, desc, eq, or, sql } from "drizzle-orm";
+import { auditLogs, eventMembers, events, guests, staffAccess, users } from "@tan-party/db";
 import type { EventRepository } from "../../application/ports/repositories.js";
 import type { AppDatabase } from "../db/client.js";
 
@@ -13,21 +13,27 @@ export function createEventRepository(db: AppDatabase): EventRepository {
     findByCode: async (code) =>
       (await db.select().from(events).where(eq(events.code, code)).get()) ?? null,
 
-    listByOwner: async (ownerId) => {
+    listForUser: async (userId) => {
       const rows = await db
         .select({
           event: events,
           guestCount: count(guests.id),
-          checkedInCount: count(guests.checkedInAt)
+          checkedInCount: count(guests.checkedInAt),
+          memberRole: eventMembers.role
         })
         .from(events)
         .leftJoin(guests, eq(guests.eventId, events.id))
-        .where(eq(events.ownerId, ownerId))
-        .groupBy(events.id)
+        .leftJoin(
+          eventMembers,
+          and(eq(eventMembers.eventId, events.id), eq(eventMembers.userId, userId))
+        )
+        .where(or(eq(events.ownerId, userId), eq(eventMembers.userId, userId)))
+        .groupBy(events.id, eventMembers.role)
         .orderBy(desc(events.createdAt));
-      return rows.map(({ event: { ownerId: _owner, createdAt, ...event }, ...counts }) => ({
+      return rows.map(({ event: { ownerId, createdAt, ...event }, memberRole, ...counts }) => ({
         ...event,
         ...counts,
+        myRole: ownerId === userId ? "OWNER" : (memberRole ?? "CHECKIN"),
         createdAt: createdAt.toISOString()
       }));
     },
@@ -61,6 +67,29 @@ export function createEventRepository(db: AppDatabase): EventRepository {
         })
       ]);
     },
+    revokeStaffPin: async (eventId, role, actor) => {
+      const existing = await db
+        .select({ id: staffAccess.id })
+        .from(staffAccess)
+        .where(and(eq(staffAccess.eventId, eventId), eq(staffAccess.role, role)))
+        .get();
+      if (!existing) return false;
+      const now = new Date();
+      await db.batch([
+        db
+          .delete(staffAccess)
+          .where(and(eq(staffAccess.eventId, eventId), eq(staffAccess.role, role))),
+        db.insert(auditLogs).values({
+          id: crypto.randomUUID(),
+          eventId,
+          action: "PIN_REVOKED",
+          actor,
+          detail: { role },
+          createdAt: now
+        })
+      ]);
+      return true;
+    },
     findStaffByPin: async (eventId, pinHash) =>
       (await db
         .select({ id: staffAccess.id, role: staffAccess.role })
@@ -73,6 +102,121 @@ export function createEventRepository(db: AppDatabase): EventRepository {
         .from(staffAccess)
         .where(eq(staffAccess.eventId, eventId))
         .orderBy(sql`${staffAccess.role}`),
+
+    findMember: async (eventId, userId) =>
+      (await db
+        .select({ role: eventMembers.role })
+        .from(eventMembers)
+        .where(and(eq(eventMembers.eventId, eventId), eq(eventMembers.userId, userId)))
+        .get()) ?? null,
+    findUserByEmail: async (email) =>
+      (await db
+        .select({ id: users.id, name: users.name, email: users.email })
+        .from(users)
+        .where(sql`lower(${users.email}) = lower(${email})`)
+        .get()) ?? null,
+    getTeam: async (eventId) => {
+      const ownerRow = await db
+        .select({ userId: users.id, name: users.name, email: users.email })
+        .from(events)
+        .innerJoin(users, eq(users.id, events.ownerId))
+        .where(eq(events.id, eventId))
+        .get();
+      if (!ownerRow) return null;
+      const memberRows = await db
+        .select({
+          userId: eventMembers.userId,
+          name: users.name,
+          email: users.email,
+          role: eventMembers.role,
+          addedBy: eventMembers.addedBy,
+          createdAt: eventMembers.createdAt
+        })
+        .from(eventMembers)
+        .innerJoin(users, eq(users.id, eventMembers.userId))
+        .where(eq(eventMembers.eventId, eventId))
+        .orderBy(asc(eventMembers.createdAt));
+      return {
+        owner: ownerRow,
+        members: memberRows.map((row) => ({ ...row, createdAt: row.createdAt.toISOString() }))
+      };
+    },
+    addMember: async (eventId, userId, userName, role, actor) => {
+      const now = new Date();
+      try {
+        await db.batch([
+          db.insert(eventMembers).values({
+            id: crypto.randomUUID(),
+            eventId,
+            userId,
+            role,
+            addedBy: actor,
+            createdAt: now
+          }),
+          db.insert(auditLogs).values({
+            id: crypto.randomUUID(),
+            eventId,
+            action: "MEMBER_ADDED",
+            actor,
+            detail: { names: [userName], role },
+            createdAt: now
+          })
+        ]);
+        return true;
+      } catch (error) {
+        if (String(error).includes("UNIQUE constraint failed")) return false;
+        throw error;
+      }
+    },
+    updateMemberRole: async (eventId, userId, role, actor) => {
+      const existing = await db
+        .select({ name: users.name })
+        .from(eventMembers)
+        .innerJoin(users, eq(users.id, eventMembers.userId))
+        .where(and(eq(eventMembers.eventId, eventId), eq(eventMembers.userId, userId)))
+        .get();
+      if (!existing) return false;
+      const now = new Date();
+      await db.batch([
+        db
+          .update(eventMembers)
+          .set({ role })
+          .where(and(eq(eventMembers.eventId, eventId), eq(eventMembers.userId, userId))),
+        db.insert(auditLogs).values({
+          id: crypto.randomUUID(),
+          eventId,
+          action: "MEMBER_ROLE_CHANGED",
+          actor,
+          detail: { names: [existing.name], role },
+          createdAt: now
+        })
+      ]);
+      return true;
+    },
+    removeMember: async (eventId, userId, actor) => {
+      const existing = await db
+        .select({ name: users.name, role: eventMembers.role })
+        .from(eventMembers)
+        .innerJoin(users, eq(users.id, eventMembers.userId))
+        .where(and(eq(eventMembers.eventId, eventId), eq(eventMembers.userId, userId)))
+        .get();
+      if (!existing) return false;
+      const now = new Date();
+      await db.batch([
+        db
+          .delete(eventMembers)
+          .where(and(eq(eventMembers.eventId, eventId), eq(eventMembers.userId, userId))),
+        db.insert(auditLogs).values({
+          id: crypto.randomUUID(),
+          eventId,
+          action: "MEMBER_REMOVED",
+          actor,
+          detail: { names: [existing.name], role: existing.role },
+          createdAt: now
+        })
+      ]);
+      return true;
+    },
     remove: async (eventId) => {
       await db.delete(events).where(eq(events.id, eventId));
     }

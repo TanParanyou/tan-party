@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  can,
+  canAny,
   clientMessageSchema,
   createPrizeSchema,
   eventCodeSchema,
@@ -33,5 +35,40 @@ describe("contracts", () => {
       clientMessageSchema.safeParse({ type: "soundboard_trigger", sfxId: "airhorn", volume: 2 })
         .success
     ).toBe(false);
+  });
+});
+
+describe("RBAC permissions", () => {
+  it("grants owners full event management except guest participation", () => {
+    expect(can("OWNER", "event:manage_team")).toBe(true);
+    expect(can("OWNER", "event:delete")).toBe(true);
+    expect(can("OWNER", "draw:manage")).toBe(true);
+    expect(can("OWNER", "guest:participate")).toBe(false);
+  });
+
+  it("lets co-organizers run events without managing team or deleting events", () => {
+    expect(can("CO_ORGANIZER", "event:view_admin")).toBe(true);
+    expect(can("CO_ORGANIZER", "guests:import")).toBe(true);
+    expect(can("CO_ORGANIZER", "event:view_summary")).toBe(true);
+    expect(can("CO_ORGANIZER", "event:manage_team")).toBe(false);
+    expect(can("CO_ORGANIZER", "event:delete")).toBe(false);
+  });
+
+  it("scopes day-of crew and guests strictly to their responsibilities", () => {
+    expect(can("MC", "stage:control")).toBe(true);
+    expect(can("MC", "draw:manage")).toBe(true);
+    expect(can("MC", "guests:checkin")).toBe(false);
+
+    expect(can("MODERATOR", "wall:moderate")).toBe(true);
+    expect(can("MODERATOR", "songs:moderate")).toBe(true);
+    expect(can("MODERATOR", "stage:control")).toBe(false);
+
+    expect(can("CHECKIN", "guests:checkin")).toBe(true);
+    expect(can("CHECKIN", "prizes:handover")).toBe(true);
+    expect(can("CHECKIN", "draw:manage")).toBe(false);
+    expect(can("CHECKIN", "wall:moderate")).toBe(false);
+
+    expect(can("GUEST", "guest:participate")).toBe(true);
+    expect(canAny("GUEST", ["stage:control", "wall:moderate", "guests:checkin"])).toBe(false);
   });
 });

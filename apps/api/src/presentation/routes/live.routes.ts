@@ -29,13 +29,13 @@ import { POINTS } from "../../application/game-rules.js";
 import { toPlayer, type GuestRecord } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
 import { readBody, readImage, readUpload, sendFile } from "../http.js";
-import { requireEventRole } from "../middleware/access.middleware.js";
+import { requirePermission } from "../middleware/access.middleware.js";
 
-const everyone = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST");
-const crew = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN");
-const reviewer = requireEventRole("ADMIN", "MC", "MODERATOR");
-const control = requireEventRole("ADMIN", "MC");
-const guestOnly = requireEventRole("GUEST");
+const everyone = requirePermission("show:read");
+const crew = requirePermission("sounds:read");
+const reviewer = requirePermission("wall:moderate", "songs:moderate");
+const control = requirePermission("show:manage", "sounds:manage", "games:manage");
+const guestOnly = requirePermission("guest:participate");
 
 const SEARCH_CACHE_MS = 24 * 60 * 60_000;
 const SEARCHES_PER_PERSON = 15;

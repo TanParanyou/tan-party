@@ -20,13 +20,13 @@ import { POINTS } from "../../application/game-rules.js";
 import { toPlayer, type GuestRecord } from "../../application/ports/repositories.js";
 import type { HonoAppEnv } from "../env.js";
 import { readBody } from "../http.js";
-import { requireEventRole } from "../middleware/access.middleware.js";
+import { requirePermission } from "../middleware/access.middleware.js";
 
-const everyone = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN", "GUEST");
-const crew = requireEventRole("ADMIN", "MC", "MODERATOR", "CHECKIN");
-const reviewer = requireEventRole("ADMIN", "MC", "MODERATOR");
-const control = requireEventRole("ADMIN", "MC");
-const guestOnly = requireEventRole("GUEST");
+const everyone = requirePermission("contest:read");
+const crew = requirePermission("contest:entries_read");
+const reviewer = requirePermission("contest:entries_review");
+const control = requirePermission("contest:manage");
+const guestOnly = requirePermission("guest:participate");
 
 export const contestRoutes = new Hono<HonoAppEnv>()
   .get("/", everyone, async (c) => {
@@ -95,7 +95,7 @@ export const contestRoutes = new Hono<HonoAppEnv>()
   .get("/entries", crew, async (c) =>
     c.json(await c.get("container").contest.listEntries(c.get("event").id))
   )
-  .post("/entries", crew, async (c) => {
+  .post("/entries", requirePermission("contest:entries_upload"), async (c) => {
     const name = entryNameSchema.parse(c.req.query("name"));
     await c.get("container").submitEntry.byStaff(c.get("event").id, name, await readPhoto(c));
     await c.get("container").room.notify(c.get("event").id, "contest");
