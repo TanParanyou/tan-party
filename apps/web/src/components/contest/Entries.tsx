@@ -92,7 +92,7 @@ export function Entries({ eventId, canReview }: { eventId: string; canReview: bo
                         </Button>
                       ) : (
                         <Button
-                          variant="accent"
+                          variant="primary"
                           disabled={review.isPending}
                           onClick={() => review.mutate({ id: entry.id, status: "APPROVED" })}
                         >

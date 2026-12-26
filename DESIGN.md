@@ -1,13 +1,13 @@
 # Design System — TAN PARTY
 
-เอกสารนี้เป็น Single Source of Truth สำหรับงานออกแบบ UI/UX และ Styling ของ **TAN PARTY** ระบบมี 2 ภาษาภาพ แยกตามคนที่ใช้หน้าจอนั้น:
+เอกสารนี้เป็น Single Source of Truth สำหรับงานออกแบบ UI/UX และ Styling ของ **TAN PARTY** ทุกหน้าจอโต้ตอบใช้ภาษาภาพ **Minimal (tan-pms)** ชุดเดียวกันทั้งหมด:
 
 | พื้นผิว | ผู้ใช้ | ภาษาภาพ | อ่านหัวข้อ |
 | :--- | :--- | :--- | :--- |
-| **หลังบ้าน (Admin):** `/login`, `/dashboard/**`, `/mc`, `/desk`, `/contest`, `/staff` | ผู้จัดงานและทีมงาน | **tan-pms (Ollama Minimal)**: ขาว/ดำ/เทา, แคปซูล, เส้นบาง | **0** และ 5.2 |
-| **หน้างาน (Live):** Big Screen `/stage`, มือถือแขก `/e/**` | แขกในงาน | **Party (Slush × Squint)**: ขอบดำ, สติกเกอร์สี, Dark Stage | 1–4, 5.1, 5.3 |
+| **ทุกหน้าจอโต้ตอบ:** `/`, `/e/**`, `/login`, `/dashboard/**`, `/mc`, `/desk`, `/contest`, `/staff` | แขก, ผู้จัดงาน และทีมงาน | **Minimal (tan-pms)**: ขาว/ดำ/เทา, เส้นบาง, แคปซูล, มุม `12px`, รองรับ Light/Dark/System | **0** และ 5.2 |
+| **จอโปรเจกเตอร์ & Live Overlay:** `/stage`, Soundboard pads, เกมเต็มจอ | ผู้ชมในฮอลล์ | **Dark Stage (`#0b0b0b`)** + สีเน้นตามธีมงาน เพื่อให้อ่านชัดในห้องมืด โดยใช้การ์ด/ฟอนต์ชุดเดียวกัน | 1–4, 5.1 |
 
-สีธีมของงาน (`--wash`, `--accent-*`) ใช้กับพื้นผิว Live เท่านั้น ห้ามใช้กับโครงหลังบ้าน ยกเว้นภาพตัวอย่างจอใหญ่และ Soundboard pad
+สีธีมของงาน (`--ribbon`, `--accent-*`) ใช้เฉพาะภายใน `.live` (จอโปรเจกเตอร์ `/stage`, ปุ่ม Soundboard และเอฟเฟกต์เกมสด) เท่านั้น ไม่เปลี่ยนโครงสีของหน้าเว็บหลักหรือมือถือแขก
 
 Prototype: หลังบ้าน [`mock-ui/admin.html`](mock-ui/admin.html) • หน้างาน [`mock-ui/index.html`](mock-ui/index.html) (ส่วน MC ในไฟล์นี้ถูกแทนด้วยหัวข้อ 0) • ทางเลือกที่ไม่ได้ใช้: [`mock-ui/directions.html`](mock-ui/directions.html)
 

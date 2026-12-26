@@ -144,7 +144,7 @@ function Console({ event, role }: { event: PublicEvent; role: EventRole }) {
                   onClick={() => goTo(scene)}
                   className={cn(
                     "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-card border border-line px-1 text-sm font-bold disabled:opacity-50",
-                    state.scene === scene && "border-carbon bg-accent text-on-accent"
+                    state.scene === scene ? "border-carbon bg-carbon text-paper" : "not-disabled:hover:bg-mist"
                   )}
                 >
                   <Icon size={20} aria-hidden />

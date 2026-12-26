@@ -54,15 +54,15 @@ export function SongAdd({
       >
         <Input label={t.song.search} type="search" value={text} maxLength={300} onChange={(e) => setText(e.target.value)} wrapperClassName="flex-1" />
         {isLink(text) ? (
-          <Button type="submit" variant="accent" className="h-12" isLoading={add.isPending}>
+          <Button type="submit" variant="primary" className="h-(--field)" isLoading={add.isPending}>
             {t.song.request}
           </Button>
         ) : (
           <Button
             type="submit"
-            variant="accent"
+            variant="primary"
             aria-label={t.song.search}
-            className="h-12 min-w-12 px-0"
+            className="h-(--field) min-w-(--field) px-0"
             isLoading={search.isFetching}
           >
             {search.isFetching ? null : <Search size={18} aria-hidden />}

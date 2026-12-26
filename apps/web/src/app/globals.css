@@ -3,27 +3,27 @@
 @theme {
   --color-carbon: #000000;
   --color-paper: #ffffff;
-  --color-mist: #e9e9e9;
-  --color-gray: #cccccc;
-  --color-ink-muted: #3b4652;
+  --color-mist: #f2f2f2;
+  --color-gray: #d4d4d4;
+  --color-ink-muted: #6f6f6f;
   --color-stage: #0b0b0b;
   --color-stage-surface: #181818;
-  --color-ember: #fb4903;
+  --color-ember: #b91c1c;
   --color-sunburst: #ffd731;
   --color-mint: #55db9c;
   --color-lavender: #e9ccff;
 
-  /* Meaning, not colour: the Live surfaces and the admin console give these different values */
-  --color-line: #000000;
-  --color-line-strong: #000000;
-  --color-accent-line: #000000;
-  --color-on-accent: #000000;
-  --color-on-ember: #000000;
-  --radius-card: 18px;
-  --radius-field: 18px;
-  --radius-panel: 20px;
+  /* Root design system: Minimal (tan-pms) across all interactive surfaces */
+  --color-line: #e5e5e5;
+  --color-line-strong: #d4d4d4;
+  --color-accent-line: transparent;
+  --color-on-accent: var(--color-paper);
+  --color-on-ember: #ffffff;
+  --radius-card: 12px;
+  --radius-field: 9999px;
+  --radius-panel: 12px;
 
-  /* Status tags, admin only */
+  /* Semantic status tags */
   --color-ok: #065f46;
   --color-ok-bg: #dff7e2;
   --color-warn: #92400e;
@@ -31,14 +31,16 @@
   --color-bad: #b91c1c;
   --color-bad-bg: #fdecec;
 
-  --font-display: var(--font-antonio), var(--font-ibm-thai), "Arial Black", sans-serif;
-  --font-sans: var(--font-dm-sans), var(--font-ibm-thai), system-ui, sans-serif;
+  --font-round: "SF Pro Rounded", ui-rounded, var(--font-nunito), var(--font-noto-thai), sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, var(--font-noto-thai), monospace;
+  --font-display: var(--font-antonio), var(--font-noto-thai), "Arial Black", sans-serif;
+  --font-sans: ui-sans-serif, system-ui, var(--font-noto-thai), sans-serif;
 
   --animate-pop: pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
   --animate-tally: tally 1.4s ease-in-out infinite;
 }
 
-/* Set per event by [data-theme]. Inline, or the colours would freeze at the value :root has. */
+/* Set per event inside .live surfaces (projector stage, live game takeovers, soundboard pads). */
 @theme inline {
   --color-wash: var(--wash);
   --color-ribbon: var(--ribbon);
@@ -49,79 +51,29 @@
 
 :root {
   --ctl: 2.75rem;
-  --field: 3rem;
+  --field: 2.75rem;
   --seg: 2.75rem;
-}
-
-:root,
-[data-theme="neon"] {
-  --wash: #dceeff;
+  --wash: #fafafa;
   --ribbon: #4da2ff;
-  --accent-primary: #ffd731;
+  --accent-primary: var(--color-carbon);
   --accent-secondary: #55db9c;
   --accent-highlight: #e9ccff;
-}
-[data-theme="gala"] {
-  --wash: #fff3c4;
-  --ribbon: #ffd731;
-  --accent-primary: #ffd731;
-  --accent-secondary: #e9ccff;
-  --accent-highlight: #fff3c4;
-}
-[data-theme="tropical"] {
-  --wash: #d6f6e6;
-  --ribbon: #55db9c;
-  --accent-primary: #55db9c;
-  --accent-secondary: #4da2ff;
-  --accent-highlight: #ffd731;
-}
-[data-theme="minimal"] {
-  --wash: #e9e9e9;
-  --ribbon: #cccccc;
-  --accent-primary: #ffffff;
-  --accent-secondary: #e9e9e9;
-  --accent-highlight: #ffffff;
+  --font-weight-bold: 600;
+  color-scheme: light;
 }
 
-/* Admin console (DESIGN.md section 0). Wraps whole pages, see AdminSurface. */
-.admin {
-  --color-carbon: #000000;
-  --color-paper: #ffffff;
-  --color-mist: #f2f2f2;
-  --color-gray: #d4d4d4;
-  --color-ink-muted: #6f6f6f;
-  --color-line: #e5e5e5;
-  --color-line-strong: #d4d4d4;
-  --color-accent-line: transparent;
-  --color-on-accent: var(--color-paper);
-  --color-ember: #b91c1c;
-  --color-on-ember: #ffffff;
-  --wash: #fafafa;
-  --accent-primary: var(--color-carbon);
-  --radius-card: 12px;
-  --radius-field: 9999px;
-  --radius-panel: 12px;
-  --font-weight-bold: 600;
-  --field: 2.75rem;
-  --font-round: "SF Pro Rounded", ui-rounded, var(--font-nunito), var(--font-noto-thai), sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, var(--font-noto-thai), monospace;
-  --font-sans: ui-sans-serif, system-ui, var(--font-noto-thai), sans-serif;
-  color: var(--color-carbon);
-  background: var(--color-paper);
-  font-family: var(--font-sans);
-  font-weight: 400;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-}
-/* Compact only with a mouse: a tablet at the MC's desk still needs 44px targets */
+/* Compact density only with a mouse; touch devices keep 44px targets everywhere */
 @media (min-width: 64rem) and (pointer: fine) {
-  .admin {
+  :root {
     --ctl: 2.25rem;
     --field: 2.5rem;
     --seg: 2rem;
   }
 }
-[data-mode="dark"] .admin {
+
+html[data-mode="dark"] {
+  color-scheme: dark;
+  background: #0a0a0a;
   --color-carbon: #ffffff;
   --color-paper: #0a0a0a;
   --color-mist: #222222;
@@ -138,12 +90,8 @@
   --color-bad: #fca5a5;
   --color-bad-bg: #3a1414;
 }
-/* The document behind the page, seen when it scrolls past its end */
-html[data-mode="dark"]:has(.admin) {
-  color-scheme: dark;
-  background: #0a0a0a;
-}
-/* A piece of the party inside the console: the stage preview and the sound pads */
+
+/* Event accent presets apply only inside .live surfaces (stage projector & soundboard pads). */
 .live {
   --color-carbon: #000000;
   --color-paper: #ffffff;
@@ -156,44 +104,72 @@ html[data-mode="dark"]:has(.admin) {
   --color-on-accent: #000000;
   --color-ember: #fb4903;
   --color-on-ember: #000000;
-  --radius-card: 18px;
+  --radius-card: 12px;
   --font-weight-bold: 700;
-  --font-sans: var(--font-dm-sans), var(--font-ibm-thai), system-ui, sans-serif;
+  --accent-primary: #ffd731;
+}
+
+.live[data-theme="neon"],
+[data-theme="neon"] .live {
+  --ribbon: #4da2ff;
+  --accent-primary: #ffd731;
+  --accent-secondary: #55db9c;
+  --accent-highlight: #e9ccff;
+}
+.live[data-theme="gala"],
+[data-theme="gala"] .live {
+  --ribbon: #ffd731;
+  --accent-primary: #ffd731;
+  --accent-secondary: #e9ccff;
+  --accent-highlight: #fff3c4;
+}
+.live[data-theme="tropical"],
+[data-theme="tropical"] .live {
+  --ribbon: #55db9c;
+  --accent-primary: #55db9c;
+  --accent-secondary: #4da2ff;
+  --accent-highlight: #ffd731;
+}
+.live[data-theme="minimal"],
+[data-theme="minimal"] .live {
+  --ribbon: #cccccc;
+  --accent-primary: #ffffff;
+  --accent-secondary: #e9e9e9;
+  --accent-highlight: #ffffff;
 }
 
 @layer base {
-  .live {
-    color: var(--color-carbon);
-    font-family: var(--font-sans);
-    font-weight: 500;
-  }
-  .admin :is(h1, h2, h3) {
-    font-family: var(--font-round);
-  }
-  .admin .live :is(h1, h2, h3) {
-    font-family: inherit;
-  }
-  .admin ::selection {
-    background: var(--color-carbon);
-    color: var(--color-paper);
-  }
   body {
     background: var(--color-paper);
     color: var(--color-carbon);
     font-family: var(--font-sans);
-    font-weight: 500;
+    font-weight: 400;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-round);
+  }
+  .live :is(h1, h2, h3) {
+    font-family: inherit;
+  }
+  .live {
+    color: var(--color-carbon);
+  }
+  ::selection {
+    background: var(--color-carbon);
+    color: var(--color-paper);
   }
   /* One rule covers any number of stacked dialogs, so no scroll-lock counter is needed */
   html:has(dialog[open]) {
     overflow: hidden;
   }
   :focus-visible {
-    outline: 2px solid var(--color-carbon);
+    outline: 2px solid #3b82f6;
     outline-offset: 2px;
-  }
-  .admin :focus-visible {
-    outline-color: #3b82f6;
   }
   .on-dark :focus-visible {
     outline-color: var(--color-paper);

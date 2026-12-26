@@ -70,7 +70,7 @@ export function ReactionBar({ onReact }: { onReact: (emoji: Reaction) => void })
             key={emoji}
             type="button"
             onClick={() => fire(emoji, index)}
-            className="min-h-12 rounded-full border border-carbon bg-paper text-2xl transition-transform active:scale-90"
+            className="min-h-11 rounded-full border border-line-strong bg-paper text-xl transition-transform hover:bg-mist active:scale-90"
           >
             {emoji}
           </button>

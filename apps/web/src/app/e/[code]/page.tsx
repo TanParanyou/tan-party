@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/Dialog";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
 import { Input } from "@/components/ui/Field";
+import { Tag } from "@/components/ui/Tag";
 import { api, ApiError, useAction, useApi } from "@/lib/api";
 import { formatDay } from "@/lib/event-status";
 import { fill, useI18n } from "@/lib/i18n";
@@ -92,21 +93,15 @@ function Join({ event }: { event: PublicEvent }) {
   const join = useAction((input: JoinEventInput) => api("POST", `${base}/join`, input), [mePath(event.id)]);
 
   return (
-    <div data-theme={event.theme}>
+    <div>
       <AppHeader />
-      <section className="border-b border-carbon bg-wash px-4 py-6">
+      <section className="border-b border-line bg-wash px-4 py-6">
         <div className="mx-auto flex max-w-md flex-col items-center gap-3 text-center">
           <EventLogo event={event} className="max-h-16 max-w-[65%] object-contain" />
-          <h1 className="text-2xl font-bold break-words">{loc(event.name)}</h1>
-          <div className="flex flex-wrap items-center justify-center gap-2 text-sm font-bold">
-            {event.eventDate ? (
-              <span className="rounded-full border border-carbon bg-paper px-3 py-1">
-                {formatDay(event.eventDate, locale)}
-              </span>
-            ) : null}
-            <span className="rounded-full border border-carbon bg-accent px-3 py-1 font-mono tracking-wider">
-              {event.code}
-            </span>
+          <h1 className="text-2xl font-semibold break-words">{loc(event.name)}</h1>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {event.eventDate ? <Tag>{formatDay(event.eventDate, locale)}</Tag> : null}
+            <Tag className="font-mono tracking-wider">{event.code}</Tag>
           </div>
         </div>
       </section>
@@ -119,21 +114,20 @@ function Join({ event }: { event: PublicEvent }) {
               autoComplete="off"
               value={query}
               onChange={(change) => setQuery(change.target.value)}
-              className="h-14 text-lg"
             />
             {results.data && results.data.length > 0 ? (
-              <ul className="overflow-hidden rounded-card border border-carbon">
+              <ul className="overflow-hidden rounded-card border border-line bg-paper">
                 {results.data.map((guest) => (
-                  <li key={guest.id} className="border-b border-carbon/20 last:border-0">
+                  <li key={guest.id} className="border-b border-line last:border-0">
                     <button
                       type="button"
                       onClick={() => {
                         join.reset();
                         setPicked(guest);
                       }}
-                      className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left active:bg-wash"
+                      className="flex min-h-14 w-full flex-col justify-center px-4 py-2 text-left hover:bg-mist"
                     >
-                      <span className="font-bold">{guest.name}</span>
+                      <span className="font-semibold">{guest.name}</span>
                       {guest.department ? (
                         <span className="text-sm text-ink-muted">{guest.department}</span>
                       ) : null}
@@ -156,8 +150,8 @@ function Join({ event }: { event: PublicEvent }) {
             }}
             className="flex flex-col gap-3"
           >
-            <Input label={t.guest.enterCode} name="code" autoComplete="off" required maxLength={40} className="h-14 text-lg" />
-            <Button type="submit" variant="accent" isLoading={join.isPending} className="min-h-14 text-base">
+            <Input label={t.guest.enterCode} name="code" autoComplete="off" required maxLength={40} />
+            <Button type="submit" variant="primary" isLoading={join.isPending}>
               {t.guest.checkin}
             </Button>
           </form>
@@ -168,11 +162,11 @@ function Join({ event }: { event: PublicEvent }) {
               submit.preventDefault();
               join.mutate({ mode: "OPEN", name: String(new FormData(submit.currentTarget).get("name")) });
             }}
-            className="flex flex-col gap-3 rounded-card border border-carbon bg-wash p-4"
+            className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4"
           >
-            <h2 className="font-bold">{t.guest.openTitle}</h2>
+            <h2 className="font-semibold">{t.guest.openTitle}</h2>
             <Input label={t.guest.openName} name="name" autoComplete="name" required maxLength={120} />
-            <Button type="submit" isLoading={join.isPending}>
+            <Button type="submit" variant="primary" isLoading={join.isPending}>
               {t.guest.checkin}
             </Button>
           </form>
@@ -184,7 +178,7 @@ function Join({ event }: { event: PublicEvent }) {
           title={fill(t.guest.confirmTitle, { name: picked.name })}
           body={t.guest.confirmBody}
           confirmLabel={t.guest.confirm}
-          variant="accent"
+          variant="primary"
           isLoading={join.isPending}
           error={join.error}
           onConfirm={() => join.mutate({ mode: "NAME", guestId: picked.id })}
@@ -232,10 +226,10 @@ function GuestHome({ access }: { access: EventAccess }) {
   }, [voteKey, queryClient, event.id]);
 
   return (
-    <div data-theme={event.theme} className="flex min-h-dvh flex-col">
+    <div className="flex min-h-dvh flex-col">
       <AppHeader title={loc(event.name)} />
       {status === "live" ? null : (
-        <div className="sticky top-0 z-10 flex justify-center border-b border-carbon bg-paper py-2">
+        <div className="sticky top-15 z-10 flex justify-center border-b border-line bg-paper py-2">
           <RoomStatus status={status} />
         </div>
       )}
@@ -244,12 +238,8 @@ function GuestHome({ access }: { access: EventAccess }) {
           <>
             <EventLogo event={event} className="mx-auto max-h-16 max-w-[60%] object-contain" />
             <div className="flex items-center justify-between gap-2">
-              <p className="min-w-0 text-xl font-bold break-words">{guest?.name}</p>
-              {guest?.tableNo ? (
-                <span className="shrink-0 rounded-full border border-carbon bg-mint px-3 py-1 text-sm font-bold">
-                  {fill(t.guest.table, { n: guest.tableNo })}
-                </span>
-              ) : null}
+              <p className="min-w-0 text-xl font-semibold break-words">{guest?.name}</p>
+              {guest?.tableNo ? <Tag tone="ok">{fill(t.guest.table, { n: guest.tableNo })}</Tag> : null}
             </div>
             <PartyHome
               access={access}
@@ -263,7 +253,7 @@ function GuestHome({ access }: { access: EventAccess }) {
             </div>
           </>
         ) : isDrawing ? (
-          <Button variant="accent" className="min-h-14 w-full text-base" onClick={() => setTab("party")}>
+          <Button variant="primary" className="w-full" onClick={() => setTab("party")}>
             <Gift size={20} aria-hidden />
             {t.guest.watchDraw}
           </Button>

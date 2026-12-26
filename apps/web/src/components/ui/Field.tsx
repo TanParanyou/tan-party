@@ -3,7 +3,7 @@ import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttribu
 import { cn } from "@/lib/utils";
 
 const CONTROL =
-  "h-(--field) w-full rounded-field border border-line-strong bg-paper px-4 text-base text-carbon placeholder:text-ink-muted in-[.admin]:pointer-fine:text-sm";
+  "h-(--field) w-full rounded-field border border-line-strong bg-paper px-4 text-base text-carbon placeholder:text-ink-muted pointer-fine:text-sm";
 
 function Labelled({
   id,
@@ -95,7 +95,7 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex rounded-full border border-line bg-paper p-1 in-[.admin]:bg-wash">
+    <div role="group" aria-label={label} className="flex rounded-full border border-line bg-wash p-1">
       {options.map((option) => (
         <button
           key={option.value}

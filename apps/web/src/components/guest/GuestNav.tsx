@@ -26,37 +26,38 @@ export function GuestNav({
   return (
     <nav
       aria-label={t.tabs.label}
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-carbon bg-paper pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="mx-auto flex h-16 max-w-md">
-        {TABS.map(({ value, Icon }) => (
-          <li key={value} className="flex-1">
-            <button
-              type="button"
-              aria-current={tab === value ? "page" : undefined}
-              onClick={() => {
-                onChange(value);
-                window.scrollTo({ top: 0 });
-              }}
-              className="flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-bold"
-            >
-              <span
+        {TABS.map(({ value, Icon }) => {
+          const isCurrent = tab === value;
+          return (
+            <li key={value} className="flex-1">
+              <button
+                type="button"
+                aria-current={isCurrent ? "page" : undefined}
+                onClick={() => {
+                  onChange(value);
+                  window.scrollTo({ top: 0 });
+                }}
                 className={cn(
-                  "relative rounded-full border px-4 py-1 transition-colors",
-                  tab === value ? "border-carbon bg-accent" : "border-transparent"
+                  "flex h-full w-full flex-col items-center justify-center gap-0.5 text-xs font-medium",
+                  isCurrent ? "font-semibold text-carbon" : "text-ink-muted"
                 )}
               >
-                <Icon size={20} aria-hidden />
-                {alert === value && tab !== value ? (
-                  <span className="absolute top-0 right-1 size-3 rounded-full border border-carbon bg-ember">
-                    <span className="sr-only">{t.tabs.waiting}</span>
-                  </span>
-                ) : null}
-              </span>
-              {t.tabs[value]}
-            </button>
-          </li>
-        ))}
+                <span className="relative flex items-center justify-center px-3 py-0.5">
+                  <Icon size={20} strokeWidth={isCurrent ? 2.4 : 1.8} aria-hidden />
+                  {alert === value && !isCurrent ? (
+                    <span className="absolute -top-0.5 right-1.5 size-2 rounded-full bg-bad">
+                      <span className="sr-only">{t.tabs.waiting}</span>
+                    </span>
+                  ) : null}
+                </span>
+                {t.tabs[value]}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

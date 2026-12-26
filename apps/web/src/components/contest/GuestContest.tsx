@@ -14,6 +14,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { ErrorText, QueryGate } from "@/components/ui/Feedback";
+import { Tag } from "@/components/ui/Tag";
 import { toast } from "@/components/ui/Toast";
 import { api, useAction, useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
@@ -48,15 +49,15 @@ export function GuestContest({ eventId }: { eventId: string }) {
       <MyEntry eventId={eventId} entry={mine.data.entry} />
       {open.length === 0 ? (
         <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-bold">{t.contest.entries}</h2>
+          <h2 className="text-base font-semibold">{t.contest.entries}</h2>
           <p className="text-sm text-ink-muted">
             {contest.data.entries.length > 0 ? t.contest.notOpen : t.contest.noEntries}
           </p>
           <ul className="grid grid-cols-2 gap-3">
             {contest.data.entries.map((entry) => (
-              <li key={entry.id} className="overflow-hidden rounded-[18px] border border-carbon">
+              <li key={entry.id} className="overflow-hidden rounded-card border border-line bg-paper">
                 <EntryPhoto eventId={eventId} entry={entry} />
-                <p className="p-3 font-bold break-words">{entry.name}</p>
+                <p className="p-3 font-semibold break-words">{entry.name}</p>
               </li>
             ))}
           </ul>
@@ -102,21 +103,19 @@ function Ballot({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="rounded-[18px] border border-carbon bg-accent p-4">
-        <h2 className="text-xl font-bold">{loc(category.name)}</h2>
-        <p role="status" className="text-sm font-bold">
-          {fill(t.contest.votesLeft, { n: left, total: category.quota })}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-line bg-wash p-4">
+        <h2 className="text-base font-semibold">{loc(category.name)}</h2>
+        <Tag tone="ok">{fill(t.contest.votesLeft, { n: left, total: category.quota })}</Tag>
       </div>
       <ErrorText error={cast.error} />
       <ul className="grid grid-cols-2 gap-3">
         {contest.entries.map((entry) => {
           const selected = chosen.has(entry.id);
           return (
-            <li key={entry.id} className="flex flex-col overflow-hidden rounded-[18px] border border-carbon">
+            <li key={entry.id} className="flex flex-col overflow-hidden rounded-card border border-line bg-paper">
               <EntryPhoto eventId={eventId} entry={entry} />
               <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-                <p className="font-bold break-words">{entry.name}</p>
+                <p className="font-semibold break-words">{entry.name}</p>
                 <Button
                   variant={selected ? "primary" : "outline"}
                   aria-pressed={selected}
@@ -149,14 +148,14 @@ function MyEntry({ eventId, entry }: { eventId: string; entry: ContestEntry | nu
     [me]
   );
   return (
-    <section className="flex flex-col gap-3 rounded-[18px] border border-carbon bg-wash p-4">
-      <h2 className="text-lg font-bold">{entry ? t.contest[entry.status] : t.contest.submitTitle}</h2>
+    <section className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4">
+      <h2 className="text-base font-semibold">{entry ? t.contest[entry.status] : t.contest.submitTitle}</h2>
       {entry && !photo ? (
-        <EntryPhoto eventId={eventId} entry={entry} className="w-40 rounded-[18px] border border-carbon" />
+        <EntryPhoto eventId={eventId} entry={entry} className="w-40 rounded-card border border-line" />
       ) : null}
       {entry?.status === "APPROVED" ? null : (
         <>
-          <p className="text-sm">
+          <p className="text-sm text-ink-muted">
             {!entry
               ? t.contest.submitHint
               : entry.status === "PENDING"
@@ -166,7 +165,7 @@ function MyEntry({ eventId, entry }: { eventId: string; entry: ContestEntry | nu
           <PhotoPicker photo={photo} onPick={setPhoto} />
           <ErrorText error={submit.error} />
           {photo ? (
-            <Button variant="accent" isLoading={submit.isPending} onClick={() => submit.mutate(photo)}>
+            <Button variant="primary" isLoading={submit.isPending} onClick={() => submit.mutate(photo)}>
               {t.contest.submit}
             </Button>
           ) : null}

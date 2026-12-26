@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Puts a page in the admin look (DESIGN.md section 0). Used as the layout of every team route. */
+/** Shared minimal shell wrapper for team routes (all surfaces now use the root design system). */
 export function AdminSurface({ children }: { children: ReactNode }) {
-  return <div className="admin min-h-dvh">{children}</div>;
+  return <div className="min-h-dvh">{children}</div>;
 }

@@ -26,21 +26,21 @@ export function WinDialog({ eventId, draw, onClose }: { eventId: string; draw: D
         event.preventDefault();
         onClose();
       }}
-      className="@container h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-accent text-carbon"
+      className="on-dark @container h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-stage text-paper"
     >
       <Confetti />
       <div className="relative mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-5 px-6 py-10 text-center">
-        <p className="animate-pop text-5xl leading-tight font-bold">{t.guest.youWon}</p>
+        <p className="animate-pop text-4xl leading-tight font-semibold">{t.guest.youWon}</p>
         {draw.photoId ? (
           <img
             src={prizePhotoUrl(eventId, draw.photoId)}
             alt=""
-            className="max-h-64 rounded-[20px] border border-carbon bg-paper object-contain"
+            className="max-h-64 rounded-card bg-paper object-contain"
           />
         ) : null}
-        <p className="text-2xl font-bold break-words">{loc(draw.prizeName)}</p>
-        <p>{t.guest.claim}</p>
-        <Button autoFocus variant="primary" className="min-h-14 px-8 text-base" onClick={onClose}>
+        <p className="text-2xl font-semibold break-words">{loc(draw.prizeName)}</p>
+        <p className="text-sm opacity-80">{t.guest.claim}</p>
+        <Button autoFocus variant="outline" className="border-paper/40 bg-paper px-8 text-carbon" onClick={onClose}>
           {t.guest.gotIt}
         </Button>
       </div>

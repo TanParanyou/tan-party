@@ -51,17 +51,17 @@ export function GamePanel({
           </p>
           <div className="flex flex-wrap gap-2">
             {game.kind === "bingo" ? (
-              <Button variant="accent" disabled={busy || game.drawn.length >= 75} onClick={() => run.mutate({ action: "draw_number" })}>
+              <Button variant="primary" disabled={busy || game.drawn.length >= 75} onClick={() => run.mutate({ action: "draw_number" })}>
                 {t.game.drawNumber}
               </Button>
             ) : game.phase === "open" ? (
-              <Button variant="accent" disabled={busy} onClick={() => run.mutate({ action: "close" })}>
+              <Button variant="primary" disabled={busy} onClick={() => run.mutate({ action: "close" })}>
                 {game.kind === "quiz" ? t.game.reveal : t.game.stop}
               </Button>
             ) : null}
             {game.kind === "quiz" && game.phase !== "open" && nextQuestion ? (
               <Button
-                variant="accent"
+                variant="primary"
                 disabled={busy}
                 onClick={() => run.mutate({ action: "start_quiz", questionId: nextQuestion.id })}
               >

@@ -63,7 +63,7 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
         }}
         className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4"
       >
-        <label className="flex flex-col gap-1.5 font-bold">
+        <label className="flex flex-col gap-1.5 font-semibold">
           {t.wall.message}
           <textarea
             value={text}
@@ -71,12 +71,12 @@ export function GuestWall({ eventId, isActive }: { eventId: string; isActive: bo
             rows={2}
             placeholder={t.wall.invite}
             onChange={(e) => setText(e.target.value)}
-            className="w-full rounded-card border border-line bg-paper p-4 text-base font-medium"
+            className="w-full rounded-card border border-line-strong bg-paper p-3 text-base font-normal pointer-fine:text-sm"
           />
         </label>
         <PhotoPicker photo={photo} onPick={setPhoto} />
         <ErrorText error={send.error} />
-        <Button type="submit" variant="accent" disabled={!photo && !text.trim()} isLoading={send.isPending}>
+        <Button type="submit" variant="primary" disabled={!photo && !text.trim()} isLoading={send.isPending}>
           <Send size={18} aria-hidden />
           {t.wall.send}
         </Button>
@@ -138,7 +138,7 @@ export function WallPanel({ eventId, hidden }: { eventId: string; hidden: boolea
                 <div className="mt-auto flex flex-wrap items-center gap-2 p-2">
                   <span className="w-full text-sm">{t.wall[post.status]}</span>
                   {post.status !== "APPROVED" ? (
-                    <Button variant="accent" onClick={() => review.mutate({ id: post.id, status: "APPROVED" })}>
+                    <Button variant="primary" onClick={() => review.mutate({ id: post.id, status: "APPROVED" })}>
                       <Check size={18} aria-hidden />
                       {t.contest.approve}
                     </Button>

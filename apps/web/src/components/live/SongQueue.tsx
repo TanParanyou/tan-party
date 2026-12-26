@@ -36,11 +36,11 @@ export function GuestSongs({ eventId, guestName }: { eventId: string; guestName:
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3 rounded-card border border-line bg-wash p-4">
-        <h2 className="text-lg font-bold">{t.song.requestTitle}</h2>
+        <h2 className="text-base font-semibold">{t.song.requestTitle}</h2>
         <SongAdd eventId={eventId} forGuest singerName={guestName} />
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-bold">{t.song.queue}</h2>
+        <h2 className="text-base font-semibold">{t.song.queue}</h2>
         <ErrorText error={vote.error} />
         {!visible ? (
           <QueryGate error={songs.error} onRetry={() => void songs.refetch()} />
@@ -77,7 +77,7 @@ function SongLabel({ song }: { song: Song }) {
   const { t } = useI18n();
   return (
     <div className="min-w-0">
-      <p className="font-bold break-words">{song.title}</p>
+      <p className="font-semibold break-words">{song.title}</p>
       <p className="text-sm">
         {[song.singer, song.duet ? t.song.duetTag : "", t.song[song.status]].filter(Boolean).join(", ")}
       </p>

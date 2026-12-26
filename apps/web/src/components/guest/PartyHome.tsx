@@ -4,6 +4,7 @@ import { cueSchema, type EventAccess, type Points, type RoomState } from "@tan-p
 import { CalendarDays, Check, Gift, MessageSquareText, Mic, Shirt, Star, Trophy } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@/components/ui/Button";
+import { Tag } from "@/components/ui/Tag";
 import type { GuestTab } from "@/components/guest/GuestNav";
 import { useApi } from "@/lib/api";
 import { fill, useI18n } from "@/lib/i18n";
@@ -31,20 +32,20 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
     <>
       <Now guestId={guest?.id} state={state} revealed={revealed} onTab={onTab} />
 
-      <section className="flex items-center gap-3 rounded-card border border-carbon bg-wash p-4">
-        <Star size={28} aria-hidden className="shrink-0 fill-accent" />
+      <section className="flex items-center gap-3 rounded-card border border-line bg-wash p-4">
+        <Star size={24} aria-hidden className="shrink-0 text-carbon" />
         <div className="min-w-0 flex-1">
-          <p className="font-bold">{t.points.mine}</p>
-          <p className="text-sm">
+          <p className="font-semibold">{t.points.mine}</p>
+          <p className="text-sm text-ink-muted">
             {points?.rank ? fill(t.points.rank, { n: points.rank }) : t.points.hint}
           </p>
         </div>
-        <p className="font-display text-4xl tabular-nums">{points?.score ?? 0}</p>
+        <p className="font-mono text-2xl font-semibold tabular-nums">{points?.score ?? 0}</p>
       </section>
 
       {wins.length > 0 && !isDrawing ? (
-        <section className="flex flex-col gap-3 rounded-card border border-carbon p-4">
-          <h2 className="flex items-center gap-2 font-bold">
+        <section className="flex flex-col gap-3 rounded-card border border-line bg-paper p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
             <Gift size={18} aria-hidden />
             {t.guest.myPrizes}
           </h2>
@@ -55,12 +56,12 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
                   <img
                     src={prizePhotoUrl(event.id, win.photoId)}
                     alt=""
-                    className="size-14 shrink-0 rounded-[10px] border border-carbon object-cover"
+                    className="size-14 shrink-0 rounded-lg border border-line object-cover"
                   />
                 ) : null}
                 <div className="min-w-0">
-                  <p className="font-bold break-words">{loc(win.prizeName)}</p>
-                  <p className="flex items-center gap-1 text-sm">
+                  <p className="font-semibold break-words">{loc(win.prizeName)}</p>
+                  <p className="flex items-center gap-1 text-sm text-ink-muted">
                     {win.claimedAt ? <Check size={16} aria-hidden /> : null}
                     {win.claimedAt ? t.guest.claimed : t.guest.claim}
                   </p>
@@ -72,24 +73,24 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
       ) : null}
 
       {karaoke?.now ? (
-        <section className="flex items-center gap-3 rounded-card border border-carbon p-4">
-          <Mic size={24} aria-hidden className="shrink-0" />
+        <section className="flex items-center gap-3 rounded-card border border-line bg-paper p-4">
+          <Mic size={22} aria-hidden className="shrink-0 text-ink-muted" />
           <div className="min-w-0">
-            <p className="text-sm">
+            <p className="text-sm text-ink-muted">
               {t.song.nowSinging} {karaoke.now.singer}
             </p>
-            <p className="truncate font-bold">{karaoke.now.title}</p>
+            <p className="truncate font-semibold">{karaoke.now.title}</p>
           </div>
         </section>
       ) : null}
 
       {cues.data && cues.data.length > 0 ? (
-        <section className="flex flex-col gap-2 rounded-card border border-carbon p-4">
-          <h2 className="flex items-center gap-2 font-bold">
+        <section className="flex flex-col gap-2 rounded-card border border-line bg-paper p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
             <CalendarDays size={18} aria-hidden />
             {t.guest.schedule}
           </h2>
-          <ol className="divide-y divide-carbon/20">
+          <ol className="divide-y divide-line">
             {cues.data.map((cue, index) => {
               const isCurrent = cue.id === state?.cueId;
               return (
@@ -98,23 +99,19 @@ export function PartyHome({ access: { event, guest, wins }, state, revealed, poi
                   aria-current={isCurrent ? "step" : undefined}
                   className={cn(
                     "flex items-center gap-3 py-2 text-sm first:pt-0 last:pb-0",
-                    isCurrent && "font-bold"
+                    isCurrent && "font-semibold"
                   )}
                 >
                   <span
                     className={cn(
-                      "flex size-6 shrink-0 items-center justify-center rounded-full border border-carbon font-mono text-xs tabular-nums",
-                      isCurrent ? "bg-accent" : "bg-paper"
+                      "flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums",
+                      isCurrent ? "border-carbon bg-carbon text-paper" : "border-line-strong bg-paper text-ink-muted"
                     )}
                   >
                     {index + 1}
                   </span>
                   <span className="min-w-0 flex-1 break-words">{cue.title}</span>
-                  {isCurrent ? (
-                    <span className="shrink-0 rounded-full border border-carbon bg-accent px-2 py-0.5 text-xs">
-                      {t.guest.nowPlaying}
-                    </span>
-                  ) : null}
+                  {isCurrent ? <Tag tone="ok">{t.guest.nowPlaying}</Tag> : null}
                 </li>
               );
             })}
@@ -142,29 +139,35 @@ function Now({
   const isDrawing = draw !== null && shown.length < draw.winners.length;
   const won = shown.some((winner) => winner.guestId === guestId);
   const vote = state?.scene === "vote" ? state.vote : null;
+  const isLiveMoment = Boolean(draw || vote);
+
   return (
     <section
       role="status"
       className={cn(
-        "flex flex-col items-center gap-3 rounded-panel px-5 py-10 text-center",
-        won ? "border border-carbon bg-accent" : "on-dark bg-stage text-paper"
+        "flex flex-col items-center gap-3 rounded-card border px-5 py-7 text-center",
+        won
+          ? "border-carbon bg-carbon text-paper"
+          : isLiveMoment
+            ? "on-dark border-transparent bg-stage text-paper"
+            : "border-line bg-wash text-carbon"
       )}
     >
       {draw && won ? (
         <>
-          <Trophy size={48} aria-hidden />
-          <p className="text-4xl font-bold">{t.guest.youWon}</p>
-          <p className="text-xl font-bold">{loc(draw.prizeName)}</p>
-          <p>{t.guest.claim}</p>
+          <Trophy size={40} aria-hidden />
+          <p className="text-3xl font-semibold">{t.guest.youWon}</p>
+          <p className="text-lg font-semibold">{loc(draw.prizeName)}</p>
+          <p className="text-sm opacity-80">{t.guest.claim}</p>
         </>
       ) : draw ? (
         <>
-          <p>{loc(draw.prizeName)}</p>
-          {isDrawing ? <p className="animate-tally text-2xl font-bold">{t.guest.drawing}</p> : null}
+          <p className="text-sm opacity-80">{loc(draw.prizeName)}</p>
+          {isDrawing ? <p className="animate-tally text-xl font-semibold">{t.guest.drawing}</p> : null}
           {shown.length > 0 ? (
             <>
-              <h2 className="text-lg font-bold">{t.guest.winnersAre}</h2>
-              <ul className="flex flex-col gap-1 text-2xl font-bold">
+              <h2 className="text-base font-semibold">{t.guest.winnersAre}</h2>
+              <ul className="flex flex-col gap-1 text-xl font-semibold">
                 {shown.map((winner) => (
                   <li key={winner.id} className="animate-pop">
                     {winner.name}
@@ -176,14 +179,14 @@ function Now({
         </>
       ) : state?.scene === "draw" && state.prize ? (
         <>
-          <p>{t.guest.nextPrize}</p>
-          <p className="text-3xl font-bold">{loc(state.prize.name)}</p>
+          <p className="text-sm opacity-80">{t.guest.nextPrize}</p>
+          <p className="text-2xl font-semibold">{loc(state.prize.name)}</p>
         </>
       ) : vote ? (
         <>
-          <p className="text-3xl font-bold">{loc(vote.name)}</p>
+          <p className="text-2xl font-semibold">{loc(vote.name)}</p>
           {vote.podium.length > 0 ? (
-            <ol className="flex flex-col gap-1 text-xl font-bold">
+            <ol className="flex flex-col gap-1 text-lg font-semibold">
               {vote.podium.map((entry) => (
                 <li key={entry.photoId}>
                   {entry.rank === 1 ? t.stage.winner : fill(t.stage.place, { n: entry.rank })}: {entry.name}
@@ -192,48 +195,42 @@ function Now({
             </ol>
           ) : vote.status === "OPEN" ? (
             <>
-              <p>{t.contest.voteOpen}</p>
-              <Button variant="accent" className="min-h-14 px-8 text-base" onClick={() => onTab("title")}>
+              <p className="text-sm opacity-80">{t.contest.voteOpen}</p>
+              <Button variant="primary" onClick={() => onTab("title")}>
                 {t.contest.goVote}
               </Button>
             </>
           ) : (
-            <p>{t.stage.votingClosed}</p>
+            <p className="text-sm opacity-80">{t.stage.votingClosed}</p>
           )}
         </>
       ) : (
         <>
-          <p className="text-3xl font-bold">{t.guest.waiting}</p>
-          <p>{t.guest.waitingHint}</p>
+          <p className="text-xl font-semibold">{t.guest.waiting}</p>
+          <p className="text-sm text-ink-muted">{t.guest.waitingHint}</p>
           <div className="mt-2 grid w-full grid-cols-3 gap-2">
             <button
               type="button"
               onClick={() => onTab("wall")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-accent text-carbon">
-                <MessageSquareText size={18} aria-hidden />
-              </span>
+              <MessageSquareText size={18} aria-hidden />
               <span className="truncate">{t.guest.quickWall}</span>
             </button>
             <button
               type="button"
               onClick={() => onTab("song")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-accent-2 text-carbon">
-                <Mic size={18} aria-hidden />
-              </span>
+              <Mic size={18} aria-hidden />
               <span className="truncate">{t.guest.quickSong}</span>
             </button>
             <button
               type="button"
               onClick={() => onTab("title")}
-              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-paper/20 bg-stage-surface px-2 py-3 text-xs font-bold text-paper transition-transform active:scale-95"
+              className="flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-card border border-line bg-paper px-2 py-3 text-xs font-medium text-carbon hover:bg-mist"
             >
-              <span className="flex size-9 items-center justify-center rounded-full bg-highlight text-carbon">
-                <Shirt size={18} aria-hidden />
-              </span>
+              <Shirt size={18} aria-hidden />
               <span className="truncate">{t.guest.quickVote}</span>
             </button>
           </div>

@@ -195,7 +195,7 @@ function CueRow({
   return (
     <li
       aria-current={isCurrent ? "step" : undefined}
-      className={cn("flex flex-wrap items-center gap-1 p-2 first:rounded-t-[calc(var(--radius-card)-1px)] last:rounded-b-[calc(var(--radius-card)-1px)]", isCurrent && "bg-accent in-[.admin]:bg-wash")}
+      className={cn("flex flex-wrap items-center gap-1 p-2 first:rounded-t-[calc(var(--radius-card)-1px)] last:rounded-b-[calc(var(--radius-card)-1px)]", isCurrent && "bg-wash")}
     >
       <span className="w-8 shrink-0 text-center font-display text-lg tabular-nums">{number}</span>
       <span className="min-w-32 flex-1 font-bold break-words">{cue.title}</span>
